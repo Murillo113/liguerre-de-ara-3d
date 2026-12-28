@@ -34,6 +34,7 @@ export function createUI(callbacks) {
   const inspUse = document.getElementById('insp-use');
   const inspFloors = document.getElementById('insp-floors');
   const inspYear = document.getElementById('insp-year');
+  const inspWall = document.getElementById('insp-wall');
   const inspStyle = document.getElementById('insp-style');
   const inspPhotoInput = document.getElementById('insp-photo-input');
   const inspResetPhotoBtn = document.getElementById('insp-reset-photo-btn');
@@ -44,6 +45,7 @@ export function createUI(callbacks) {
 
   let toastTimer = null;
   let currentBuildingId = null;
+  let currentWallKey = null;
 
   function showToast(msg, ms = 2800) {
     toastEl.textContent = msg;
@@ -99,8 +101,10 @@ export function createUI(callbacks) {
     inspectToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
-  function openInspector(entry) {
+  function openInspector(entry, wallInfo = null) {
+    const activeWall = wallInfo || entry.mainFacade;
     currentBuildingId = entry.data.id;
+    currentWallKey = activeWall ? activeWall.wallKey : null;
     const b = entry.data;
     inspId.textContent = b.id;
     inspIdInline.textContent = b.id;
@@ -109,22 +113,26 @@ export function createUI(callbacks) {
     inspUse.textContent = b.useLabel;
     inspFloors.textContent = b.maxFloors === 0 ? 'Patio / muro' : `${b.maxFloors} ${b.maxFloors === 1 ? 'planta' : 'plantas'}`;
     inspYear.textContent = b.year ? `${b.year}` : '—';
-    inspStyle.textContent = entry.hasCustomPhoto
-      ? 'Foto personalizada aplicada'
+    inspWall.textContent = activeWall ? activeWall.label : 'Sin pared editable';
+
+    const hasWallPhoto = !!(activeWall && activeWall.hasPhoto);
+    inspStyle.textContent = hasWallPhoto
+      ? 'Foto de prueba aplicada en esta pared'
+      : entry.customStyleLabel
+      ? entry.customStyleLabel
       : b.condition === 'declined'
       ? 'Ruina de piedra tradicional'
       : 'Piedra tradicional pirenaica';
-    inspResetPhotoBtn.disabled = !entry.hasCustomPhoto;
+    inspResetPhotoBtn.disabled = !hasWallPhoto;
 
-    if (entry.photoDataUrl) {
-      inspPreview.src = entry.photoDataUrl;
+    if (activeWall && activeWall.photoDataUrl) {
+      inspPreview.src = activeWall.photoDataUrl;
       inspPreviewWrap.classList.remove('hidden');
     } else {
       inspPreviewWrap.classList.add('hidden');
     }
 
     inspector.classList.remove('hidden');
-    // Collapse minimap slightly on narrow screens to avoid overlapping inspector
     if (window.innerWidth <= 900) {
       hudMinimapWrap.classList.add('collapsed');
       minimapToggleBtn.textContent = '+';
@@ -133,6 +141,7 @@ export function createUI(callbacks) {
 
   function closeInspector() {
     currentBuildingId = null;
+    currentWallKey = null;
     inspector.classList.add('hidden');
   }
 
@@ -176,13 +185,13 @@ export function createUI(callbacks) {
   inspPhotoInput.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file || !currentBuildingId) return;
-    callbacks.onApplyPhoto(currentBuildingId, file);
+    callbacks.onApplyPhoto(currentBuildingId, currentWallKey, file);
     inspPhotoInput.value = '';
   });
 
   inspResetPhotoBtn.addEventListener('click', () => {
     if (!currentBuildingId) return;
-    callbacks.onResetPhoto(currentBuildingId);
+    callbacks.onResetPhoto(currentBuildingId, currentWallKey);
   });
 
   inspFocusBtn.addEventListener('click', () => {

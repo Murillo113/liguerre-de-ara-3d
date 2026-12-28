@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRoofMaterial } from './textures.js';
+import { hasCustomHouseModel, buildCustomHouseC01 } from './customHouses.js';
 
 function polyAreaAbs(ring) {
   let a = 0;
@@ -125,18 +126,38 @@ function buildWallQuad(p1, p2, baseY, topY, tileMeters = 3.5, fullUV = false) {
   ]);
   const maxU = fullUV ? 1.0 : len / tileMeters;
   const maxV = fullUV ? 1.0 : h / tileMeters;
-  const uvs = new Float32Array([
-    0, 0,
-    0, maxV,
-    maxU, maxV,
-    0, 0,
-    maxU, maxV,
-    maxU, 0,
-  ]);
+  // When looking from outside (+n), p2 is viewer's LEFT (u=0) and p1 is viewer's RIGHT (u=1)
+  const uvs = fullUV
+    ? new Float32Array([
+        1, 0,
+        1, 1,
+        0, 1,
+        1, 0,
+        0, 1,
+        0, 0,
+      ])
+    : new Float32Array([
+        0, 0,
+        0, maxV,
+        maxU, maxV,
+        0, 0,
+        maxU, maxV,
+        maxU, 0,
+      ]);
   geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geom.computeVertexNormals();
   return geom;
+}
+
+function getCardinalLabel(nx, nz, edgeLen) {
+  let dir = 'Norte';
+  if (Math.abs(nx) > Math.abs(nz)) {
+    dir = nx > 0 ? 'Este' : 'Oeste';
+  } else {
+    dir = nz < 0 ? 'Norte' : 'Sur';
+  }
+  return `Cara ${dir} · ${edgeLen.toFixed(1).replace('.', ',')} m`;
 }
 
 /**
@@ -583,148 +604,180 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
   const buildingsMap = new Map();
   const clickableMeshes = [];
   const collisionPolys = [];
+  const lanternRefs = [];
 
   for (const b of villageData.buildings) {
     const group = new THREE.Group();
     group.name = `building_${b.id}`;
     group.userData = { buildingId: b.id };
 
-    const stonePair = b.isChurch ? materials.churchStone : materials.stones[b.stoneVariant % materials.stones.length];
-    const roofPair = materials.roofs[b.roofVariant % materials.roofs.length];
-    const shutterMat = materials.shutterColors[b.stoneVariant % materials.shutterColors.length];
-
-    // Pick tallest/largest part as the main building part for facade photo targeting & chimney
-    const mainPart = [...b.parts].sort((pA, pB) => {
-      if (b.isChurch) return pB.area - pA.area;
-      const scoreA = pA.floors * 100 + pA.area;
-      const scoreB = pB.floors * 100 + pB.area;
-      return scoreB - scoreA;
-    })[0];
-
     let mainFacadeInfo = null;
-    let buildingMinY = Infinity;
+    let wallsMap = new Map();
     let buildingMaxY = -Infinity;
+    let customStyleLabel = null;
 
-    for (const part of b.parts) {
-      const ext = part.exterior;
-      if (!ext || ext.length < 3) continue;
+    if (hasCustomHouseModel(b)) {
+      const customRes = buildCustomHouseC01(group, b, getElevation, materials, clickableMeshes, collisionPolys);
+      wallsMap = customRes.walls;
+      mainFacadeInfo = customRes.mainFacade;
+      buildingMaxY = customRes.buildingMaxY;
+      customStyleLabel = customRes.customStyleLabel;
+      if (customRes.lanternRef) lanternRefs.push(customRes.lanternRef);
+    } else {
+      const stonePair = b.isChurch ? materials.churchStone : materials.stones[b.stoneVariant % materials.stones.length];
+      const roofPair = materials.roofs[b.roofVariant % materials.roofs.length];
+      const shutterMat = materials.shutterColors[b.stoneVariant % materials.shutterColors.length];
 
-      const elevs = ext.map(([x, z]) => getElevation(x, z));
-      const minGroundY = Math.min(...elevs);
-      const maxGroundY = Math.max(...elevs);
-      const avgGroundY = elevs.reduce((s, v) => s + v, 0) / elevs.length;
+      // Pick tallest/largest part as the main building part for facade photo targeting & chimney
+      const mainPart = [...b.parts].sort((pA, pB) => {
+        if (b.isChurch) return pB.area - pA.area;
+        const scoreA = pA.floors * 100 + pA.area;
+        const scoreB = pB.floors * 100 + pB.area;
+        return scoreB - scoreA;
+      })[0];
 
-      // Solid foundation skirt buried into the slope so zero corners float
-      const baseY = minGroundY - 3.6;
+      for (const part of b.parts) {
+        const ext = part.exterior;
+        if (!ext || ext.length < 3) continue;
 
-      let wallTopY;
-      let hasRoof = true;
-      if (b.isChurch) {
-        wallTopY = avgGroundY + 6.8;
-      } else if (part.floors === 0) {
-        wallTopY = maxGroundY + 1.35;
-        hasRoof = false;
-      } else if (b.condition === 'declined') {
-        wallTopY = avgGroundY + Math.max(2.1, part.floors * 2.05);
-        hasRoof = false;
-      } else {
-        const floorH = b.use === '2_agriculture' || b.use === '3_industrial' ? 2.65 : 2.95;
-        wallTopY = maxGroundY + 0.4 + part.floors * floorH;
-      }
+        const elevs = ext.map(([x, z]) => getElevation(x, z));
+        const minGroundY = Math.min(...elevs);
+        const maxGroundY = Math.max(...elevs);
+        const avgGroundY = elevs.reduce((s, v) => s + v, 0) / elevs.length;
 
-      if (minGroundY < buildingMinY) buildingMinY = minGroundY;
-      if (wallTopY > buildingMaxY) buildingMaxY = wallTopY;
+        // Solid foundation skirt buried into the slope so zero corners float
+        const baseY = minGroundY - 3.6;
 
-      // Register collision polygon for solid wall response (skip tiny ruined stubs < 0.8m)
-      collisionPolys.push({
-        buildingId: b.id,
-        exterior: ext,
-        holes: part.holes || [],
-        minX: Math.min(...ext.map((p) => p[0])),
-        maxX: Math.max(...ext.map((p) => p[0])),
-        minZ: Math.min(...ext.map((p) => p[1])),
-        maxZ: Math.max(...ext.map((p) => p[1])),
-      });
-
-      // Find which edge is the main street-facing facade of this building
-      let mainEdgeIdx = -1;
-      if (part === mainPart && part.floors >= 1 && b.condition !== 'declined') {
-        if (b.entrance) {
-          let bestDist = Infinity;
-          for (let i = 0; i < ext.length; i++) {
-            const p1 = ext[i];
-            const p2 = ext[(i + 1) % ext.length];
-            const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-            if (edgeLen < 2.2) continue;
-            const d = distToSegment(b.entrance[0], b.entrance[1], p1[0], p1[1], p2[0], p2[1]);
-            if (d < bestDist) {
-              bestDist = d;
-              mainEdgeIdx = i;
-            }
-          }
+        let wallTopY;
+        let hasRoof = true;
+        if (b.isChurch) {
+          wallTopY = avgGroundY + 6.8;
+        } else if (part.floors === 0) {
+          wallTopY = maxGroundY + 1.35;
+          hasRoof = false;
+        } else if (b.condition === 'declined') {
+          wallTopY = avgGroundY + Math.max(2.1, part.floors * 2.05);
+          hasRoof = false;
+        } else {
+          const floorH = b.use === '2_agriculture' || b.use === '3_industrial' ? 2.65 : 2.95;
+          wallTopY = maxGroundY + 0.4 + part.floors * floorH;
         }
-        if (mainEdgeIdx === -1) {
-          let bestLen = -1;
-          for (let i = 0; i < ext.length; i++) {
-            const p1 = ext[i];
-            const p2 = ext[(i + 1) % ext.length];
-            const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-            if (edgeLen > bestLen) {
-              bestLen = edgeLen;
-              mainEdgeIdx = i;
-            }
-          }
-        }
-      }
 
-      const wallH = wallTopY - baseY;
-      const defaultWallMat = new THREE.MeshStandardMaterial({
-        map: stonePair.map,
-        bumpMap: stonePair.bumpMap,
-        bumpScale: 0.08,
-        roughness: 0.92,
-        metalness: 0.02,
-      });
+        if (wallTopY > buildingMaxY) buildingMaxY = wallTopY;
 
-      // Build explicit wall quads for every exterior edge
-      for (let i = 0; i < ext.length; i++) {
-        const p1 = ext[i];
-        const p2 = ext[(i + 1) % ext.length];
-        const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-        if (edgeLen < 0.05) continue;
-
-        const isMainEdge = i === mainEdgeIdx;
-        const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.5, false);
-
-        // Individual clone material on the main facade so photo swapping never mutates other walls
-        const edgeMat = isMainEdge ? defaultWallMat.clone() : defaultWallMat;
-        const mesh = new THREE.Mesh(wGeo, edgeMat);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.userData = {
+        // Register collision polygon for solid wall response
+        collisionPolys.push({
           buildingId: b.id,
-          isMainFacade: isMainEdge,
-        };
-        group.add(mesh);
-        clickableMeshes.push(mesh);
+          exterior: ext,
+          holes: part.holes || [],
+          minX: Math.min(...ext.map((p) => p[0])),
+          maxX: Math.max(...ext.map((p) => p[0])),
+          minZ: Math.min(...ext.map((p) => p[1])),
+          maxZ: Math.max(...ext.map((p) => p[1])),
+        });
 
-        if (isMainEdge) {
-          const midX = (p1[0] + p2[0]) * 0.5;
-          const midZ = (p1[1] + p2[1]) * 0.5;
+        // Find which edge is the default main street-facing facade of this building
+        let mainEdgeIdx = -1;
+        if (part === mainPart && part.floors >= 1 && b.condition !== 'declined') {
+          if (b.entrance) {
+            let bestDist = Infinity;
+            for (let i = 0; i < ext.length; i++) {
+              const p1 = ext[i];
+              const p2 = ext[(i + 1) % ext.length];
+              const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+              if (edgeLen < 2.2) continue;
+              const d = distToSegment(b.entrance[0], b.entrance[1], p1[0], p1[1], p2[0], p2[1]);
+              if (d < bestDist) {
+                bestDist = d;
+                mainEdgeIdx = i;
+              }
+            }
+          }
+          if (mainEdgeIdx === -1) {
+            let bestLen = -1;
+            for (let i = 0; i < ext.length; i++) {
+              const p1 = ext[i];
+              const p2 = ext[(i + 1) % ext.length];
+              const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+              if (edgeLen > bestLen) {
+                bestLen = edgeLen;
+                mainEdgeIdx = i;
+              }
+            }
+          }
+        }
+
+        const defaultWallMat = new THREE.MeshStandardMaterial({
+          map: stonePair.map,
+          bumpMap: stonePair.bumpMap,
+          bumpScale: 0.08,
+          roughness: 0.92,
+          metalness: 0.02,
+        });
+
+        // Build explicit wall quads for every exterior edge with per-wall photo overlay
+        for (let i = 0; i < ext.length; i++) {
+          const p1 = ext[i];
+          const p2 = ext[(i + 1) % ext.length];
+          const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+          if (edgeLen < 0.05) continue;
+
+          const isMainEdge = i === mainEdgeIdx;
+          const wallKey = `${part.id}_e${i}`;
           const nx = (p2[1] - p1[1]) / edgeLen;
           const nz = -(p2[0] - p1[0]) / edgeLen;
+          const midX = (p1[0] + p2[0]) * 0.5;
+          const midZ = (p1[1] + p2[1]) * 0.5;
           const midGroundY = getElevation(midX, midZ);
+
+          const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.5, false);
+          const mesh = new THREE.Mesh(wGeo, defaultWallMat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData = {
+            buildingId: b.id,
+            wallKey,
+            isMainFacade: isMainEdge,
+          };
+          group.add(mesh);
+          clickableMeshes.push(mesh);
+
+          // Per-wall photo overlay mesh (hidden until user previews a photo on this specific wall)
           const photoGeo = buildWallQuad(p1, p2, midGroundY - 0.15, wallTopY, 3.5, true);
           const photoOverlay = new THREE.Mesh(photoGeo, new THREE.MeshStandardMaterial({ visible: false }));
           photoOverlay.position.set(nx * 0.035, 0, nz * 0.035);
           photoOverlay.visible = false;
-          photoOverlay.userData = { buildingId: b.id, isPhotoOverlay: true };
+          photoOverlay.userData = { buildingId: b.id, wallKey, isPhotoOverlay: true };
           group.add(photoOverlay);
 
-          mainFacadeInfo = {
+          // Architectural doors, windows, shutters, balcony
+          const decGroup = new THREE.Group();
+          decGroup.userData = { buildingId: b.id, wallKey, isFacadeDetail: true, isMainDetail: isMainEdge };
+          if (part.floors >= 1 && b.condition !== 'declined' && edgeLen >= 3.4) {
+            const eGroundY = (getElevation(p1[0], p1[1]) + getElevation(p2[0], p2[1])) * 0.5;
+            decorateFacade(
+              decGroup,
+              p1,
+              p2,
+              eGroundY,
+              wallTopY,
+              part.floors,
+              isMainEdge,
+              materials,
+              shutterMat,
+              b.isChurch
+            );
+          }
+          group.add(decGroup);
+
+          const wallInfo = {
+            wallKey,
+            label: isMainEdge
+              ? `Fachada principal · ${getCardinalLabel(nx, nz, edgeLen)}`
+              : getCardinalLabel(nx, nz, edgeLen),
             mesh,
             overlayMesh: photoOverlay,
-            originalMaterial: edgeMat,
+            decGroup,
             width: edgeLen,
             height: wallTopY - (midGroundY - 0.15),
             midX,
@@ -732,79 +785,63 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
             midGroundY,
             nx,
             nz,
+            hasPhoto: false,
+            photoDataUrl: null,
           };
+          wallsMap.set(wallKey, wallInfo);
+          if (isMainEdge) mainFacadeInfo = wallInfo;
         }
 
-        // Architectural doors, windows, shutters, balcony
-        if (part.floors >= 1 && b.condition !== 'declined' && edgeLen >= 3.4) {
-          const eGroundY = (getElevation(p1[0], p1[1]) + getElevation(p2[0], p2[1])) * 0.5;
-          const decGroup = new THREE.Group();
-          decGroup.userData = { isFacadeDetail: true, isMainDetail: isMainEdge };
-          decorateFacade(
-            decGroup,
-            p1,
-            p2,
-            eGroundY,
-            wallTopY,
-            part.floors,
-            isMainEdge,
-            materials,
-            shutterMat,
-            b.isChurch
-          );
-          group.add(decGroup);
+        // Build interior courtyard hole walls (if any)
+        for (const hole of part.holes || []) {
+          for (let i = 0; i < hole.length; i++) {
+            const p1 = hole[i];
+            const p2 = hole[(i + 1) % hole.length];
+            if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 0.05) continue;
+            const hGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.5, false);
+            const hMesh = new THREE.Mesh(hGeo, defaultWallMat);
+            hMesh.castShadow = true;
+            hMesh.receiveShadow = true;
+            hMesh.userData = { buildingId: b.id };
+            group.add(hMesh);
+            clickableMeshes.push(hMesh);
+          }
         }
-      }
 
-      // Build interior courtyard hole walls (if any)
-      for (const hole of part.holes || []) {
-        for (let i = 0; i < hole.length; i++) {
-          const p1 = hole[i];
-          const p2 = hole[(i + 1) % hole.length];
-          if (Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) < 0.05) continue;
-          const hGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.5, false);
-          const hMesh = new THREE.Mesh(hGeo, defaultWallMat);
-          hMesh.castShadow = true;
-          hMesh.receiveShadow = true;
-          hMesh.userData = { buildingId: b.id };
-          group.add(hMesh);
-          clickableMeshes.push(hMesh);
-        }
-      }
+        // Roofs
+        if (hasRoof) {
+          const obb = computeOBB(ext);
+          const area = polyAreaAbs(ext);
+          const rectangularity = obb.area > 0 ? area / obb.area : 0;
+          const roofMat = createRoofMaterial(roofPair, 1.0, 1.0);
 
-      // Roofs
-      if (hasRoof) {
-        const obb = computeOBB(ext);
-        const area = polyAreaAbs(ext);
-        const rectangularity = obb.area > 0 ? area / obb.area : 0;
-        const roofMat = createRoofMaterial(roofPair, 1.0, 1.0);
+          if ((!part.holes || part.holes.length === 0) && rectangularity > 0.72) {
+            const pitch = b.isChurch ? 0.62 : 0.44;
+            const chimney = !b.isChurch && part === mainPart && b.use === '1_residential';
+            addGableRoof(group, obb, wallTopY, pitch, roofMat, defaultWallMat, materials, chimney);
+          } else {
+            addComplexRoofCap(group, ext, part.holes || [], wallTopY, roofMat, materials);
+          }
 
-        if ((!part.holes || part.holes.length === 0) && rectangularity > 0.72) {
-          const pitch = b.isChurch ? 0.62 : 0.44;
-          const chimney = !b.isChurch && part === mainPart && b.use === '1_residential';
-          addGableRoof(group, obb, wallTopY, pitch, roofMat, defaultWallMat, materials, chimney);
+          // Add iconic bell tower to Iglesia de la Asunción
+          if (b.isChurch && part === mainPart) {
+            addChurchBellTower(group, obb, avgGroundY, materials);
+          }
         } else {
-          addComplexRoofCap(group, ext, part.holes || [], wallTopY, roofMat, materials);
+          // Low courtyard walls or ruins get a clean flat stone top cap
+          const capShape = new THREE.Shape();
+          ext.forEach(([x, z], idx) => {
+            if (idx === 0) capShape.moveTo(x, -z);
+            else capShape.lineTo(x, -z);
+          });
+          capShape.closePath();
+          const capGeo = new THREE.ShapeGeometry(capShape);
+          capGeo.rotateX(-Math.PI / 2);
+          const capMesh = new THREE.Mesh(capGeo, materials.lintelStone);
+          capMesh.position.y = wallTopY + 0.02;
+          capMesh.receiveShadow = true;
+          group.add(capMesh);
         }
-
-        // Add iconic bell tower to Iglesia de la Asunción
-        if (b.isChurch && part === mainPart) {
-          addChurchBellTower(group, obb, avgGroundY, materials);
-        }
-      } else {
-        // Low courtyard walls or ruins get a clean flat stone top cap
-        const capShape = new THREE.Shape();
-        ext.forEach(([x, z], idx) => {
-          if (idx === 0) capShape.moveTo(x, -z);
-          else capShape.lineTo(x, -z);
-        });
-        capShape.closePath();
-        const capGeo = new THREE.ShapeGeometry(capShape);
-        capGeo.rotateX(-Math.PI / 2);
-        const capMesh = new THREE.Mesh(capGeo, materials.lintelStone);
-        capMesh.position.y = wallTopY + 0.02;
-        capMesh.receiveShadow = true;
-        group.add(capMesh);
       }
     }
 
@@ -827,9 +864,9 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
       data: b,
       group,
       highlightMesh: hlMesh,
+      walls: wallsMap,
       mainFacade: mainFacadeInfo,
-      hasCustomPhoto: false,
-      photoDataUrl: null,
+      customStyleLabel,
       centerX: center.x,
       centerZ: center.z,
       topY: buildingMaxY,
@@ -841,6 +878,12 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
     buildingsMap,
     clickableMeshes,
     collisionPolys,
+    setLanternGlow(intensity) {
+      for (const ref of lanternRefs) {
+        ref.glassMat.emissiveIntensity = 0.18 + intensity * 2.4;
+        ref.light.intensity = intensity * 12.0;
+      }
+    },
     isBlocked(px, pz, radius = 0.65) {
       for (const poly of collisionPolys) {
         if (
@@ -852,7 +895,6 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
           continue;
         }
         if (pointInRing(px, pz, poly.exterior)) {
-          // If inside a courtyard hole, allow walking inside? Check holes first
           let inHole = false;
           for (const h of poly.holes) {
             if (pointInRing(px, pz, h)) {

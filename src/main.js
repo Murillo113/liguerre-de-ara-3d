@@ -152,8 +152,8 @@ async function init() {
         }
       }
     },
-    onApplyPhoto: (buildingId, file) => applyPhotoToBuilding(buildingId, file),
-    onResetPhoto: (buildingId) => resetBuildingPhoto(buildingId),
+    onApplyPhoto: (buildingId, wallKey, file) => applyPhotoToBuilding(buildingId, wallKey, file),
+    onResetPhoto: (buildingId, wallKey) => resetBuildingPhoto(buildingId, wallKey),
     onFocusBuilding: (buildingId) => focusOnBuilding(buildingId),
     onVirtualKey: (code, pressed) => {
       if (explorer) explorer.setVirtualKey(code, pressed);
@@ -232,6 +232,7 @@ async function init() {
 
     renderer.toneMappingExposure = p.exposure;
     if (vegApi) vegApi.setLanternGlow(p.lantern);
+    if (buildingsApi && buildingsApi.setLanternGlow) buildingsApi.setLanternGlow(p.lantern);
   }
 
   // Load real geospatial assets progressively
@@ -251,18 +252,19 @@ async function init() {
   vegApi = buildVegetationAndProps(scene, villageData, terrain.getElevation, buildingsApi.isBlocked);
   applyTimePreset('morning');
 
-  // Raycaster for clicking on buildings
+  // Raycaster for clicking on specific building walls
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
 
-  function selectBuilding(id) {
+  function selectBuilding(id, wallKey = null) {
     const entry = buildingsApi.buildingsMap.get(id);
     if (!entry) return;
     selectedBuildingId = id;
     for (const [bid, e] of buildingsApi.buildingsMap.entries()) {
       e.highlightMesh.visible = inspectMode || bid === id;
     }
-    ui.openInspector(entry);
+    const wallInfo = (wallKey && entry.walls && entry.walls.get(wallKey)) || entry.mainFacade;
+    ui.openInspector(entry, wallInfo);
   }
 
   function onCanvasTap(clientX, clientY) {
@@ -275,17 +277,19 @@ async function init() {
       const hit = hits[0];
       if (hit.distance < 280) {
         const bid = hit.object.userData && hit.object.userData.buildingId;
+        const wk = hit.object.userData && hit.object.userData.wallKey;
         if (bid) {
-          selectBuilding(bid);
+          selectBuilding(bid, wk || null);
         }
       }
     }
   }
 
-  function applyPhotoToBuilding(buildingId, file) {
+  function applyPhotoToBuilding(buildingId, wallKey, file) {
     const entry = buildingsApi.buildingsMap.get(buildingId);
-    if (!entry || !entry.mainFacade) {
-      ui.showToast('Este elemento no tiene una fachada principal editable');
+    const wallInfo = (entry && wallKey && entry.walls && entry.walls.get(wallKey)) || (entry && entry.mainFacade);
+    if (!entry || !wallInfo) {
+      ui.showToast('Esta pared no admite foto de vista previa');
       return;
     }
     const reader = new FileReader();
@@ -293,38 +297,30 @@ async function init() {
       const dataUrl = reader.result;
       const img = new Image();
       img.onload = () => {
-        const mat = createPhotoFacadeMaterial(img, entry.mainFacade.width, entry.mainFacade.height);
-        entry.mainFacade.overlayMesh.material = mat;
-        entry.mainFacade.overlayMesh.visible = true;
-        // Hide procedural windows/door on that specific main wall so photo stands cleanly
-        entry.group.children.forEach((ch) => {
-          if (ch.userData && ch.userData.isMainDetail) {
-            ch.visible = false;
-          }
-        });
-        entry.hasCustomPhoto = true;
-        entry.photoDataUrl = dataUrl;
-        ui.openInspector(entry);
-        ui.showToast(`Foto aplicada a ${entry.data.id} (${entry.data.label})`);
+        const mat = createPhotoFacadeMaterial(img, wallInfo.width, wallInfo.height);
+        wallInfo.overlayMesh.material = mat;
+        wallInfo.overlayMesh.visible = true;
+        if (wallInfo.decGroup) wallInfo.decGroup.visible = false;
+        wallInfo.hasPhoto = true;
+        wallInfo.photoDataUrl = dataUrl;
+        ui.openInspector(entry, wallInfo);
+        ui.showToast(`Foto aplicada en ${entry.data.id} (${wallInfo.label})`);
       };
       img.src = dataUrl;
     };
     reader.readAsDataURL(file);
   }
 
-  function resetBuildingPhoto(buildingId) {
+  function resetBuildingPhoto(buildingId, wallKey) {
     const entry = buildingsApi.buildingsMap.get(buildingId);
-    if (!entry || !entry.mainFacade) return;
-    entry.mainFacade.overlayMesh.visible = false;
-    entry.group.children.forEach((ch) => {
-      if (ch.userData && ch.userData.isMainDetail) {
-        ch.visible = true;
-      }
-    });
-    entry.hasCustomPhoto = false;
-    entry.photoDataUrl = null;
-    ui.openInspector(entry);
-    ui.showToast(`Restaurada piedra tradicional en ${entry.data.id}`);
+    const wallInfo = (entry && wallKey && entry.walls && entry.walls.get(wallKey)) || (entry && entry.mainFacade);
+    if (!entry || !wallInfo) return;
+    wallInfo.overlayMesh.visible = false;
+    if (wallInfo.decGroup) wallInfo.decGroup.visible = true;
+    wallInfo.hasPhoto = false;
+    wallInfo.photoDataUrl = null;
+    ui.openInspector(entry, wallInfo);
+    ui.showToast(`Restaurado acabado original en ${entry.data.id}`);
   }
 
   function focusOnBuilding(buildingId) {
@@ -333,11 +329,11 @@ async function init() {
     ui.setModeActive('walk');
     if (entry.mainFacade) {
       const mf = entry.mainFacade;
-      const standDist = Math.max(9, Math.min(18, mf.width * 1.15));
+      const standDist = Math.max(10, Math.min(20, mf.width * 1.12));
       const tx = mf.midX + mf.nx * standDist;
       const tz = mf.midZ + mf.nz * standDist;
       const yaw = Math.atan2(-(mf.midX - tx), -(mf.midZ - tz));
-      explorer.teleport(tx, tz, yaw, 0.05, true);
+      explorer.teleport(tx, tz, yaw, 0.08, true);
     } else {
       explorer.teleport(entry.centerX + 12, entry.centerZ + 12, null, 0.04, true);
     }
@@ -385,11 +381,18 @@ async function init() {
     return bestDist > 180 ? 'Entorno del valle' : bestName;
   }
 
-  // Expose minimal read-only debug hook for automated verification
+  // Expose minimal read-only/navigation debug hook for automated verification
   window.__LIGUERRE__ = {
     villageMeta: villageData.meta,
     buildingsCount: villageData.buildings.length,
     treesCount: villageData.trees.length,
+    selectBuilding(id, wk = null) {
+      selectBuilding(id, wk);
+    },
+    focusBuilding(id) {
+      selectBuilding(id, null);
+      focusOnBuilding(id);
+    },
     selectFirstResidential() {
       const found = villageData.buildings.find((b) => b.use === '1_residential') || villageData.buildings[0];
       if (found) selectBuilding(found.id);

@@ -357,7 +357,249 @@ export function createMaterialLibrary() {
       transparent: true,
       opacity: 0.9,
     }),
+    ...createC01Materials(),
   };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-01 (C/ Única, nº 22):
+ * rough burgundy-terracotta tirolesa stucco, decorative painted cream frieze bands,
+ * cream plaster trim, warm stained wood, vertical-slat garage gate, and subtle base patch.
+ */
+function createC01Materials() {
+  const rng = mulberry32(220194);
+
+  // 1. Rough burgundy-terracotta stucco ("revoco tirolesa") diffuse + heavy pebbled bump
+  const sSize = 512;
+  const sc = makeCanvas(sSize, sSize);
+  const sb = makeCanvas(sSize, sSize);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#904847';
+  sctx.fillRect(0, 0, sSize, sSize);
+  sbctx.fillStyle = '#808080';
+  sbctx.fillRect(0, 0, sSize, sSize);
+
+  // Broad subtle tonal mottling
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * sSize;
+    const cy = rng() * sSize;
+    const r = 36 + rng() * 68;
+    const g = sctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const warm = rng() > 0.45;
+    g.addColorStop(0, warm ? 'rgba(164, 86, 80, 0.16)' : 'rgba(104, 48, 48, 0.18)');
+    g.addColorStop(1, 'rgba(144, 72, 71, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+
+  // Dense rough pebbled tirolesa grain
+  for (let i = 0; i < 18000; i++) {
+    const x = rng() * sSize;
+    const y = rng() * sSize;
+    const sz = 1.2 + rng() * 3.1;
+    const t = rng();
+    if (t > 0.62) {
+      sctx.fillStyle = `rgba(176, 98, 92, ${0.22 + rng() * 0.25})`;
+      sbctx.fillStyle = `rgb(${200 + Math.floor(rng() * 55)},${200 + Math.floor(rng() * 55)},${200 + Math.floor(rng() * 55)})`;
+    } else if (t < 0.34) {
+      sctx.fillStyle = `rgba(92, 42, 42, ${0.25 + rng() * 0.28})`;
+      sbctx.fillStyle = `rgb(${40 + Math.floor(rng() * 55)},${40 + Math.floor(rng() * 55)},${40 + Math.floor(rng() * 55)})`;
+    } else {
+      sctx.fillStyle = `rgba(146, 74, 72, ${0.18 + rng() * 0.2})`;
+      sbctx.fillStyle = `rgb(${120 + Math.floor(rng() * 45)},${120 + Math.floor(rng() * 45)},${120 + Math.floor(rng() * 45)})`;
+    }
+    sctx.fillRect(x, y, sz, sz);
+    sbctx.fillRect(x, y, sz, sz);
+  }
+
+  const c01StuccoMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c01StuccoBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 2. Horizontal cream painted decorative imposta frieze band
+  const fc = makeCanvas(512, 64);
+  const fctx = fc.getContext('2d');
+  fctx.fillStyle = '#eee9dd';
+  fctx.fillRect(0, 0, 512, 64);
+  // Subtle top/bottom border lines
+  fctx.fillStyle = '#b9b09e';
+  fctx.fillRect(0, 0, 512, 5);
+  fctx.fillRect(0, 59, 512, 5);
+  // Repeating dark muted floral/rosette stenciled motif
+  for (let x = 16; x < 512; x += 32) {
+    fctx.fillStyle = '#6f645d';
+    fctx.beginPath();
+    fctx.arc(x, 32, 6.5, 0, Math.PI * 2);
+    fctx.fill();
+    fctx.fillStyle = '#dfd8ca';
+    fctx.beginPath();
+    fctx.arc(x, 32, 2.8, 0, Math.PI * 2);
+    fctx.fill();
+    // Flanking small leaves/diamonds
+    fctx.fillStyle = '#7e736b';
+    fctx.beginPath();
+    fctx.moveTo(x + 16, 22);
+    fctx.lineTo(x + 21, 32);
+    fctx.lineTo(x + 16, 42);
+    fctx.lineTo(x + 11, 32);
+    fctx.closePath();
+    fctx.fill();
+  }
+  const c01FriezeTex = configureRepeat(new THREE.CanvasTexture(fc), true);
+  c01FriezeTex.repeat.set(9, 1);
+
+  // 3. Under-eave cream dentil frieze (cenefa de dientecillos)
+  const dc = makeCanvas(256, 64);
+  const dctx = dc.getContext('2d');
+  dctx.clearRect(0, 0, 256, 64);
+  dctx.fillStyle = '#efeae0';
+  dctx.fillRect(0, 0, 256, 36);
+  dctx.fillStyle = '#cfc7b7';
+  dctx.fillRect(0, 32, 256, 5);
+  // Sawtooth/dentil blocks along lower edge
+  dctx.fillStyle = '#efeae0';
+  for (let x = 0; x < 256; x += 16) {
+    dctx.fillRect(x + 2, 36, 9, 19);
+  }
+  const c01DentilTex = configureRepeat(new THREE.CanvasTexture(dc), true);
+  c01DentilTex.repeat.set(16, 1);
+
+  // 4. Vertical wooden-slat double garage gate with iron strap hinges
+  const gc = makeCanvas(512, 384);
+  const gb = makeCanvas(512, 384);
+  const gctx = gc.getContext('2d');
+  const gbctx = gb.getContext('2d');
+  gctx.fillStyle = '#6f472c';
+  gctx.fillRect(0, 0, 512, 384);
+  gbctx.fillStyle = '#707070';
+  gbctx.fillRect(0, 0, 512, 384);
+  const numSlats = 32;
+  const slatW = 512 / numSlats;
+  for (let i = 0; i < numSlats; i++) {
+    const x = i * slatW;
+    const tone = 0.88 + rng() * 0.24;
+    const r = Math.min(255, Math.round(126 * tone));
+    const g = Math.min(255, Math.round(82 * tone));
+    const b = Math.min(255, Math.round(52 * tone));
+    gctx.fillStyle = `rgb(${r},${g},${b})`;
+    gctx.fillRect(x + 1, 0, slatW - 2.5, 384);
+    gctx.fillStyle = 'rgba(28, 16, 8, 0.55)';
+    gctx.fillRect(x + slatW - 2, 0, 2, 384);
+
+    gbctx.fillStyle = '#c8c8c8';
+    gbctx.fillRect(x + 1, 0, slatW - 2.5, 384);
+    gbctx.fillStyle = '#242424';
+    gbctx.fillRect(x + slatW - 2, 0, 2, 384);
+  }
+  // Center double-door seam
+  gctx.fillStyle = '#26170d';
+  gctx.fillRect(253, 0, 6, 384);
+  // Subtle lower weathered shadow gradient
+  const gVig = gctx.createLinearGradient(0, 310, 0, 384);
+  gVig.addColorStop(0, 'rgba(0,0,0,0)');
+  gVig.addColorStop(1, 'rgba(20,14,10,0.38)');
+  gctx.fillStyle = gVig;
+  gctx.fillRect(0, 310, 512, 74);
+  // Horizontal grey iron strap hinges
+  gctx.fillStyle = '#737679';
+  for (const hy of [76, 300]) {
+    gctx.fillRect(0, hy, 130, 12);
+    gctx.fillRect(382, hy, 130, 12);
+    gctx.fillStyle = '#404244';
+    gctx.fillRect(0, hy + 10, 130, 3);
+    gctx.fillRect(382, hy + 10, 130, 3);
+    gctx.fillStyle = '#737679';
+  }
+  const c01GarageMap = new THREE.CanvasTexture(gc);
+  c01GarageMap.colorSpace = THREE.SRGBColorSpace;
+  c01GarageMap.anisotropy = 8;
+  const c01GarageBump = new THREE.CanvasTexture(gb);
+
+  // 5. Subtle exposed grey-cement plaster patch near lower-left facade
+  const pc = makeCanvas(256, 160);
+  const pctx = pc.getContext('2d');
+  pctx.clearRect(0, 0, 256, 160);
+  pctx.fillStyle = '#9b9a94';
+  pctx.beginPath();
+  pctx.moveTo(18, 160);
+  pctx.lineTo(14, 108);
+  pctx.quadraticCurveTo(40, 74, 82, 82);
+  pctx.quadraticCurveTo(118, 52, 162, 66);
+  pctx.quadraticCurveTo(212, 58, 224, 106);
+  pctx.quadraticCurveTo(240, 132, 236, 160);
+  pctx.closePath();
+  pctx.fill();
+  for (let i = 0; i < 900; i++) {
+    const px = 20 + rng() * 210;
+    const py = 65 + rng() * 94;
+    pctx.fillStyle = rng() > 0.5 ? 'rgba(215,212,202,0.12)' : 'rgba(65,64,60,0.16)';
+    pctx.fillRect(px, py, 2.5, 2.5);
+  }
+  const c01PatchTex = new THREE.CanvasTexture(pc);
+  c01PatchTex.colorSpace = THREE.SRGBColorSpace;
+
+  return {
+    c01Stucco: { map: c01StuccoMap, bumpMap: c01StuccoBump },
+    c01FriezeMat: new THREE.MeshStandardMaterial({
+      map: c01FriezeTex,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    c01DentilMat: new THREE.MeshStandardMaterial({
+      map: c01DentilTex,
+      transparent: true,
+      alphaTest: 0.25,
+      roughness: 0.85,
+      metalness: 0.0,
+    }),
+    c01CreamPlaster: new THREE.MeshStandardMaterial({
+      color: 0xece7dc,
+      roughness: 0.85,
+      metalness: 0.01,
+    }),
+    c01WarmWood: new THREE.MeshStandardMaterial({
+      color: 0x7b4b2a,
+      roughness: 0.72,
+      metalness: 0.04,
+    }),
+    c01BlueTrim: new THREE.MeshStandardMaterial({
+      color: 0x263f66,
+      roughness: 0.8,
+      metalness: 0.05,
+    }),
+    c01GarageGateMat: new THREE.MeshStandardMaterial({
+      map: c01GarageMap,
+      bumpMap: c01GarageBump,
+      bumpScale: 0.06,
+      roughness: 0.78,
+      metalness: 0.06,
+    }),
+    c01WeatheredPatchMat: new THREE.MeshStandardMaterial({
+      map: c01PatchTex,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.96,
+      metalness: 0.0,
+    }),
+    c01PlaqueMat: createHousePlaqueMaterial(),
+  };
+}
+
+function createHousePlaqueMaterial() {
+  const c = makeCanvas(128, 84);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f2ead8';
+  ctx.fillRect(0, 0, 128, 84);
+  ctx.strokeStyle = '#3d5875';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, 118, 74);
+  ctx.fillStyle = '#2d455e';
+  ctx.font = 'bold 28px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Nº 22', 64, 52);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 });
 }
 
 /**
