@@ -358,6 +358,7 @@ export function createMaterialLibrary() {
       opacity: 0.9,
     }),
     ...createC01Materials(),
+    ...createC14Materials(),
   };
 }
 
@@ -600,6 +601,217 @@ function createHousePlaqueMaterial() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 });
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-14 (C/ Única, nº 21):
+ * Sobrarbe irregular blue-grey limestone & ochre sandstone rubble stone masonry,
+ * dark blue-grey ribbed Pyrenean roof, cut pale limestone, warm brown slatted blinds,
+ * pale sage-green rolled reed blind, and brushed stainless steel flue pipe.
+ */
+function createC14Materials() {
+  const rng = mulberry32(2101894);
+
+  // 1. Irregular Sobrarbe rubble stone masonry (medium-light so it reads cleanly in morning & dusk)
+  const sSize = 512;
+  const sc = makeCanvas(sSize, sSize);
+  const sb = makeCanvas(sSize, sSize);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+
+  // Pale warm grey lime mortar joints
+  sctx.fillStyle = '#aba69a';
+  sctx.fillRect(0, 0, sSize, sSize);
+  sbctx.fillStyle = '#3c3c3c';
+  sbctx.fillRect(0, 0, sSize, sSize);
+
+  const stoneColors = [
+    [140, 144, 148], // blue-grey limestone
+    [154, 152, 144], // cool grey rubble
+    [168, 159, 142], // warm buff limestone
+    [176, 158, 128], // ochre sandstone accent
+    [130, 134, 138], // darker slate-grey stone
+    [162, 160, 152], // light ash limestone
+  ];
+
+  // Irregular horizontal courses with varied stone heights and widths
+  let y = 0;
+  while (y < sSize) {
+    const rowH = 18 + Math.floor(rng() * 19);
+    const gap = 2.6 + rng() * 1.4;
+    let x = -rng() * 44;
+    while (x < sSize + 44) {
+      const w = 22 + rng() * 54;
+      const hJitter = (rng() - 0.5) * 4.5;
+      const yJitter = (rng() - 0.5) * 2.5;
+      const base = stoneColors[Math.floor(rng() * stoneColors.length)];
+      const shade = 0.88 + rng() * 0.22;
+      const r = Math.min(255, Math.max(0, Math.round(base[0] * shade)));
+      const g = Math.min(255, Math.max(0, Math.round(base[1] * shade)));
+      const b = Math.min(255, Math.max(0, Math.round(base[2] * shade)));
+      const bv = Math.round(148 + rng() * 92);
+
+      const drawStone = (ox) => {
+        const sx = x + ox + gap * 0.5;
+        const sy = y + yJitter + gap * 0.5;
+        const sw = Math.max(10, w - gap);
+        const sh = Math.max(10, rowH - gap + hJitter);
+        const rad = 2.5 + rng() * 3.5;
+
+        sctx.beginPath();
+        sctx.roundRect(sx, sy, sw, sh, rad);
+        sctx.fillStyle = `rgb(${r},${g},${b})`;
+        sctx.fill();
+
+        // Top highlight & bottom bevel shadow
+        const grad = sctx.createLinearGradient(sx, sy, sx, sy + sh);
+        grad.addColorStop(0, 'rgba(255,252,242,0.14)');
+        grad.addColorStop(0.68, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(22,22,20,0.24)');
+        sctx.fillStyle = grad;
+        sctx.fill();
+
+        sbctx.beginPath();
+        sbctx.roundRect(sx, sy, sw, sh, rad);
+        sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        sbctx.fill();
+      };
+
+      drawStone(0);
+      if (x < 0) drawStone(sSize);
+      if (x + w > sSize) drawStone(-sSize);
+
+      x += w;
+    }
+    y += rowH;
+  }
+
+  // Fine mineral grain across wall
+  for (let i = 0; i < 4200; i++) {
+    const gx = rng() * sSize;
+    const gy = rng() * sSize;
+    const a = 0.04 + rng() * 0.07;
+    sctx.fillStyle = rng() > 0.5 ? `rgba(255,250,238,${a})` : `rgba(26,26,24,${a})`;
+    sctx.fillRect(gx, gy, 1.6, 1.6);
+  }
+
+  const c14StoneMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c14StoneBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 2. Dark blue-grey ribbed/tiled Pyrenean roof
+  const rc = makeCanvas(512, 512);
+  const rb = makeCanvas(512, 512);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#363f47';
+  rctx.fillRect(0, 0, 512, 512);
+  rbctx.fillStyle = '#404040';
+  rbctx.fillRect(0, 0, 512, 512);
+
+  const cols = 20;
+  const rows = 14;
+  const cw = 512 / cols;
+  const rh = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tx = c * cw;
+      const ty = r * rh;
+      const tone = 0.88 + rng() * 0.24;
+      const cr = Math.round(62 * tone);
+      const cg = Math.round(72 * tone);
+      const cb = Math.round(80 * tone);
+
+      const g = rctx.createLinearGradient(tx, ty, tx + cw, ty);
+      g.addColorStop(0, `rgb(${cr - 14},${cg - 15},${cb - 16})`);
+      g.addColorStop(0.5, `rgb(${cr + 12},${cg + 14},${cb + 16})`);
+      g.addColorStop(1, `rgb(${cr - 16},${cg - 17},${cb - 18})`);
+      rctx.fillStyle = g;
+      rctx.fillRect(tx, ty, cw, rh - 1.5);
+      rctx.fillStyle = 'rgba(12,16,20,0.48)';
+      rctx.fillRect(tx, ty + rh - 3, cw, 3);
+
+      const bg = rbctx.createLinearGradient(tx, ty, tx + cw, ty);
+      bg.addColorStop(0, '#363636');
+      bg.addColorStop(0.5, '#e8e8e8');
+      bg.addColorStop(1, '#363636');
+      rbctx.fillStyle = bg;
+      rbctx.fillRect(tx, ty, cw, rh - 2);
+    }
+  }
+  const c14RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c14RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 3. Warm reddish-brown horizontal wooden slatted blind (persiana enrollable)
+  const wc = makeCanvas(256, 256);
+  const wb = makeCanvas(256, 256);
+  const wctx = wc.getContext('2d');
+  const wbctx = wb.getContext('2d');
+  wctx.fillStyle = '#703d24';
+  wctx.fillRect(0, 0, 256, 256);
+  wbctx.fillStyle = '#404040';
+  wbctx.fillRect(0, 0, 256, 256);
+  const slats = 28;
+  const sh = 256 / slats;
+  for (let i = 0; i < slats; i++) {
+    const sy = i * sh;
+    const shade = 0.9 + rng() * 0.2;
+    wctx.fillStyle = `rgb(${Math.round(145 * shade)},${Math.round(82 * shade)},${Math.round(52 * shade)})`;
+    wctx.fillRect(0, sy + 1, 256, sh - 2.2);
+    wctx.fillStyle = 'rgba(32,14,8,0.55)';
+    wctx.fillRect(0, sy + sh - 1.8, 256, 1.8);
+    wbctx.fillStyle = '#d4d4d4';
+    wbctx.fillRect(0, sy + 1, 256, sh - 2.2);
+  }
+  const c14WarmSlatsMap = new THREE.CanvasTexture(wc);
+  c14WarmSlatsMap.colorSpace = THREE.SRGBColorSpace;
+  const c14WarmSlatsBump = new THREE.CanvasTexture(wb);
+
+  // 4. Pale sage-green rolled reed/wood blind (persiana enrollable verde)
+  const gc = makeCanvas(256, 128);
+  const gctx = gc.getContext('2d');
+  gctx.fillStyle = '#788e71';
+  gctx.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 20; i++) {
+    const sy = i * (128 / 20);
+    const shade = 0.92 + rng() * 0.16;
+    gctx.fillStyle = `rgb(${Math.round(142 * shade)},${Math.round(166 * shade)},${Math.round(134 * shade)})`;
+    gctx.fillRect(0, sy + 0.8, 256, 4.4);
+    gctx.fillStyle = 'rgba(42,56,38,0.45)';
+    gctx.fillRect(0, sy + 5.2, 256, 1.2);
+  }
+  // Vertical cord straps
+  gctx.fillStyle = '#5c6b56';
+  gctx.fillRect(52, 0, 5, 128);
+  gctx.fillRect(199, 0, 5, 128);
+  const c14SageMap = new THREE.CanvasTexture(gc);
+  c14SageMap.colorSpace = THREE.SRGBColorSpace;
+
+  return {
+    c14Stone: { map: c14StoneMap, bumpMap: c14StoneBump },
+    c14DarkRoof: { map: c14RoofMap, bumpMap: c14RoofBump },
+    c14CutStone: new THREE.MeshStandardMaterial({
+      color: 0xaba596,
+      roughness: 0.87,
+      metalness: 0.02,
+    }),
+    c14WarmSlats: new THREE.MeshStandardMaterial({
+      map: c14WarmSlatsMap,
+      bumpMap: c14WarmSlatsBump,
+      bumpScale: 0.05,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c14SageBlind: new THREE.MeshStandardMaterial({
+      map: c14SageMap,
+      roughness: 0.84,
+      metalness: 0.0,
+    }),
+    c14SteelFlue: new THREE.MeshStandardMaterial({
+      color: 0xdce3ea,
+      metalness: 0.85,
+      roughness: 0.22,
+    }),
+  };
 }
 
 /**

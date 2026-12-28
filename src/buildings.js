@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRoofMaterial } from './textures.js';
-import { hasCustomHouseModel, buildCustomHouseC01 } from './customHouses.js';
+import { hasCustomHouseModel, buildCustomHouse } from './customHouses.js';
 
 function polyAreaAbs(ring) {
   let a = 0;
@@ -617,7 +617,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
     let customStyleLabel = null;
 
     if (hasCustomHouseModel(b)) {
-      const customRes = buildCustomHouseC01(group, b, getElevation, materials, clickableMeshes, collisionPolys);
+      const customRes = buildCustomHouse(group, b, getElevation, materials, clickableMeshes, collisionPolys);
       wallsMap = customRes.walls;
       mainFacadeInfo = customRes.mainFacade;
       buildingMaxY = customRes.buildingMaxY;
