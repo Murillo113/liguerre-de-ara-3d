@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ligüerre de Ara 3D — Paseo por el Pirineo Aragonés</title>
+  <meta name="description" content="Explora en 3D el pueblo de Ligüerre de Ara (Fiscal, Huesca) con relieve real del IGN, ortofoto aérea PNOA y edificios reales del Catastro." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2320282c'/%3E%3Cpath d='M4 24l9-12 5 6 4-5 6 11z' fill='%23d99b52'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-DB9-KzyQ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-6unL4ph7.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene-canvas" aria-label="Escena 3D interactiva de Ligüerre de Ara"></canvas>
+
+    <!-- Loading screen -->
+    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+      <div class="loading-card">
+        <p class="loading-kicker">Sobrarbe · Pirineo Aragonés</p>
+        <h1 class="loading-title">Ligüerre de Ara</h1>
+        <p id="loading-status" class="loading-status">Cargando relieve real del IGN y edificios del Catastro…</p>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-left village identity & telemetry -->
+    <header id="hud-header" class="hud-panel hud-header hidden">
+      <div class="hud-title-row">
+        <h1 class="hud-title">Ligüerre de Ara</h1>
+        <span class="hud-badge">Fiscal · Huesca</span>
+      </div>
+      <div class="hud-metrics">
+        <span class="metric-item"><strong id="hud-alt">723 m</strong> alt.</span>
+        <span class="metric-sep">·</span>
+        <span class="metric-item"><strong id="hud-compass">N</strong> <span id="hud-deg">0°</span></span>
+        <span class="metric-sep">·</span>
+        <span class="metric-item" id="hud-zone">Calle Única</span>
+      </div>
+    </header>
+
+    <!-- Top-right minimap & quick POIs -->
+    <aside id="hud-minimap-wrap" class="hud-panel hud-minimap-wrap hidden" aria-label="Minimapa y puntos de interés">
+      <div class="minimap-header">
+        <span class="minimap-label">Mapa real · PNOA</span>
+        <button id="minimap-toggle-btn" class="icon-btn" type="button" title="Mostrar u ocultar minimapa" aria-label="Plegar minimapa">−</button>
+      </div>
+      <div id="minimap-body" class="minimap-body">
+        <div class="minimap-canvas-box">
+          <canvas id="minimap-canvas" width="220" height="220" title="Haz clic en el mapa para desplazarte"></canvas>
+          <span class="map-north" aria-hidden="true">N</span>
+        </div>
+        <div id="poi-list" class="poi-list"></div>
+      </div>
+    </aside>
+
+    <!-- Crosshair for immersive pointer lock mode -->
+    <div id="crosshair" class="crosshair hidden" aria-hidden="true"></div>
+
+    <!-- Bottom control bar -->
+    <nav id="hud-toolbar" class="hud-panel hud-toolbar hidden" aria-label="Controles de exploración">
+      <div class="toolbar-group" role="group" aria-label="Modo de cámara">
+        <button id="mode-walk-btn" class="tool-btn active" type="button" data-mode="walk">Pasear</button>
+        <button id="mode-drone-btn" class="tool-btn" type="button" data-mode="drone">Vista Dron</button>
+      </div>
+
+      <span class="toolbar-divider" aria-hidden="true"></span>
+
+      <div class="toolbar-group" role="group" aria-label="Momento del día">
+        <button class="tool-btn time-btn" type="button" data-time="dawn">Amanecer</button>
+        <button class="tool-btn time-btn active" type="button" data-time="morning">Mañana</button>
+        <button class="tool-btn time-btn" type="button" data-time="noon">Mediodía</button>
+        <button class="tool-btn time-btn" type="button" data-time="dusk">Atardecer</button>
+      </div>
+
+      <span class="toolbar-divider" aria-hidden="true"></span>
+
+      <div class="toolbar-group">
+        <button id="inspect-toggle-btn" class="tool-btn" type="button" aria-pressed="false" title="Resalta las casas para inspeccionarlas y probar fotos">Casas / Fotos</button>
+        <button id="immersive-btn" class="tool-btn" type="button" title="Bloquea el ratón para mirar libremente (ESC para salir)">Inmersivo</button>
+      </div>
+    </nav>
+
+    <!-- Compact controls hint -->
+    <div id="controls-hint" class="controls-hint hidden">
+      <span><strong>WASD</strong> / flechas caminar · <strong>Arrastrar</strong> mirar · <strong>Click</strong> en casa para ver ID o probar foto</span>
+      <span id="hint-extra" class="hint-extra">· <strong>Shift</strong> correr · <strong>Doble click</strong> modo inmersivo</span>
+    </div>
+
+    <!-- Touch controls (shown on touch devices / narrow viewports) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
+      <button class="touch-btn" data-key="KeyW" aria-label="Avanzar">▲</button>
+      <div class="touch-row">
+        <button class="touch-btn" data-key="KeyA" aria-label="Izquierda">◀</button>
+        <button class="touch-btn" data-key="KeyS" aria-label="Retroceder">▼</button>
+        <button class="touch-btn" data-key="KeyD" aria-label="Derecha">▶</button>
+      </div>
+    </div>
+
+    <!-- Right slide-in House & Photo Inspector -->
+    <aside id="house-inspector" class="hud-panel house-inspector hidden" aria-label="Inspector de edificio">
+      <div class="inspector-head">
+        <div>
+          <span id="insp-id" class="insp-id">C-01</span>
+          <h2 id="insp-label" class="insp-label">Casa</h2>
+        </div>
+        <button id="insp-close-btn" class="icon-btn" type="button" aria-label="Cerrar inspector">×</button>
+      </div>
+
+      <dl class="insp-meta">
+        <div>
+          <dt>Ref. Catastral</dt>
+          <dd id="insp-ref" class="mono">—</dd>
+        </div>
+        <div>
+          <dt>Uso</dt>
+          <dd id="insp-use">—</dd>
+        </div>
+        <div>
+          <dt>Plantas</dt>
+          <dd id="insp-floors">—</dd>
+        </div>
+        <div>
+          <dt>Año (Catastro)</dt>
+          <dd id="insp-year">—</dd>
+        </div>
+        <div class="insp-meta-wide">
+          <dt>Acabado actual</dt>
+          <dd id="insp-style">Piedra tradicional pirenaica</dd>
+        </div>
+      </dl>
+
+      <div class="insp-photo-box">
+        <p class="insp-note">
+          Puedes probar una foto tuya directamente sobre la fachada principal de esta casa, o compartirla en el chat indicando el código <strong id="insp-id-inline">C-01</strong> para integrarla de forma permanente.
+        </p>
+        <div class="insp-actions">
+          <label for="insp-photo-input" class="primary-btn">
+            Probar foto en esta fachada
+          </label>
+          <input id="insp-photo-input" type="file" accept="image/*" class="sr-only" />
+          <button id="insp-reset-photo-btn" class="secondary-btn" type="button" disabled>
+            Restaurar piedra
+          </button>
+          <button id="insp-focus-btn" class="secondary-btn" type="button">
+            Acercarse a la fachada
+          </button>
+        </div>
+        <div id="insp-photo-preview-wrap" class="insp-photo-preview-wrap hidden">
+          <img id="insp-photo-preview" alt="Vista previa de la foto aplicada" />
+        </div>
+      </div>
+
+      <p class="insp-source">
+        Datos reales: Catastro INSPIRE · IGN MDT / PNOA (CC BY 4.0)
+      </p>
+    </aside>
+
+    <!-- Toast feedback -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+</body>
+</html>

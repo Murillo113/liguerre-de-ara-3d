@@ -1,0 +1,442 @@
+import './style.css';
+import * as THREE from 'three';
+import { createMaterialLibrary, createPhotoFacadeMaterial } from './textures.js';
+import { createTerrain } from './terrain.js';
+import { buildVillageBuildings } from './buildings.js';
+import { buildVegetationAndProps } from './vegetation.js';
+import { createExplorerController } from './controls.js';
+import { createMinimap } from './minimap.js';
+import { createUI } from './ui.js';
+
+const TIME_PRESETS = {
+  dawn: {
+    zenith: 0x3b4d78,
+    horizon: 0xe8a87c,
+    fog: 0xdca989,
+    fogDensity: 0.00018,
+    sunColor: 0xffb37d,
+    sunIntensity: 1.55,
+    sunPos: [2200, 480, -1400],
+    hemiSky: 0xd9a896,
+    hemiGround: 0x4b4238,
+    hemiIntensity: 0.68,
+    exposure: 1.0,
+    lantern: 0.8,
+  },
+  morning: {
+    zenith: 0x3c76b3,
+    horizon: 0xd7e7f2,
+    fog: 0xcbdde8,
+    fogDensity: 0.00013,
+    sunColor: 0xfff3dc,
+    sunIntensity: 2.35,
+    sunPos: [1800, 1450, 950],
+    hemiSky: 0xcbe2f5,
+    hemiGround: 0x5c5b48,
+    hemiIntensity: 0.85,
+    exposure: 1.05,
+    lantern: 0.0,
+  },
+  noon: {
+    zenith: 0x2f6cb0,
+    horizon: 0xcde1f0,
+    fog: 0xc9dbe8,
+    fogDensity: 0.00011,
+    sunColor: 0xffffff,
+    sunIntensity: 2.6,
+    sunPos: [350, 2600, 900],
+    hemiSky: 0xdcf0ff,
+    hemiGround: 0x626252,
+    hemiIntensity: 0.92,
+    exposure: 1.0,
+    lantern: 0.0,
+  },
+  dusk: {
+    zenith: 0x26345c,
+    horizon: 0xdf885f,
+    fog: 0xa6786b,
+    fogDensity: 0.00017,
+    sunColor: 0xff9a5c,
+    sunIntensity: 1.9,
+    sunPos: [-2100, 480, 650],
+    hemiSky: 0xb68d90,
+    hemiGround: 0x453b33,
+    hemiIntensity: 0.82,
+    exposure: 1.12,
+    lantern: 1.0,
+  },
+};
+
+function createSkyDome() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      topColor: { value: new THREE.Color(TIME_PRESETS.morning.zenith) },
+      bottomColor: { value: new THREE.Color(TIME_PRESETS.morning.horizon) },
+      sunDir: { value: new THREE.Vector3(0.6, 0.5, 0.3).normalize() },
+      sunColor: { value: new THREE.Color(0xfff1d6) },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      uniform vec3 sunDir;
+      uniform vec3 sunColor;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vWorldPos);
+        float h = clamp(dir.y * 1.15, 0.0, 1.0);
+        vec3 col = mix(bottomColor, topColor, pow(h, 0.62));
+        float sunAmt = max(dot(dir, normalize(sunDir)), 0.0);
+        col += sunColor * pow(sunAmt, 14.0) * 0.28;
+        col += sunColor * pow(sunAmt, 380.0) * 0.9;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(9500, 32, 18), mat);
+  mesh.name = 'sky_dome';
+  return { mesh, mat };
+}
+
+async function init() {
+  const canvas = document.getElementById('scene-canvas');
+
+  let explorer = null;
+  let buildingsApi = null;
+  let minimap = null;
+  let selectedBuildingId = null;
+  let inspectMode = false;
+
+  const ui = createUI({
+    onModeChange: (mode) => {
+      if (explorer) explorer.setMode(mode);
+    },
+    onTimeChange: (presetKey) => applyTimePreset(presetKey),
+    onTeleportPoi: (poi) => {
+      if (!explorer) return;
+      ui.setModeActive('walk');
+      explorer.teleport(poi.x, poi.z, poi.yaw, poi.pitch, true);
+      ui.showToast(`Ubicación: ${poi.name}`);
+    },
+    onToggleInspect: () => {
+      inspectMode = !inspectMode;
+      ui.setInspectMode(inspectMode);
+      if (buildingsApi) {
+        for (const [id, entry] of buildingsApi.buildingsMap.entries()) {
+          entry.highlightMesh.visible = inspectMode || id === selectedBuildingId;
+        }
+      }
+      ui.showToast(
+        inspectMode
+          ? 'Modo casas activo: haz clic en cualquier edificio para ver su código o probar una foto'
+          : 'Resaltado de casas desactivado'
+      );
+    },
+    onRequestImmersive: () => {
+      if (explorer) explorer.requestPointerLock();
+    },
+    onCloseInspector: () => {
+      selectedBuildingId = null;
+      if (buildingsApi) {
+        for (const entry of buildingsApi.buildingsMap.values()) {
+          entry.highlightMesh.visible = inspectMode;
+        }
+      }
+    },
+    onApplyPhoto: (buildingId, file) => applyPhotoToBuilding(buildingId, file),
+    onResetPhoto: (buildingId) => resetBuildingPhoto(buildingId),
+    onFocusBuilding: (buildingId) => focusOnBuilding(buildingId),
+    onVirtualKey: (code, pressed) => {
+      if (explorer) explorer.setVirtualKey(code, pressed);
+    },
+  });
+
+  // Three.js Renderer
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = TIME_PRESETS.morning.exposure;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(TIME_PRESETS.morning.horizon);
+  const fog = new THREE.FogExp2(TIME_PRESETS.morning.fog, TIME_PRESETS.morning.fogDensity);
+  scene.fog = fog;
+
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 16000);
+
+  // Sky & lights
+  const sky = createSkyDome();
+  scene.add(sky.mesh);
+
+  const hemiLight = new THREE.HemisphereLight(
+    TIME_PRESETS.morning.hemiSky,
+    TIME_PRESETS.morning.hemiGround,
+    TIME_PRESETS.morning.hemiIntensity
+  );
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(
+    TIME_PRESETS.morning.sunColor,
+    TIME_PRESETS.morning.sunIntensity
+  );
+  sunLight.position.set(...TIME_PRESETS.morning.sunPos);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 200;
+  sunLight.shadow.camera.far = 6000;
+  const sBound = 240;
+  sunLight.shadow.camera.left = -sBound;
+  sunLight.shadow.camera.right = sBound;
+  sunLight.shadow.camera.top = sBound;
+  sunLight.shadow.camera.bottom = -sBound;
+  sunLight.shadow.bias = -0.00045;
+  scene.add(sunLight);
+
+  let vegApi = null;
+
+  function applyTimePreset(key) {
+    const p = TIME_PRESETS[key] || TIME_PRESETS.morning;
+    sky.mat.uniforms.topColor.value.setHex(p.zenith);
+    sky.mat.uniforms.bottomColor.value.setHex(p.horizon);
+    sky.mat.uniforms.sunDir.value.set(...p.sunPos).normalize();
+    sky.mat.uniforms.sunColor.value.setHex(p.sunColor);
+
+    scene.background.setHex(p.horizon);
+    fog.color.setHex(p.fog);
+    fog.density = p.fogDensity;
+
+    sunLight.color.setHex(p.sunColor);
+    sunLight.intensity = p.sunIntensity;
+    sunLight.position.set(...p.sunPos);
+
+    hemiLight.color.setHex(p.hemiSky);
+    hemiLight.groundColor.setHex(p.hemiGround);
+    hemiLight.intensity = p.hemiIntensity;
+
+    renderer.toneMappingExposure = p.exposure;
+    if (vegApi) vegApi.setLanternGlow(p.lantern);
+  }
+
+  // Load real geospatial assets progressively
+  ui.setProgress(18, 'Generando texturas de piedra y losa pirenaica…');
+  const materials = createMaterialLibrary();
+
+  ui.setProgress(38, 'Descargando relieve IGN (Peña Canciás y Valle del Ara)…');
+  const terrain = await createTerrain(scene, materials);
+
+  ui.setProgress(68, 'Cargando huellas reales del Catastro…');
+  const villageData = await fetch('./data/village.json').then((r) => r.json());
+
+  ui.setProgress(82, 'Levantando casas tradicionales e Iglesia de la Asunción…');
+  buildingsApi = buildVillageBuildings(scene, villageData, terrain.getElevation, materials);
+
+  ui.setProgress(92, 'Plantando pinares y quejigales reales…');
+  vegApi = buildVegetationAndProps(scene, villageData, terrain.getElevation, buildingsApi.isBlocked);
+  applyTimePreset('morning');
+
+  // Raycaster for clicking on buildings
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+
+  function selectBuilding(id) {
+    const entry = buildingsApi.buildingsMap.get(id);
+    if (!entry) return;
+    selectedBuildingId = id;
+    for (const [bid, e] of buildingsApi.buildingsMap.entries()) {
+      e.highlightMesh.visible = inspectMode || bid === id;
+    }
+    ui.openInspector(entry);
+  }
+
+  function onCanvasTap(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObjects(buildingsApi.clickableMeshes, false);
+    if (hits.length > 0) {
+      const hit = hits[0];
+      if (hit.distance < 280) {
+        const bid = hit.object.userData && hit.object.userData.buildingId;
+        if (bid) {
+          selectBuilding(bid);
+        }
+      }
+    }
+  }
+
+  function applyPhotoToBuilding(buildingId, file) {
+    const entry = buildingsApi.buildingsMap.get(buildingId);
+    if (!entry || !entry.mainFacade) {
+      ui.showToast('Este elemento no tiene una fachada principal editable');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        const mat = createPhotoFacadeMaterial(img, entry.mainFacade.width, entry.mainFacade.height);
+        entry.mainFacade.overlayMesh.material = mat;
+        entry.mainFacade.overlayMesh.visible = true;
+        // Hide procedural windows/door on that specific main wall so photo stands cleanly
+        entry.group.children.forEach((ch) => {
+          if (ch.userData && ch.userData.isMainDetail) {
+            ch.visible = false;
+          }
+        });
+        entry.hasCustomPhoto = true;
+        entry.photoDataUrl = dataUrl;
+        ui.openInspector(entry);
+        ui.showToast(`Foto aplicada a ${entry.data.id} (${entry.data.label})`);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function resetBuildingPhoto(buildingId) {
+    const entry = buildingsApi.buildingsMap.get(buildingId);
+    if (!entry || !entry.mainFacade) return;
+    entry.mainFacade.overlayMesh.visible = false;
+    entry.group.children.forEach((ch) => {
+      if (ch.userData && ch.userData.isMainDetail) {
+        ch.visible = true;
+      }
+    });
+    entry.hasCustomPhoto = false;
+    entry.photoDataUrl = null;
+    ui.openInspector(entry);
+    ui.showToast(`Restaurada piedra tradicional en ${entry.data.id}`);
+  }
+
+  function focusOnBuilding(buildingId) {
+    const entry = buildingsApi.buildingsMap.get(buildingId);
+    if (!entry || !explorer) return;
+    ui.setModeActive('walk');
+    if (entry.mainFacade) {
+      const mf = entry.mainFacade;
+      const standDist = Math.max(9, Math.min(18, mf.width * 1.15));
+      const tx = mf.midX + mf.nx * standDist;
+      const tz = mf.midZ + mf.nz * standDist;
+      const yaw = Math.atan2(-(mf.midX - tx), -(mf.midZ - tz));
+      explorer.teleport(tx, tz, yaw, 0.05, true);
+    } else {
+      explorer.teleport(entry.centerX + 12, entry.centerZ + 12, null, 0.04, true);
+    }
+  }
+
+  // Controls
+  explorer = createExplorerController(
+    camera,
+    canvas,
+    terrain.getElevation,
+    buildingsApi.isBlocked,
+    villageData.spawn,
+    onCanvasTap
+  );
+
+  // Minimap
+  const minimapCanvas = document.getElementById('minimap-canvas');
+  minimap = createMinimap(minimapCanvas, villageData, (wx, wz) => {
+    explorer.teleport(wx, wz, null, null, false);
+    ui.showToast('Desplazado al punto seleccionado en el mapa');
+  });
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Show HUD & dismiss loader
+  ui.setProgress(100, '¡Listo para pasear!');
+  ui.finishLoading(villageData.pois);
+
+  // Find nearest zone label for telemetry
+  function nearestZoneLabel(x, z) {
+    let bestName = 'Ligüerre de Ara';
+    let bestDist = Infinity;
+    for (const p of villageData.pois) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestName = p.name;
+      }
+    }
+    return bestDist > 180 ? 'Entorno del valle' : bestName;
+  }
+
+  // Expose minimal read-only debug hook for automated verification
+  window.__LIGUERRE__ = {
+    villageMeta: villageData.meta,
+    buildingsCount: villageData.buildings.length,
+    treesCount: villageData.trees.length,
+    selectFirstResidential() {
+      const found = villageData.buildings.find((b) => b.use === '1_residential') || villageData.buildings[0];
+      if (found) selectBuilding(found.id);
+      return found ? found.id : null;
+    },
+    getState() {
+      return {
+        mode: explorer.state.mode,
+        x: Math.round(explorer.state.pos.x * 10) / 10,
+        y: Math.round((explorer.state.pos.y + terrain.originY) * 10) / 10,
+        z: Math.round(explorer.state.pos.z * 10) / 10,
+        selectedBuildingId,
+      };
+    },
+  };
+
+  let lastTime = performance.now();
+  let hudAccum = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) * 0.001);
+    lastTime = now;
+
+    explorer.update(dt);
+    sky.mesh.position.copy(camera.position);
+
+    hudAccum += dt;
+    if (hudAccum > 0.08) {
+      hudAccum = 0;
+      const px = explorer.state.pos.x;
+      const pz = explorer.state.pos.z;
+      const alt = explorer.state.pos.y + terrain.originY;
+      ui.updateTelemetry(alt, explorer.getHeadingDegrees(), explorer.state.mode, nearestZoneLabel(px, pz));
+      minimap.render(px, pz, explorer.state.yaw, selectedBuildingId);
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+init().catch((err) => {
+  console.error('Error inicializando Ligüerre de Ara 3D:', err);
+  const status = document.getElementById('loading-status');
+  if (status) {
+    status.textContent = `Error al cargar la escena: ${err.message}`;
+  }
+});

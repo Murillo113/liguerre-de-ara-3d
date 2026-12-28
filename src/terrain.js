@@ -1,0 +1,183 @@
+import * as THREE from 'three';
+
+function decodeBase64Uint16(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new Uint16Array(bytes.buffer);
+}
+
+function buildElevGrid(json) {
+  const u16 = decodeBase64Uint16(json.data);
+  const heights = new Float32Array(u16.length);
+  const { minY, scale, cols, rows, originY } = json;
+  for (let i = 0; i < u16.length; i++) {
+    heights[i] = minY + u16[i] * scale - originY;
+  }
+  const { minX, maxX, minZ, maxZ } = json.bboxLocal;
+  return {
+    cols,
+    rows,
+    minX,
+    maxX,
+    minZ,
+    maxZ,
+    width: maxX - minX,
+    depth: maxZ - minZ,
+    minY: json.minY,
+    maxY: json.maxY,
+    originY,
+    heights,
+    sample(x, z) {
+      const fx = ((x - minX) / (maxX - minX)) * (cols - 1);
+      const fz = ((z - minZ) / (maxZ - minZ)) * (rows - 1);
+      const cx = Math.max(0, Math.min(cols - 1.0001, fx));
+      const cz = Math.max(0, Math.min(rows - 1.0001, fz));
+      const x0 = Math.floor(cx);
+      const z0 = Math.floor(cz);
+      const x1 = Math.min(cols - 1, x0 + 1);
+      const z1 = Math.min(rows - 1, z0 + 1);
+      const tx = cx - x0;
+      const tz = cz - z0;
+      const v00 = heights[z0 * cols + x0];
+      const v10 = heights[z0 * cols + x1];
+      const v01 = heights[z1 * cols + x0];
+      const v11 = heights[z1 * cols + x1];
+      const v0 = v00 + (v10 - v00) * tx;
+      const v1 = v01 + (v11 - v01) * tx;
+      return v0 + (v1 - v0) * tz;
+    },
+  };
+}
+
+function loadTexture(loader, url) {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        resolve(tex);
+      },
+      undefined,
+      reject
+    );
+  });
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Loads IGN inner (1km x 1km) and outer (12km x 12km) elevation + PNOA orthophotos,
+ * builds seamless dual-resolution terrain meshes, and exposes bilinear getElevation(x, z).
+ */
+export async function createTerrain(scene, materials) {
+  const [innerJson, outerJson] = await Promise.all([
+    fetch('./data/elev_inner.json').then((r) => r.json()),
+    fetch('./data/elev_outer.json').then((r) => r.json()),
+  ]);
+
+  const innerGrid = buildElevGrid(innerJson);
+  const outerGrid = buildElevGrid(outerJson);
+
+  const texLoader = new THREE.TextureLoader();
+  const [innerTex, outerTex] = await Promise.all([
+    loadTexture(texLoader, './data/ortho_inner.jpg'),
+    loadTexture(texLoader, './data/ortho_outer.jpg'),
+  ]);
+
+  const innerHalfX = innerGrid.width * 0.5;
+  const innerHalfZ = innerGrid.depth * 0.5;
+  const blendStart = Math.min(innerHalfX, innerHalfZ) - 35;
+  const blendEnd = Math.min(innerHalfX, innerHalfZ);
+
+  function getElevation(x, z) {
+    const d = Math.max(Math.abs(x), Math.abs(z));
+    if (d <= blendStart) {
+      return innerGrid.sample(x, z);
+    }
+    if (d >= blendEnd) {
+      return outerGrid.sample(x, z);
+    }
+    const t = smoothstep(blendStart, blendEnd, d);
+    const yi = innerGrid.sample(x, z);
+    const yo = outerGrid.sample(x, z);
+    return yi + (yo - yi) * t;
+  }
+
+  // 1. Inner high-resolution mesh (1km x 1km)
+  const innerGeo = new THREE.PlaneGeometry(
+    innerGrid.width,
+    innerGrid.depth,
+    innerGrid.cols - 1,
+    innerGrid.rows - 1
+  );
+  innerGeo.rotateX(-Math.PI / 2);
+  // After rotateX(-PI/2): local x goes -W/2..+W/2, local z goes -D/2 (row 0 = North) .. +D/2 (last row = South)
+  const iPos = innerGeo.attributes.position;
+  for (let i = 0; i < iPos.count; i++) {
+    const vx = iPos.getX(i);
+    const vz = iPos.getZ(i);
+    iPos.setY(i, getElevation(vx, vz));
+  }
+  innerGeo.computeVertexNormals();
+
+  const innerMat = new THREE.MeshStandardMaterial({
+    map: innerTex,
+    bumpMap: materials.groundDetailBump,
+    bumpScale: 0.08,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+  innerMesh.receiveShadow = true;
+  innerMesh.name = 'terrain_inner';
+  scene.add(innerMesh);
+
+  // 2. Outer Pyrenees panorama mesh (12km x 12km)
+  const outerGeo = new THREE.PlaneGeometry(
+    outerGrid.width,
+    outerGrid.depth,
+    outerGrid.cols - 1,
+    outerGrid.rows - 1
+  );
+  outerGeo.rotateX(-Math.PI / 2);
+  const oPos = outerGeo.attributes.position;
+  for (let i = 0; i < oPos.count; i++) {
+    const vx = oPos.getX(i);
+    const vz = oPos.getZ(i);
+    let y = outerGrid.sample(vx, vz);
+    const d = Math.max(Math.abs(vx), Math.abs(vz));
+    // Depress strictly beneath the inner mesh to avoid any z-fighting
+    if (d < blendEnd + 20) {
+      const recess = (1.0 - smoothstep(blendStart - 20, blendEnd + 20, d)) * 4.0;
+      y -= recess;
+    }
+    oPos.setY(i, y);
+  }
+  outerGeo.computeVertexNormals();
+
+  const outerMat = new THREE.MeshStandardMaterial({
+    map: outerTex,
+    roughness: 0.98,
+    metalness: 0.0,
+  });
+  const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+  outerMesh.receiveShadow = false;
+  outerMesh.name = 'terrain_outer';
+  scene.add(outerMesh);
+
+  return {
+    originY: innerJson.originY,
+    innerBounds: innerJson.bboxLocal,
+    outerBounds: outerJson.bboxLocal,
+    getElevation,
+    innerMesh,
+    outerMesh,
+  };
+}
