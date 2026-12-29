@@ -10,6 +10,280 @@ import {
   addFlatWingRoofCap,
 } from './helpers.js';
 
+function seededRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function samplePolyline(pts, t) {
+  const ct = Math.max(0, Math.min(1, t));
+  if (pts.length === 1) return [pts[0][0], pts[0][1]];
+  const segLens = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    segLens.push(l);
+    total += l;
+  }
+  const target = ct * total;
+  let acc = 0;
+  for (let i = 0; i < segLens.length; i++) {
+    if (acc + segLens[i] >= target || i === segLens.length - 1) {
+      const f = segLens[i] > 1e-6 ? (target - acc) / segLens[i] : 0;
+      return [
+        pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f,
+        pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f,
+      ];
+    }
+    acc += segLens[i];
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
+}
+
+/**
+ * Builds a terrain-conforming mesh interpolated seamlessly across four boundary polylines
+ * (Coons patch), with upward (+Y) normals and metric planar UVs.
+ */
+function buildCoonsTerrainSheet(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOffset, getElevation, mat, uvScale) {
+  const c00 = topPoly[0];
+  const c10 = topPoly[topPoly.length - 1];
+  const c01 = botPoly[0];
+  const c11 = botPoly[botPoly.length - 1];
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let j = 0; j <= nz; j++) {
+    const v = j / nz;
+    const lv = samplePolyline(leftPoly, v);
+    const rv = samplePolyline(rightPoly, v);
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const tu = samplePolyline(topPoly, u);
+      const bu = samplePolyline(botPoly, u);
+      const x =
+        (1 - v) * tu[0] +
+        v * bu[0] +
+        (1 - u) * lv[0] +
+        u * rv[0] -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+      const z =
+        (1 - v) * tu[1] +
+        v * bu[1] +
+        (1 - u) * lv[1] +
+        u * rv[1] -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
+      const off = typeof yOffset === 'function' ? yOffset(x, z) : yOffset;
+      const y = getElevation(x, z) + off;
+      verts.push(x, y, z);
+      uvs.push(x / uvScale, z / uvScale);
+    }
+  }
+
+  const stride = nx + 1;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const i00 = j * stride + i;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      // (+X) x (+Z) = -Y, so wind (i00, i01, i11) and (i00, i11, i10) for +Y normals
+      indices.push(i00, i01, i11, i00, i11, i10);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+/**
+ * Builds a terrain-conforming solid wall ribbon segment and registers its collision quad.
+ */
+function addTerrainWallSegment(group, pA, pB, hA, hB, thickness, buryDepth, mat, getElevation, collisionPolys, buildingId, tileMeters = 2.8) {
+  const dx = pB[0] - pA[0];
+  const dz = pB[1] - pA[1];
+  const len = Math.hypot(dx, dz);
+  if (len < 0.1) return;
+  const nx = -dz / len;
+  const nz = dx / len;
+  const halfT = thickness * 0.5;
+  const steps = Math.max(2, Math.ceil(len / 1.9));
+
+  const verts = [];
+  const uvs = [];
+  const pushQuad = (a, b, c, d, u0, v0, u1, v1) => {
+    verts.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
+  const samples = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = pA[0] + dx * t;
+    const cz = pA[1] + dz * t;
+    const gy = getElevation(cx, cz);
+    const topY = gy + hA + (hB - hA) * t;
+    const botY = gy - buryDepth;
+    samples.push({
+      t,
+      u: (t * len) / tileMeters,
+      topY,
+      botY,
+      fX: cx + nx * halfT,
+      fZ: cz + nz * halfT,
+      bX: cx - nx * halfT,
+      bZ: cz - nz * halfT,
+    });
+  }
+
+  for (let i = 0; i < steps; i++) {
+    const s0 = samples[i];
+    const s1 = samples[i + 1];
+    const vTop0 = (s0.topY - s0.botY) / tileMeters;
+    const vTop1 = (s1.topY - s1.botY) / tileMeters;
+    // Front (+n)
+    pushQuad(
+      [s0.fX, s0.botY, s0.fZ],
+      [s1.fX, s1.botY, s1.fZ],
+      [s1.fX, s1.topY, s1.fZ],
+      [s0.fX, s0.topY, s0.fZ],
+      s0.u, 0, s1.u, vTop1
+    );
+    // Back (-n)
+    pushQuad(
+      [s1.bX, s1.botY, s1.bZ],
+      [s0.bX, s0.botY, s0.bZ],
+      [s0.bX, s0.topY, s0.bZ],
+      [s1.bX, s1.topY, s1.bZ],
+      s1.u, 0, s0.u, vTop0
+    );
+    // Top cap
+    pushQuad(
+      [s0.fX, s0.topY, s0.fZ],
+      [s1.fX, s1.topY, s1.fZ],
+      [s1.bX, s1.topY, s1.bZ],
+      [s0.bX, s0.topY, s0.bZ],
+      s0.u, 0, s1.u, thickness / tileMeters
+    );
+  }
+  // End caps
+  const sA = samples[0];
+  const sB = samples[steps];
+  pushQuad(
+    [sA.bX, sA.botY, sA.bZ],
+    [sA.fX, sA.botY, sA.fZ],
+    [sA.fX, sA.topY, sA.fZ],
+    [sA.bX, sA.topY, sA.bZ],
+    0, 0, thickness / tileMeters, (sA.topY - sA.botY) / tileMeters
+  );
+  pushQuad(
+    [sB.fX, sB.botY, sB.fZ],
+    [sB.bX, sB.botY, sB.bZ],
+    [sB.bX, sB.topY, sB.bZ],
+    [sB.fX, sB.topY, sB.fZ],
+    0, 0, thickness / tileMeters, (sB.topY - sB.botY) / tileMeters
+  );
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  const cHalf = halfT + 0.04;
+  const colRing = [
+    [pA[0] + nx * cHalf, pA[1] + nz * cHalf],
+    [pB[0] + nx * cHalf, pB[1] + nz * cHalf],
+    [pB[0] - nx * cHalf, pB[1] - nz * cHalf],
+    [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
+  ];
+  registerCollisionPoly(collisionPolys, buildingId, { exterior: colRing, holes: [] });
+}
+
+/**
+ * Merges 3 angled planes into a single volumetric alpha-cutout foliage cluster geometry
+ * for dense, realistic crowns and ivy hedges in one InstancedMesh draw call.
+ */
+function createVolumetricCardGeo(includeTilt = true) {
+  const planes = [];
+  const p1 = new THREE.PlaneGeometry(1, 1);
+  planes.push(p1);
+  const p2 = new THREE.PlaneGeometry(1, 1);
+  p2.rotateY(Math.PI * 0.44);
+  planes.push(p2);
+  if (includeTilt) {
+    const p3 = new THREE.PlaneGeometry(0.95, 0.95);
+    p3.rotateX(Math.PI * 0.36);
+    p3.rotateY(Math.PI * 0.22);
+    planes.push(p3);
+  }
+  let totalVerts = 0;
+  for (const g of planes) totalVerts += g.toNonIndexed().attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  let o3 = 0;
+  let o2 = 0;
+  for (const g of planes) {
+    const ng = g.toNonIndexed();
+    pos.set(ng.attributes.position.array, o3);
+    norm.set(ng.attributes.normal.array, o3);
+    uv.set(ng.attributes.uv.array, o2);
+    o3 += ng.attributes.position.array.length;
+    o2 += ng.attributes.uv.array.length;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return out;
+}
+
+/**
+ * Adds a tapered wooden tree limb oriented cleanly from p0 to p1.
+ */
+function addBranchSegment(parent, p0, p1, rBot, rTop, mat) {
+  const v0 = new THREE.Vector3(...p0);
+  const v1 = new THREE.Vector3(...p1);
+  const dir = v1.clone().sub(v0);
+  const len = dir.length();
+  if (len < 0.05) return;
+  const geo = new THREE.CylinderGeometry(rTop, rBot, len, 7);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(v0).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+function makeWalkQuad(ring, heightAt) {
+  return {
+    ring,
+    minX: Math.min(...ring.map((p) => p[0])),
+    maxX: Math.max(...ring.map((p) => p[0])),
+    minZ: Math.min(...ring.map((p) => p[1])),
+    maxZ: Math.max(...ring.map((p) => p[1])),
+    heightAt,
+  };
+}
+
 /**
  * Adds a simple stone-framed Pyrenean window to C-14 secondary walls so sides/rear look complete.
  */
@@ -121,6 +395,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   const wallsMap = new Map();
   let mainFacadeInfo = null;
   const lanternRefs = [];
+  const walkSurfaces = [];
   let buildingMaxY = -Infinity;
 
   const part1 = b.parts.find((p) => p.id.endsWith('_part1')) || b.parts[0];
@@ -161,7 +436,8 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
 
   // East wing / bridge heights
   const bridgeClearY = 12.15; // ~2.95 m clear walkable height under part5!
-  const part4TopY = 14.95;
+  const part4TopY = 14.98;
+  const part5TopY = 14.52;
   const part6EaveY = 15.58;
 
   const stoneMat = new THREE.MeshStandardMaterial({
@@ -171,8 +447,22 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     roughness: 0.92,
     metalness: 0.02,
   });
+  const greyPlasterMat = new THREE.MeshStandardMaterial({
+    map: materials.c14GreyPlaster.map,
+    bumpMap: materials.c14GreyPlaster.bumpMap,
+    bumpScale: 0.08,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+  const bridgeWoodMat = materials.c14HoneyWood.clone();
+  const bridgeWoodMap = materials.c14HoneyWood.map.clone();
+  bridgeWoodMap.wrapS = THREE.RepeatWrapping;
+  bridgeWoodMap.wrapT = THREE.RepeatWrapping;
+  bridgeWoodMap.needsUpdate = true;
+  bridgeWoodMat.map = bridgeWoodMap;
+
   const darkRoofMat = createRoofMaterial(materials.c14DarkRoof, 1.0, 1.0);
-  const bridgeClayRoofMat = createRoofMaterial(materials.roofs[1], 1.0, 1.0);
+  const bridgeClayRoofMat = createRoofMaterial(materials.c14BridgeTileRoof, 1.0, 1.0);
 
   // Build walls for all 7 Catastro parts with unified Sobrarbe rubble stone masonry
   for (const part of b.parts) {
@@ -189,8 +479,10 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     let wallTopY;
     if (mainSet.has(part)) {
       wallTopY = unifiedEaveY;
-    } else if (part === part4 || isBridge) {
+    } else if (part === part4) {
       wallTopY = part4TopY;
+    } else if (isBridge) {
+      wallTopY = part5TopY;
     } else if (part === part6) {
       wallTopY = part6EaveY;
     } else {
@@ -213,6 +505,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       if (isBridge && (i === 1 || i === 3)) continue;
 
       const isFrontFacade = part === part1 && i === frontIdx;
+      const isBridgeWoodFace = isBridge && i === 0;
       const wallKey = `${part.id}_e${i}`;
       const nx = (p2[1] - p1[1]) / edgeLen;
       const nz = -(p2[0] - p1[0]) / edgeLen;
@@ -221,7 +514,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       const midGroundY = getElevation(midX, midZ);
 
       const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.6, false);
-      const mesh = new THREE.Mesh(wGeo, stoneMat);
+      const mesh = new THREE.Mesh(wGeo, isBridgeWoodFace ? bridgeWoodMat : stoneMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { buildingId: b.id, wallKey, isMainFacade: isFrontFacade };
@@ -242,7 +535,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
         const isInternalSeam =
           (part === part1 && i === 4) ||
           (part === part2 && (i === 1 || i === 3)) ||
-          (part === part3 && i === 2) ||
+          (part === part3 && (i === 0 || i === 2 || i === 6)) ||
           (part === part4 && (i === 0 || i === 1 || i === 3)) ||
           (part === part6 && (i === 2 || i === 4 || i === 5)) ||
           (part === part7 && i === 0);
@@ -529,29 +822,51 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   flueGroup.add(flueCap);
   group.add(flueGroup);
 
-  // --- PART 4 + PART 5 (LINK WING + OPEN WALKABLE BRIDGE PASSAGE) ---
+  // --- PART 4 + PART 5 (LINK WING, WOOD-CLAD BRIDGE & OPEN WALKABLE PASSAGE) ---
   if (part4 && part5) {
-    // 1. Part 4 South face: small high square window + subtle terrace railing hint
+    const p4EastCorner = part4.exterior[0]; // (47.65, -18.78)
+    const p4WestCorner = part4.exterior[1]; // (42.44, -20.44)
+    const p4Len = Math.hypot(p4WestCorner[0] - p4EastCorner[0], p4WestCorner[1] - p4EastCorner[1]);
     const p4South = wallsMap.get(`${part4.id}_e0`);
     if (p4South) {
-      const sp1 = part4.exterior[0];
-      const sp2 = part4.exterior[1];
-      const sLen = Math.hypot(sp2[0] - sp1[0], sp2[1] - sp1[1]);
-      const p4Placer = createFacadePlacer(sp1, sp2, (sp2[1] - sp1[1]) / sLen, -(sp2[0] - sp1[0]) / sLen, getElevation);
-      const winH = p4Placer.placeOnFacade(0.55, part4TopY - 1.35, 0.03);
-      addBox(winH, 0.72, 0.76, 0.1, materials.c14CutStone, 0, 0, 0.03);
-      addBox(winH, 0.54, 0.58, 0.07, materials.belfryDark, 0, 0, 0.05);
+      const p4Placer = createFacadePlacer(
+        p4EastCorner,
+        p4WestCorner,
+        (p4WestCorner[1] - p4EastCorner[1]) / p4Len,
+        -(p4WestCorner[0] - p4EastCorner[0]) / p4Len,
+        getElevation
+      );
+      // Small high square recessed window with projecting stone sill (left of bridge)
+      const winH = p4Placer.placeOnFacade(0.34, part4TopY - 1.38, 0.03);
+      addBox(winH, 0.72, 0.78, 0.1, materials.c14CutStone, 0, 0, 0.03, true);
+      addBox(winH, 0.54, 0.6, 0.07, materials.belfryDark, 0, 0, 0.05);
+      addBox(winH, 0.84, 0.09, 0.18, materials.c14CutStone, 0, -0.43, 0.08, true);
       p4South.decGroup.add(winH);
 
-      const railH = p4Placer.placeOnFacade(0.32, bridgeClearY - 0.12, 0.35);
-      addBox(railH, sLen * 0.65, 0.035, 0.035, materials.iron, 0, 0.88, 0);
-      for (let bi = 0; bi < 12; bi++) {
-        addBox(railH, 0.022, 0.9, 0.022, materials.iron, ((bi / 11) - 0.5) * (sLen * 0.62), 0.44, 0);
-      }
-      p4South.decGroup.add(railH);
+      // Low recessed wooden cellar door/window near right edge (s=0.80)
+      const cGround = p4Placer.groundAtS(0.8);
+      const cellH = p4Placer.placeOnFacade(0.8, cGround + 0.65, 0.03);
+      addBox(cellH, 1.12, 0.16, 0.14, materials.c14TimberLintel, 0, 0.68, 0.04, true);
+      addBox(cellH, 0.94, 1.24, 0.07, materials.c14TimberLintel, 0, 0, 0.03);
+      addBox(cellH, 0.34, 0.44, 0.05, materials.belfryDark, -0.2, 0.22, 0.06);
+      addBox(cellH, 0.34, 0.44, 0.05, materials.belfryDark, 0.2, 0.22, 0.06);
+      p4South.decGroup.add(cellH);
+
+      // Rustic stone washbasin/trough (pila de piedra) beside under-balcony porch
+      const troughG = p4Placer.groundAtS(0.62);
+      const trH = p4Placer.placeOnFacade(0.62, troughG + 0.36, 0.34);
+      addBox(trH, 1.28, 0.72, 0.62, materials.c14CutStone, 0, 0, 0, true, true);
+      addBox(trH, 1.04, 0.18, 0.4, materials.belfryDark, 0, 0.32, 0);
+      p4South.decGroup.add(trH);
+
+      // Vertical dark metal rainwater downspout at part4/part5 seam
+      const dsG = p4Placer.groundAtS(0.985);
+      const dsH = p4Placer.placeOnFacade(0.985, (part5TopY + dsG) * 0.5, 0.12);
+      dsH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, part5TopY - dsG + 0.2, 8), materials.iron));
+      p4South.decGroup.add(dsH);
     }
 
-    // 2. Part 5 open bridge ceiling, timber lintels & stone walkway floor (WALKABLE UNDERNEATH!)
+    // 2. Part 5 wooden South face details: central shuttered hatch + metal rain gutter
     const bPts = part5.exterior;
     const bpS1 = bPts[0]; // (50.29,-17.94) SE corner
     const bpS2 = bPts[1]; // (47.65,-18.78) SW corner
@@ -563,52 +878,625 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     const bCz = (bpS1[1] + bpS2[1] + bpN1[1] + bpN2[1]) * 0.25;
     const bYaw = Math.atan2(-(bpS1[1] - bpS2[1]), bpS1[0] - bpS2[0]);
 
+    const p5South = wallsMap.get(`${part5.id}_e0`);
+    if (p5South) {
+      const p5Placer = createFacadePlacer(
+        bpS1,
+        bpS2,
+        (bpS2[1] - bpS1[1]) / bWidth,
+        -(bpS2[0] - bpS1[0]) / bWidth,
+        getElevation
+      );
+      // Framed square wooden shuttered hatch in center of wooden bridge wall
+      const htH = p5Placer.placeOnFacade(0.5, 13.55, 0.03);
+      addBox(htH, 0.92, 0.96, 0.08, materials.c14TimberLintel, 0, 0, 0.02, true);
+      addBox(htH, 0.78, 0.82, 0.07, bridgeWoodMat, 0, 0, 0.055, true);
+      addBox(htH, 0.14, 0.04, 0.04, materials.iron, 0.32, 0.24, 0.095);
+      addBox(htH, 0.14, 0.04, 0.04, materials.iron, 0.32, -0.24, 0.095);
+      p5South.decGroup.add(htH);
+
+      // Dark rain gutter along bridge South eave
+      const gH = p5Placer.placeOnFacade(0.5, part5TopY - 0.14, 0.28);
+      const gut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, bWidth + 0.65, 8), materials.iron);
+      gut.rotation.z = Math.PI / 2;
+      gH.add(gut);
+      p5South.decGroup.add(gH);
+    }
+
+    // 3. Part 5 open bridge ceiling & timber lintels (WALKABLE UNDERNEATH!)
     const bridgeGroup = new THREE.Group();
     bridgeGroup.position.set(bCx, 0, bCz);
     bridgeGroup.rotation.y = bYaw;
 
-    // Solid underside soffit slab closing bottom of bridge room above clear walkway
     addBox(bridgeGroup, bWidth + 0.2, 0.16, bDepth + 0.15, materials.c14TimberLintel, 0, bridgeClearY + 0.04, 0, true, true);
-    // 5 transverse exposed timber joists underneath ceiling
     for (let j = 0; j < 5; j++) {
       const bz = ((j / 4) - 0.5) * (bDepth - 0.45);
       addBox(bridgeGroup, bWidth + 0.22, 0.2, 0.18, materials.darkTimber, 0, bridgeClearY - 0.08, bz, true);
     }
-    // Front & back heavy timber lintel beams over both open mouths
     addBox(bridgeGroup, bWidth + 0.26, 0.26, 0.24, materials.c14TimberLintel, 0, bridgeClearY + 0.14, bDepth * 0.5 - 0.06, true);
     addBox(bridgeGroup, bWidth + 0.26, 0.26, 0.24, materials.c14TimberLintel, 0, bridgeClearY + 0.14, -bDepth * 0.5 + 0.06, true);
-    // Subtle flat stone paving strip along walkway floor inside passage
-    addBox(bridgeGroup, bWidth + 0.4, 0.18, bDepth + 1.2, materials.c14CutStone, 0, 9.0, 0, false, true);
     group.add(bridgeGroup);
 
-    // 3. Unified brown clay-tile gable roof spanning part4 + part5 meeting part6 West gable
+    // 4. Two crisp stepped-down corrugated grey-beige clay roofs (part4 at 14.98, part5 at 14.52)
     const rux = (bpS1[0] - bpS2[0]) / bWidth;
     const ruz = (bpS1[1] - bpS2[1]) / bWidth;
     const rvx = -ruz;
     const rvz = rux;
-    let lMinU = Infinity,
-      lMaxU = -Infinity,
-      lMinV = Infinity,
-      lMaxV = -Infinity;
-    for (const [px, pz] of [...part4.exterior, ...part5.exterior]) {
-      const u = px * rux + pz * ruz;
-      const v = px * rvx + pz * rvz;
-      if (u < lMinU) lMinU = u;
-      if (u > lMaxU) lMaxU = u;
-      if (v < lMinV) lMinV = v;
-      if (v > lMaxV) lMaxV = v;
-    }
-    const linkOBB = {
-      cx: ((lMinU + lMaxU) * 0.5) * rux + ((lMinV + lMaxV) * 0.5) * rvx,
-      cz: ((lMinU + lMaxU) * 0.5) * ruz + ((lMinV + lMaxV) * 0.5) * rvz,
-      ux: rux,
-      uz: ruz,
-      vx: rvx,
-      vz: rvz,
-      lenU: lMaxU - lMinU + 0.35,
-      lenV: lMaxV - lMinV,
+    const makeAlignedOBB = (pts, padU = 0) => {
+      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+      for (const [px, pz] of pts) {
+        const u = px * rux + pz * ruz;
+        const v = px * rvx + pz * rvz;
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+      return {
+        cx: ((minU + maxU) * 0.5) * rux + ((minV + maxV) * 0.5) * rvx,
+        cz: ((minU + maxU) * 0.5) * ruz + ((minV + maxV) * 0.5) * rvz,
+        ux: rux,
+        uz: ruz,
+        vx: rvx,
+        vz: rvz,
+        lenU: maxU - minU + padU,
+        lenV: maxV - minV,
+      };
     };
-    addUnifiedGableRoof(group, linkOBB, part4TopY, 0.48, bridgeClayRoofMat, stoneMat, materials, -1, false);
+    addUnifiedGableRoof(group, makeAlignedOBB(part4.exterior, 0.15), part4TopY, 0.46, bridgeClayRoofMat, stoneMat, materials, -1, false);
+    addUnifiedGableRoof(group, makeAlignedOBB(part5.exterior, 0.35), part5TopY, 0.46, bridgeClayRoofMat, stoneMat, materials, -1, false);
+  }
+
+  // --- COURTYARD BALCONY, PROJECTING GREY CASETA, WALKABLE RAMP & PLANTER WALL ---
+  if (part3 && part4) {
+    const p4A = part4.exterior[1]; // (42.44, -20.44)
+    const p4B = part4.exterior[0]; // (47.65, -18.78)
+    const p4L = Math.hypot(p4B[0] - p4A[0], p4B[1] - p4A[1]);
+    const ex = (p4B[0] - p4A[0]) / p4L;
+    const ez = (p4B[1] - p4A[1]) / p4L;
+    const sx = -ez;
+    const sz = ex;
+    const Ox = 42.15;
+    const Oz = -20.53;
+    const l2w = (lx, lz) => [Ox + lx * ex + lz * sx, Oz + lx * ez + lz * sz];
+    const w2l = (wx, wz) => {
+      const dx = wx - Ox;
+      const dz = wz - Oz;
+      return [dx * ex + dz * ez, dx * sx + dz * sz];
+    };
+
+    const cyGroup = new THREE.Group();
+    cyGroup.position.set(Ox, 0, Oz);
+    cyGroup.rotation.y = Math.atan2(-ez, ex);
+    group.add(cyGroup);
+
+    const balconyY = 11.45;
+    const rampBottomW = l2w(2.28, 7.8);
+    const rampStartY = getElevation(rampBottomW[0], rampBottomW[1]) + 0.04;
+
+    // 1. Projecting grey cement-plastered annex cabin (caseta)
+    addBox(cyGroup, 1.71, 1.82, 2.86, stoneMat, 0.6, 9.51, 5.48, true, true); // inset rubble stone base
+    addBox(cyGroup, 1.92, 0.14, 3.04, materials.c14ConcreteRamp, 0.68, 10.55, 5.48, true, true); // sill slab
+    addBox(cyGroup, 1.87, 2.43, 2.95, greyPlasterMat, 0.685, 11.835, 5.48, true, true); // grey plastered walls
+
+    // Sliding double window with pleated off-white curtains on East wall facing ramp
+    addBox(cyGroup, 0.1, 1.48, 1.52, materials.c14TimberLintel, 1.62, 11.88, 5.48, true);
+    addBox(cyGroup, 0.08, 1.36, 1.38, materials.c14CurtainWindow, 1.645, 11.88, 5.48);
+    addBox(cyGroup, 0.2, 0.1, 1.58, materials.c14TerracottaTile, 1.68, 11.12, 5.48, true);
+
+    // Triangular East gable pediment on caseta
+    const cabGable = new THREE.Shape();
+    cabGable.moveTo(-6.955, 13.03);
+    cabGable.lineTo(-4.005, 13.03);
+    cabGable.lineTo(-5.48, 13.86);
+    cabGable.closePath();
+    const cabGableMesh = new THREE.Mesh(new THREE.ShapeGeometry(cabGable), greyPlasterMat);
+    cabGableMesh.rotation.y = Math.PI / 2;
+    cabGableMesh.position.x = 1.622;
+    cabGableMesh.castShadow = true;
+    cabGableMesh.receiveShadow = true;
+    cyGroup.add(cabGableMesh);
+
+    // Pitched grey-beige corrugated ceramic tile roof over caseta
+    const cabRoofPts = [
+      [-0.25, 13.02, 3.72], [1.94, 13.02, 3.72], [1.94, 13.88, 5.48], [-0.25, 13.88, 5.48],
+      [1.94, 13.02, 7.23], [-0.25, 13.02, 7.23], [-0.25, 13.88, 5.48], [1.94, 13.88, 5.48],
+    ];
+    const cabRoofGeo = new THREE.BufferGeometry();
+    cabRoofGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          ...cabRoofPts[0], ...cabRoofPts[1], ...cabRoofPts[2],
+          ...cabRoofPts[0], ...cabRoofPts[2], ...cabRoofPts[3],
+          ...cabRoofPts[4], ...cabRoofPts[5], ...cabRoofPts[6],
+          ...cabRoofPts[4], ...cabRoofPts[6], ...cabRoofPts[7],
+        ],
+        3
+      )
+    );
+    cabRoofGeo.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute(
+        [
+          0, 0, 1.1, 0, 1.1, 0.9, 0, 0, 1.1, 0.9, 0, 0.9,
+          0, 0, 1.1, 0, 1.1, 0.9, 0, 0, 1.1, 0.9, 0, 0.9,
+        ],
+        2
+      )
+    );
+    cabRoofGeo.computeVertexNormals();
+    const cabRoofMat = bridgeClayRoofMat.clone();
+    cabRoofMat.side = THREE.DoubleSide;
+    const cabRoofMesh = new THREE.Mesh(cabRoofGeo, cabRoofMat);
+    cabRoofMesh.castShadow = true;
+    cabRoofMesh.receiveShadow = true;
+    cyGroup.add(cabRoofMesh);
+    const cabRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.24, 6), materials.darkTimber);
+    cabRidge.rotation.z = Math.PI / 2;
+    cabRidge.position.set(0.845, 13.9, 5.48);
+    cyGroup.add(cabRidge);
+
+    // Inset collision polygon for caseta (leaves clear walkable width >= 0.70m along ramp center)
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [l2w(-0.25, 4.15), l2w(1.42, 4.15), l2w(1.42, 6.8), l2w(-0.25, 6.8)],
+      holes: [],
+    });
+
+    // 2. Elevated terracotta-tiled balcony + landing behind caseta
+    addBox(cyGroup, 4.78, 0.22, 2.6, materials.c14ConcreteRamp, 2.29, balconyY - 0.11, 1.2, true, true);
+    addBox(cyGroup, 4.7, 0.02, 2.52, materials.c14TerracottaTile, 2.28, balconyY + 0.01, 1.2, false, true);
+    addBox(cyGroup, 3.05, 0.22, 1.2, materials.c14ConcreteRamp, 1.425, balconyY - 0.11, 3.08, true, true);
+    addBox(cyGroup, 2.98, 0.02, 1.16, materials.c14TerracottaTile, 1.42, balconyY + 0.01, 3.08, false, true);
+    // Dark underside shadow soffit beam & supporting masonry cheek pier
+    addBox(cyGroup, 4.6, 0.12, 2.4, materials.darkTimber, 2.25, balconyY - 0.26, 1.18, true);
+    addBox(cyGroup, 0.48, balconyY - 8.5, 0.48, stoneMat, 1.65, (balconyY + 8.5) * 0.5, 2.42, true, true);
+
+    // L-shaped grey plastered concrete landing parapet at top of ramp
+    addBox(cyGroup, 1.36, 1.28, 0.18, greyPlasterMat, 2.29, 11.87, 3.24, true, true);
+    addBox(cyGroup, 1.4, 0.07, 0.24, materials.c14ConcreteRamp, 2.29, 12.52, 3.24, true);
+    addBox(cyGroup, 0.18, 1.28, 1.3, greyPlasterMat, 2.92, 11.87, 3.08, true, true);
+    addBox(cyGroup, 0.24, 0.07, 1.34, materials.c14ConcreteRamp, 2.92, 12.52, 3.08, true);
+
+    // Ornate black wrought-iron balcony railing (South span + East return)
+    const addOrnateRail = (x, z, len, alongX) => {
+      const rh = new THREE.Group();
+      rh.position.set(x, balconyY + 0.02, z);
+      if (!alongX) rh.rotation.y = Math.PI / 2;
+      addBox(rh, len, 0.04, 0.04, materials.iron, 0, 1.0, 0);
+      addBox(rh, len, 0.035, 0.035, materials.iron, 0, 0.1, 0);
+      addBox(rh, len, 0.025, 0.025, materials.iron, 0, 0.42, 0);
+      addBox(rh, len, 0.025, 0.025, materials.iron, 0, 0.68, 0);
+      const bars = Math.max(6, Math.round(len / 0.14));
+      for (let i = 0; i <= bars; i++) {
+        const bx = (i / bars - 0.5) * len;
+        addBox(rh, 0.02, 1.0, 0.02, materials.iron, bx, 0.5, 0);
+        if (i < bars && i % 2 === 0) {
+          const diam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.02), materials.iron);
+          diam.position.set(bx + len / bars / 2, 0.55, 0);
+          diam.rotation.z = Math.PI / 4;
+          rh.add(diam);
+        }
+      }
+      cyGroup.add(rh);
+    };
+    addOrnateRail(3.8, 2.46, 1.76, true);
+    addOrnateRail(4.66, 1.23, 2.46, false);
+
+    // Balcony entrance door, wall lantern, corner downspout, upper windows on part3 East wall
+    addBox(cyGroup, 0.12, 2.15, 1.08, materials.c14TimberLintel, 0.08, balconyY + 1.08, 1.85);
+    addBox(cyGroup, 0.08, 2.02, 0.9, materials.darkTimber, 0.12, balconyY + 1.01, 1.85);
+    addBox(cyGroup, 0.05, 0.95, 0.34, materials.darkGlass, 0.15, balconyY + 1.32, 1.85);
+    const balPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 6.2, 8), materials.iron);
+    balPipe.position.set(0.12, balconyY + 2.8, 0.12);
+    cyGroup.add(balPipe);
+    // Two upper warm-wood windows on part3 East wall
+    for (const [wz, wx] of [[2.2, 0.14], [5.4, 0.28]]) {
+      addBox(cyGroup, 0.1, 1.36, 1.02, materials.c14CutStone, wx, 14.35, wz);
+      addBox(cyGroup, 0.08, 1.14, 0.82, materials.c14HoneyWood, wx + 0.03, 14.35, wz);
+      addBox(cyGroup, 0.05, 0.94, 0.62, materials.darkGlass, wx + 0.06, 14.35, wz);
+    }
+    // Small balcony chairs & table
+    const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 10), materials.iron);
+    bt.position.set(3.2, balconyY + 0.72, 1.25);
+    cyGroup.add(bt);
+    const btl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.72, 6), materials.iron);
+    btl.position.set(3.2, balconyY + 0.36, 1.25);
+    cyGroup.add(btl);
+    for (const [cx, cz, ry] of [[2.62, 1.2, 1.5], [3.75, 1.15, -1.5], [3.2, 0.65, 0]]) {
+      const ch = new THREE.Group();
+      ch.position.set(cx, balconyY + 0.02, cz);
+      ch.rotation.y = ry;
+      addBox(ch, 0.42, 0.04, 0.4, materials.iron, 0, 0.44, 0);
+      addBox(ch, 0.42, 0.44, 0.04, materials.iron, 0, 0.66, -0.18);
+      cyGroup.add(ch);
+    }
+
+    // 3. Walkable sloped concrete ramp (extruded solid prism buried down to y=8.4)
+    const rampShape = new THREE.Shape();
+    rampShape.moveTo(-7.8, 8.4);
+    rampShape.lineTo(-3.55, 8.4);
+    rampShape.lineTo(-3.55, balconyY);
+    rampShape.lineTo(-7.8, rampStartY);
+    rampShape.closePath();
+    const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 1.33, bevelEnabled: false });
+    rampGeo.rotateY(Math.PI / 2);
+    // Normalize UVs in meters
+    const rPos = rampGeo.attributes.position;
+    const rUv = rampGeo.attributes.uv;
+    for (let i = 0; i < rPos.count; i++) {
+      rUv.setXY(i, (rPos.getX(i) + rPos.getZ(i)) * 0.35, rPos.getY(i) * 0.35);
+    }
+    rUv.needsUpdate = true;
+    const rampMesh = new THREE.Mesh(rampGeo, materials.c14ConcreteRamp);
+    rampMesh.position.set(1.62, 0, 0);
+    rampMesh.castShadow = true;
+    rampMesh.receiveShadow = true;
+    cyGroup.add(rampMesh);
+
+    // Rustic dark-wood post-and-rail handrail along East edge of ramp
+    const railRun = 7.8 - 3.65;
+    const railRise = balconyY - rampStartY;
+    const railDiag = Math.hypot(railRun, railRise);
+    const railAng = Math.atan2(railRise, railRun);
+    for (let p = 0; p < 5; p++) {
+      const f = p / 4;
+      const lz = 7.8 - f * railRun;
+      const ry = rampStartY + f * railRise;
+      addBox(cyGroup, 0.1, 0.96, 0.1, materials.c14RusticRailWood, 2.9, ry + 0.48, lz, true);
+    }
+    for (const hOff of [0.46, 0.88]) {
+      const rBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.065, 0.09, railDiag),
+        materials.c14RusticRailWood
+      );
+      rBeam.position.set(2.9, (rampStartY + balconyY) * 0.5 + hOff, (7.8 + 3.65) * 0.5);
+      rBeam.rotation.x = railAng;
+      rBeam.castShadow = true;
+      cyGroup.add(rBeam);
+    }
+
+    // 4. Low dry-stone planter retaining wall hugging East side of ramp with foliage & pots
+    addBox(cyGroup, 0.78, 1.98, 4.3, stoneMat, 3.34, 9.56, 5.7, true, true);
+    addBox(cyGroup, 0.86, 0.1, 4.38, materials.c14CutStone, 3.34, 10.58, 5.7, true, true);
+    const plRng = seededRng(14088);
+    const ivyCardGeoSmall = createVolumetricCardGeo(false);
+    for (let i = 0; i < 14; i++) {
+      const lz = 3.85 + plRng() * 3.7;
+      const bush = new THREE.Mesh(ivyCardGeoSmall, materials.c14GardenIvyCard);
+      const sc = 0.62 + plRng() * 0.36;
+      bush.scale.set(sc, sc * 0.9, sc);
+      bush.position.set(3.22 + (plRng() - 0.5) * 0.32, 10.76 + plRng() * 0.25, lz);
+      bush.rotation.y = plRng() * Math.PI;
+      cyGroup.add(bush);
+      if (i % 3 === 0) {
+        const fl = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.11 + plRng() * 0.05, 0),
+          i % 6 === 0 ? materials.c14FlowerMix : materials.c14FlowerViolet
+        );
+        fl.position.set(3.24 + (plRng() - 0.5) * 0.24, 10.86 + plRng() * 0.18, lz);
+        cyGroup.add(fl);
+      }
+    }
+    for (const pz of [4.25, 5.6, 7.1]) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 0.24, 8), materials.c15PotClay);
+      pot.position.set(3.52, 10.75, pz);
+      pot.castShadow = true;
+      cyGroup.add(pot);
+      const topF = new THREE.Mesh(ivyCardGeoSmall, materials.c14GardenIvyCard);
+      topF.scale.set(0.42, 0.36, 0.42);
+      topF.position.set(3.52, 10.97, pz);
+      topF.rotation.y = pz * 1.3;
+      cyGroup.add(topF);
+    }
+
+    // 5. Register height-aware walkable surfaces (ramp + landing + balcony)
+    const rampT = (lz) => Math.max(0, Math.min(1, (7.85 - lz) / (7.85 - 3.55)));
+    walkSurfaces.push(
+      makeWalkQuad(
+        [l2w(1.55, 3.4), l2w(3.05, 3.4), l2w(3.05, 8.05), l2w(1.55, 8.05)],
+        (wx, wz) => rampStartY + (balconyY - rampStartY) * rampT(w2l(wx, wz)[1])
+      ),
+      makeWalkQuad(
+        [l2w(-0.15, 2.35), l2w(2.98, 2.35), l2w(2.98, 3.75), l2w(-0.15, 3.75)],
+        () => balconyY
+      ),
+      makeWalkQuad(
+        [l2w(-0.15, -0.15), l2w(4.72, -0.15), l2w(4.72, 2.55), l2w(-0.15, 2.55)],
+        () => balconyY
+      )
+    );
+  }
+
+  // --- COURTYARD FLAGSTONES, MOWED GARDEN LAWN, IVY-COVERED PERIMETER WALL & GIANT TREE ---
+  {
+    const gGroup = new THREE.Group();
+    gGroup.name = 'c14_garden_and_courtyard';
+    group.add(gGroup);
+
+    // 1. Flagstone courtyard & under-bridge passage paving
+    gGroup.add(
+      buildCoonsTerrainSheet(
+        [[42.2, -20.4], [50.25, -17.95]],
+        [[42.2, -9.2], [48.75, -11.97]],
+        [[42.2, -20.4], [42.2, -9.2]],
+        [[50.25, -17.95], [49.69, -15.29], [48.75, -11.97]],
+        8,
+        10,
+        0.045,
+        getElevation,
+        materials.c14Flagstone,
+        3.2
+      )
+    );
+    if (part5) {
+      gGroup.add(
+        buildCoonsTerrainSheet(
+          [[48.95, -24.55], [51.6, -23.7]],
+          [[47.65, -18.78], [50.29, -17.94]],
+          [[48.95, -24.55], [47.65, -18.78]],
+          [[51.6, -23.7], [50.29, -17.94]],
+          4,
+          7,
+          0.045,
+          getElevation,
+          materials.c14Flagstone,
+          3.2
+        )
+      );
+    }
+
+    // 2. Lush mowed green garden lawn conforming to IGN terrain inside perimeter walls
+    const westWall = [[42.3, -9.2], [40.6, -2.0], [39.5, 4.8], [39.4, 9.8]];
+    const southWall = [[39.4, 9.8], [45.2, 10.2], [48.0, 10.4], [55.5, 10.9], [62.2, 11.2]];
+    const eastWall = [[62.2, 11.2], [66.0, 5.2], [68.2, -1.2], [68.6, -6.2]];
+    gGroup.add(
+      buildCoonsTerrainSheet(
+        [[42.3, -9.2], [48.75, -11.97], [67.66, -6.61]],
+        [[39.4, 9.8], [45.2, 10.2], [55.5, 10.9], [62.2, 11.2]],
+        westWall,
+        [[67.66, -6.61], [68.6, -6.2], [68.2, -1.2], [66.0, 5.2], [62.2, 11.2]],
+        20,
+        18,
+        (x, z) => 0.11 + 0.24 * Math.exp(-((x - 60.5) ** 2 + (z - 10.2) ** 2) / 14),
+        getElevation,
+        materials.c14GardenGrass,
+        6.5
+      )
+    );
+
+    // 3. Continuous ivy/grass-covered perimeter wall (West, South w/ stone shed nook, East)
+    const wallSpecs = [
+      // West embankment ivy wall (higher ~2.05m)
+      { a: [42.3, -9.2], b: [40.6, -2.0], hA: 2.05, hB: 2.05, ivy: true },
+      { a: [40.6, -2.0], b: [39.5, 4.8], hA: 2.05, hB: 1.95, ivy: true },
+      { a: [39.5, 4.8], b: [39.4, 9.8], hA: 1.95, hB: 1.75, ivy: true },
+      // South wall (ivy -> exposed stone shed segment -> ivy)
+      { a: [39.4, 9.8], b: [45.2, 10.2], hA: 1.7, hB: 1.65, ivy: true },
+      { a: [45.2, 10.2], b: [48.0, 10.4], hA: 1.68, hB: 1.68, ivy: false },
+      { a: [48.0, 10.4], b: [55.5, 10.9], hA: 1.65, hB: 1.65, ivy: true },
+      { a: [55.5, 10.9], b: [62.2, 11.2], hA: 1.65, hB: 1.65, ivy: true },
+      // East wall
+      { a: [62.2, 11.2], b: [66.0, 5.2], hA: 1.65, hB: 1.65, ivy: true },
+      { a: [66.0, 5.2], b: [68.2, -1.2], hA: 1.65, hB: 1.65, ivy: true },
+      { a: [68.2, -1.2], b: [68.6, -6.2], hA: 1.65, hB: 1.6, ivy: true },
+    ];
+    for (const ws of wallSpecs) {
+      addTerrainWallSegment(
+        gGroup,
+        ws.a,
+        ws.b,
+        ws.hA,
+        ws.hB,
+        0.58,
+        1.1,
+        ws.ivy ? materials.c14IvyWallMat : stoneMat,
+        getElevation,
+        collisionPolys,
+        b.id,
+        2.8
+      );
+    }
+
+    // Tiny rustic stone shed nook with corrugated lean-to roof tucked behind South stone segment
+    const shedG = getElevation(46.6, 11.0);
+    const shedGrp = new THREE.Group();
+    shedGrp.position.set(46.6, shedG, 11.35);
+    shedGrp.rotation.y = -0.07;
+    addBox(shedGrp, 2.7, 2.15, 1.8, stoneMat, 0, 1.0, 0, true, true);
+    const sRoof = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.12, 2.25), bridgeClayRoofMat);
+    sRoof.position.set(0, 2.22, -0.06);
+    sRoof.rotation.x = 0.28;
+    sRoof.castShadow = true;
+    shedGrp.add(sRoof);
+    gGroup.add(shedGrp);
+
+    // Volumetric overhanging ivy foliage instanced along all ivy-covered walls (~220 clusters)
+    const wallRng = seededRng(14772);
+    const ivyPlacements = [];
+    for (const ws of wallSpecs) {
+      if (!ws.ivy) continue;
+      const dx = ws.b[0] - ws.a[0];
+      const dz = ws.b[1] - ws.a[1];
+      const len = Math.hypot(dx, dz);
+      const nx = -dz / len;
+      const nz = dx / len;
+      const count = Math.max(10, Math.round(len * 4.4));
+      for (let i = 0; i < count; i++) {
+        const t = (i + wallRng() * 0.85) / count;
+        const wx = ws.a[0] + dx * t;
+        const wz = ws.a[1] + dz * t;
+        const gy = getElevation(wx, wz);
+        const topH = ws.hA + (ws.hB - ws.hA) * t;
+        // Alternate top crown, garden-facing face, and outer overhang
+        const rowPick = i % 3;
+        const sideOff = rowPick === 0 ? (wallRng() - 0.5) * 0.34 : rowPick === 1 ? -0.34 - wallRng() * 0.16 : 0.32 + wallRng() * 0.16;
+        const hFrac = rowPick === 0 ? 0.86 + wallRng() * 0.2 : 0.32 + wallRng() * 0.56;
+        ivyPlacements.push({
+          x: wx + nx * sideOff,
+          y: gy + topH * hFrac,
+          z: wz + nz * sideOff,
+          sx: 1.2 + wallRng() * 0.72,
+          sy: 0.76 + wallRng() * 0.42,
+          ry: wallRng() * Math.PI * 2,
+          rx: (wallRng() - 0.5) * 0.22,
+          shade: 0.9 + wallRng() * 0.38,
+        });
+      }
+    }
+    const ivyCardGeo = createVolumetricCardGeo(true);
+    const ivyInst = new THREE.InstancedMesh(ivyCardGeo, materials.c14GardenIvyCard, ivyPlacements.length);
+    ivyInst.castShadow = true;
+    ivyInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    ivyPlacements.forEach((p, idx) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(p.rx, p.ry, 0);
+      dummy.scale.set(p.sx, p.sy, p.sx);
+      dummy.updateMatrix();
+      ivyInst.setMatrixAt(idx, dummy.matrix);
+      tint.setRGB(p.shade * 0.98, p.shade * 1.08, p.shade * 0.88);
+      ivyInst.setColorAt(idx, tint);
+    });
+    ivyInst.instanceMatrix.needsUpdate = true;
+    if (ivyInst.instanceColor) ivyInst.instanceColor.needsUpdate = true;
+    gGroup.add(ivyInst);
+
+    // Two blooming purple lilac bushes flanking stone shed & SE corner
+    const lilacCardGeo = createVolumetricCardGeo(true);
+    for (const [lx, lz, sc] of [[47.3, 9.6, 1.45], [61.5, 10.4, 1.7]]) {
+      const ly = getElevation(lx, lz);
+      const bCount = 7;
+      for (let i = 0; i < bCount; i++) {
+        const ang = (i / bCount) * Math.PI * 2;
+        const r = 0.25 + wallRng() * 0.45;
+        const cluster = new THREE.Mesh(
+          i % 2 === 0 ? lilacCardGeo : ivyCardGeo,
+          i % 2 === 0 ? materials.c14LilacBloomCard : materials.c14GardenIvyCard
+        );
+        const s = sc * (0.7 + wallRng() * 0.45);
+        cluster.scale.set(s, s * 1.05, s);
+        cluster.position.set(lx + Math.cos(ang) * r, ly + 0.95 + wallRng() * 1.15, lz + Math.sin(ang) * r);
+        cluster.rotation.y = wallRng() * Math.PI;
+        cluster.castShadow = true;
+        gGroup.add(cluster);
+      }
+    }
+
+    // 4. Giant spreading deciduous hero tree behind East ivy wall + companion broadleaf
+    const tRng = seededRng(14991);
+    const tx = 71.4;
+    const tz = 1.6;
+    const ty = getElevation(tx, tz);
+    const heroTree = new THREE.Group();
+    heroTree.position.set(tx, ty, tz);
+    gGroup.add(heroTree);
+
+    // Gnarled flared main trunk + 3 root buttresses
+    addBranchSegment(heroTree, [0, -0.8, 0], [0.15, 4.4, -0.1], 0.82, 0.5, materials.c14TreeBark);
+    for (let r = 0; r < 3; r++) {
+      const ra = (r / 3) * Math.PI * 2 + 0.4;
+      addBranchSegment(
+        heroTree,
+        [Math.cos(ra) * 1.1, -0.35, Math.sin(ra) * 1.1],
+        [Math.cos(ra) * 0.25, 1.5, Math.sin(ra) * 0.25],
+        0.38,
+        0.24,
+        materials.c14TreeBark
+      );
+    }
+
+    // 6 thick spreading primary limbs (incl. sweeping WSW bough reaching over the East ivy wall)
+    const primaryLimbs = [
+      { end: [-5.8, 7.6, 1.2], r0: 0.36, r1: 0.14 },
+      { end: [-3.9, 9.8, -3.8], r0: 0.34, r1: 0.14 },
+      { end: [-2.4, 11.4, 2.8], r0: 0.32, r1: 0.12 },
+      { end: [1.8, 12.2, -1.6], r0: 0.35, r1: 0.14 },
+      { end: [4.6, 9.4, 2.5], r0: 0.32, r1: 0.13 },
+      { end: [4.0, 8.8, -3.9], r0: 0.3, r1: 0.12 },
+    ];
+    const canopyCenters = [];
+    for (const limb of primaryLimbs) {
+      const mid = [limb.end[0] * 0.48, 4.1 + (limb.end[1] - 4.1) * 0.52, limb.end[2] * 0.48];
+      addBranchSegment(heroTree, [0.15, 4.1, -0.1], mid, limb.r0, (limb.r0 + limb.r1) * 0.52, materials.c14TreeBark);
+      addBranchSegment(heroTree, mid, limb.end, (limb.r0 + limb.r1) * 0.52, limb.r1, materials.c14TreeBark);
+      canopyCenters.push({ x: tx + limb.end[0], y: ty + limb.end[1], z: tz + limb.end[2], rad: 3.1 });
+      // Secondary twigs fanning outward from limb mid/end
+      for (let s = 0; s < 2; s++) {
+        const subEnd = [
+          limb.end[0] + (tRng() - 0.5) * 3.8,
+          limb.end[1] + 0.8 + tRng() * 2.2,
+          limb.end[2] + (tRng() - 0.5) * 3.8,
+        ];
+        addBranchSegment(heroTree, mid, subEnd, limb.r1 * 1.1, 0.08, materials.c14TreeBark);
+        canopyCenters.push({ x: tx + subEnd[0], y: ty + subEnd[1], z: tz + subEnd[2], rad: 2.8 });
+      }
+    }
+    // Crown apex filler lobes
+    canopyCenters.push({ x: tx - 0.5, y: ty + 12.6, z: tz + 0.2, rad: 3.6 });
+    canopyCenters.push({ x: tx - 2.8, y: ty + 10.6, z: tz + 0.4, rad: 3.4 });
+    canopyCenters.push({ x: tx + 1.8, y: ty + 10.8, z: tz + 0.8, rad: 3.3 });
+    canopyCenters.push({ x: tx - 0.2, y: ty + 8.6, z: tz - 2.4, rad: 3.2 });
+
+    // Compact trunk collision square
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [[tx - 0.65, tz - 0.65], [tx + 0.65, tz - 0.65], [tx + 0.65, tz + 0.65], [tx - 0.65, tz + 0.65]],
+      holes: [],
+    });
+
+    // Companion medium broadleaf tree (71.8, 10.6) & thicket behind (71.5, -5.0)
+    const compX = 71.8;
+    const compZ = 10.6;
+    const compY = getElevation(compX, compZ);
+    const compTree = new THREE.Group();
+    compTree.position.set(compX, compY, compZ);
+    addBranchSegment(compTree, [0, -0.5, 0], [0, 3.2, 0], 0.34, 0.2, materials.c14TreeBark);
+    for (const [bx, by, bz] of [[-2.0, 5.4, 1.2], [1.8, 5.6, -1.0], [-0.4, 6.2, -1.6], [1.2, 5.2, 1.8]]) {
+      addBranchSegment(compTree, [0, 2.8, 0], [bx, by, bz], 0.16, 0.06, materials.c14TreeBark);
+      canopyCenters.push({ x: compX + bx, y: compY + by, z: compZ + bz, rad: 2.2 });
+    }
+    gGroup.add(compTree);
+    canopyCenters.push({ x: 71.5, y: getElevation(71.5, -5.0) + 2.8, z: -5.0, rad: 2.6 });
+
+    // Populate ~190 rich crossed-plane broadleaf foliage clusters in a single InstancedMesh
+    const treeCards = [];
+    for (const c of canopyCenters) {
+      const n = c.rad >= 3.0 ? 8 : 5;
+      for (let i = 0; i < n; i++) {
+        const ang = tRng() * Math.PI * 2;
+        const rr = Math.pow(tRng(), 0.6) * c.rad;
+        const dy = (tRng() - 0.42) * c.rad * 0.9;
+        const sz = 2.0 + tRng() * 1.45;
+        const shadeBase = dy > 0.2 ? 1.08 + tRng() * 0.22 : 0.84 + tRng() * 0.24;
+        treeCards.push({
+          x: c.x + Math.cos(ang) * rr,
+          y: c.y + dy,
+          z: c.z + Math.sin(ang) * rr,
+          s: sz,
+          rx: (tRng() - 0.5) * 0.5,
+          ry: tRng() * Math.PI * 2,
+          rz: (tRng() - 0.5) * 0.35,
+          shade: shadeBase,
+        });
+      }
+    }
+    const treeCardGeo = createVolumetricCardGeo(true);
+    const treeInst = new THREE.InstancedMesh(treeCardGeo, materials.c14TreeLeafCard, treeCards.length);
+    treeInst.castShadow = true;
+    treeInst.receiveShadow = true;
+    treeCards.forEach((p, idx) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(p.rx, p.ry, p.rz);
+      dummy.scale.set(p.s, p.s * 0.92, p.s);
+      dummy.updateMatrix();
+      treeInst.setMatrixAt(idx, dummy.matrix);
+      tint.setRGB(p.shade * 0.98, p.shade * 1.08, p.shade * 0.85);
+      treeInst.setColorAt(idx, tint);
+    });
+    treeInst.instanceMatrix.needsUpdate = true;
+    if (treeInst.instanceColor) treeInst.instanceColor.needsUpdate = true;
+    gGroup.add(treeInst);
   }
 
   // --- PART 6: EAST/SOUTH RURAL APARTMENTS WING (19.65 m, BLUE TERRACE + 4 VELUX) ---
@@ -937,12 +1825,35 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     for (const [wa, wb] of lowWallSpans) {
       const wMid = (wa + wb) * 0.5;
       const ww = (wb - wa) * sLen;
-      const wh = sPlacer.placeOnFacade(wMid, patioY + 0.38, 3.45);
-      addBox(wh, ww, 0.76, 0.36, stoneMat, 0, 0, 0, true, true);
-      addBox(wh, ww + 0.08, 0.1, 0.44, materials.c14CutStone, 0, 0.42, 0, true, true);
-      flowerPot(wh, -ww * 0.25, 0.47, 0, 1.05, materials.c14FlowerMix);
-      flowerPot(wh, ww * 0.22, 0.47, 0, 0.95, materials.c14FlowerViolet);
+      const wh = sPlacer.placeOnFacade(wMid, patioY + 0.14, 3.45);
+      addBox(wh, ww, 1.25, 0.36, stoneMat, 0, 0, 0, true, true);
+      addBox(wh, ww + 0.08, 0.1, 0.44, materials.c14CutStone, 0, 0.66, 0, true, true);
+      flowerPot(wh, -ww * 0.25, 0.71, 0, 1.05, materials.c14FlowerMix);
+      flowerPot(wh, ww * 0.22, 0.71, 0, 0.95, materials.c14FlowerViolet);
       p6Dec.add(wh);
+    }
+    // Variegated pale yellow-green leafy shrub climbing base of SW corner pillar (s=0.025)
+    const p6IvyGeo = createVolumetricCardGeo(true);
+    const p6ShrubRng = seededRng(14025);
+    for (let i = 0; i < 8; i++) {
+      const sh = sPlacer.placeOnFacade(0.025 + (p6ShrubRng() - 0.5) * 0.04, patioY + 0.35 + (i / 7) * 1.45, 2.08 + p6ShrubRng() * 0.24);
+      const card = new THREE.Mesh(p6IvyGeo, materials.c14GardenIvyCard);
+      const sc = 0.52 + p6ShrubRng() * 0.3;
+      card.scale.set(sc, sc * 0.92, sc);
+      card.rotation.set((p6ShrubRng() - 0.5) * 0.35, p6ShrubRng() * Math.PI * 2, (p6ShrubRng() - 0.5) * 0.25);
+      sh.add(card);
+      p6Dec.add(sh);
+    }
+    // Purple iris tufts along garden-facing base of part6 low stone retaining wall
+    const irisGeo = createVolumetricCardGeo(false);
+    for (const is of [0.06, 0.11, 0.29, 0.36, 0.49, 0.55, 0.74, 0.85]) {
+      const gAt = sPlacer.groundAtS(is);
+      const ih = sPlacer.placeOnFacade(is, gAt + 0.45, 3.92);
+      const tuft = new THREE.Mesh(irisGeo, materials.c14LilacBloomCard);
+      tuft.scale.set(0.62, 0.72, 0.62);
+      tuft.rotation.y = p6ShrubRng() * Math.PI;
+      ih.add(tuft);
+      p6Dec.add(ih);
     }
     // 2 small conical cypress shrubs flanking staircases
     for (const cypS of [0.145, 0.59]) {
@@ -980,6 +1891,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     mainFacade: mainFacadeInfo,
     buildingMaxY,
     lanternRefs,
-    customStyleLabel: 'Arquitectura real modelada en 3D (portada espantabrujas, apartamentos y pasadizo)',
+    walkSurfaces,
+    customStyleLabel: 'Arquitectura real modelada en 3D (portada espantabrujas, balcón con rampa, puente de madera, apartamentos, jardín con muro de hiedra y gran árbol)',
   };
 }

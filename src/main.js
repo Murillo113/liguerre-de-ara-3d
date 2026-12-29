@@ -352,7 +352,7 @@ async function init() {
   explorer = createExplorerController(
     camera,
     canvas,
-    terrain.getElevation,
+    buildingsApi.getSurfaceElevation,
     buildingsApi.isBlocked,
     villageData.spawn,
     onCanvasTap,

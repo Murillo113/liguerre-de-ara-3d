@@ -807,13 +807,539 @@ function createC14Materials() {
   }
   const c14HoneyMap = new THREE.CanvasTexture(hc);
   c14HoneyMap.colorSpace = THREE.SRGBColorSpace;
+  c14HoneyMap.wrapS = THREE.RepeatWrapping;
+  c14HoneyMap.wrapT = THREE.RepeatWrapping;
+
+  // 6. Weathered light-grey cement stucco (projecting caseta & landing parapet)
+  const gpc = makeCanvas(512, 512);
+  const gpb = makeCanvas(512, 512);
+  const gpctx = gpc.getContext('2d');
+  const gpbctx = gpb.getContext('2d');
+  gpctx.fillStyle = '#9fa19e';
+  gpctx.fillRect(0, 0, 512, 512);
+  gpbctx.fillStyle = '#808080';
+  gpbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 85; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const r = 32 + rng() * 88;
+    const grad = gpctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const col = rng() > 0.5 ? 'rgba(195,197,192,0.14)' : rng() > 0.35 ? 'rgba(118,120,115,0.16)' : 'rgba(92,102,80,0.10)';
+    grad.addColorStop(0, col);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    gpctx.fillStyle = grad;
+    gpctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 42; i++) {
+    const sx = rng() * 512;
+    const sw = 2 + rng() * 9;
+    const sh = 90 + rng() * 280;
+    const sy = rng() * (512 - sh * 0.3);
+    const sg = gpctx.createLinearGradient(sx, sy, sx, sy + sh);
+    sg.addColorStop(0, 'rgba(72,74,70,0.16)');
+    sg.addColorStop(0.7, 'rgba(72,74,70,0.06)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    gpctx.fillStyle = sg;
+    gpctx.fillRect(sx, sy, sw, sh);
+  }
+  for (let i = 0; i < 4600; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 512;
+    const a = 0.04 + rng() * 0.07;
+    gpctx.fillStyle = rng() > 0.5 ? `rgba(232,232,228,${a})` : `rgba(54,55,52,${a})`;
+    gpctx.fillRect(gx, gy, 1.8, 1.8);
+    const bv = Math.round(108 + rng() * 44);
+    gpbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    gpbctx.fillRect(gx, gy, 1.8, 1.8);
+  }
+  const c14GreyPlasterMap = configureRepeat(new THREE.CanvasTexture(gpc), true);
+  const c14GreyPlasterBump = configureRepeat(new THREE.CanvasTexture(gpb), false);
+
+  // 7. Poured rough concrete (walkable ramp slab & balcony edge)
+  const crc = makeCanvas(512, 512);
+  const crb = makeCanvas(512, 512);
+  const crctx = crc.getContext('2d');
+  const crbctx = crb.getContext('2d');
+  crctx.fillStyle = '#9b9992';
+  crctx.fillRect(0, 0, 512, 512);
+  crbctx.fillStyle = '#808080';
+  crbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 70; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const r = 28 + rng() * 76;
+    const grad = crctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    grad.addColorStop(0, rng() > 0.5 ? 'rgba(182,178,168,0.16)' : 'rgba(98,96,88,0.15)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    crctx.fillStyle = grad;
+    crctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 5200; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 512;
+    const a = 0.04 + rng() * 0.06;
+    crctx.fillStyle = rng() > 0.5 ? `rgba(220,218,210,${a})` : `rgba(52,50,46,${a})`;
+    crctx.fillRect(gx, gy, 2.0, 2.0);
+    const bv = Math.round(104 + rng() * 52);
+    crbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    crbctx.fillRect(gx, gy, 2.0, 2.0);
+  }
+  const c14ConcreteRampMap = configureRepeat(new THREE.CanvasTexture(crc), true);
+  const c14ConcreteRampBump = configureRepeat(new THREE.CanvasTexture(crb), false);
+
+  // 8. Warm terracotta-orange square balcony floor tiles
+  const ttc = makeCanvas(256, 256);
+  const ttctx = ttc.getContext('2d');
+  ttctx.fillStyle = '#5e493e';
+  ttctx.fillRect(0, 0, 256, 256);
+  const tGrid = 4;
+  const tSz = 256 / tGrid;
+  for (let r = 0; r < tGrid; r++) {
+    for (let c = 0; c < tGrid; c++) {
+      const shade = 0.91 + rng() * 0.16;
+      const tr = Math.min(255, Math.round(200 * shade));
+      const tg = Math.min(255, Math.round(122 * shade));
+      const tb = Math.min(255, Math.round(82 * shade));
+      ttctx.fillStyle = `rgb(${tr},${tg},${tb})`;
+      ttctx.fillRect(c * tSz + 3, r * tSz + 3, tSz - 6, tSz - 6);
+      ttctx.fillStyle = 'rgba(255,220,190,0.08)';
+      ttctx.fillRect(c * tSz + 4, r * tSz + 4, tSz - 8, 8);
+    }
+  }
+  const c14TerracottaMap = configureRepeat(new THREE.CanvasTexture(ttc), true);
+  c14TerracottaMap.repeat.set(3.5, 2.2);
+
+  // 9. Weathered beige-grey corrugated ceramic tiles (caseta, part4 & bridge roofs)
+  const brc = makeCanvas(512, 512);
+  const brb = makeCanvas(512, 512);
+  const brctx = brc.getContext('2d');
+  const brbctx = brb.getContext('2d');
+  brctx.fillStyle = '#564f47';
+  brctx.fillRect(0, 0, 512, 512);
+  brbctx.fillStyle = '#383838';
+  brbctx.fillRect(0, 0, 512, 512);
+  const bCols = 16;
+  const bRows = 11;
+  const bcw = 512 / bCols;
+  const brh = 512 / bRows;
+  for (let r = 0; r < bRows; r++) {
+    for (let c = 0; c < bCols; c++) {
+      const tx = c * bcw;
+      const ty = r * brh;
+      const tone = 0.88 + rng() * 0.24;
+      const rr = Math.round(132 * tone);
+      const gg = Math.round(122 * tone);
+      const bb = Math.round(112 * tone);
+      const g = brctx.createLinearGradient(tx, ty, tx + bcw, ty);
+      g.addColorStop(0, `rgb(${rr - 24},${gg - 22},${bb - 20})`);
+      g.addColorStop(0.48, `rgb(${rr + 16},${gg + 14},${bb + 12})`);
+      g.addColorStop(1, `rgb(${rr - 26},${gg - 24},${bb - 22})`);
+      brctx.fillStyle = g;
+      brctx.fillRect(tx, ty, bcw - 1, brh - 2);
+      if (rng() > 0.78) {
+        brctx.fillStyle = `rgba(98,108,68,${0.12 + rng() * 0.16})`;
+        brctx.fillRect(tx + 3, ty + 2, bcw * 0.55, brh * 0.5);
+      }
+      brctx.fillStyle = 'rgba(22,18,15,0.52)';
+      brctx.fillRect(tx, ty + brh - 3.5, bcw, 3.5);
+      const bg = brbctx.createLinearGradient(tx, ty, tx + bcw, ty);
+      bg.addColorStop(0, '#444444');
+      bg.addColorStop(0.5, '#e8e8e8');
+      bg.addColorStop(1, '#444444');
+      brbctx.fillStyle = bg;
+      brbctx.fillRect(tx, ty, bcw - 1, brh - 2);
+    }
+  }
+  const c14BridgeRoofMap = configureRepeat(new THREE.CanvasTexture(brc), true);
+  const c14BridgeRoofBump = configureRepeat(new THREE.CanvasTexture(brb), false);
+
+  // 10. Sliding double window with pleated off-white curtains (caseta East face)
+  const cwc = makeCanvas(256, 256);
+  const cwctx = cwc.getContext('2d');
+  cwctx.fillStyle = '#382a20';
+  cwctx.fillRect(0, 0, 256, 256);
+  cwctx.fillStyle = '#dcdad2';
+  cwctx.fillRect(14, 14, 228, 228);
+  for (const paneX of [14, 134]) {
+    const pW = 108;
+    const pGrad = cwctx.createLinearGradient(paneX, 0, paneX + pW, 0);
+    pGrad.addColorStop(0, '#bebcb4');
+    pGrad.addColorStop(0.18, '#eceae3');
+    pGrad.addColorStop(0.36, '#cbcac2');
+    pGrad.addColorStop(0.54, '#f0eee8');
+    pGrad.addColorStop(0.72, '#c8c6be');
+    pGrad.addColorStop(0.88, '#e8e6de');
+    pGrad.addColorStop(1, '#b6b4ac');
+    cwctx.fillStyle = pGrad;
+    cwctx.fillRect(paneX, 14, pW, 228);
+    // Subtle soft sky-tint shadow across top
+    const tGrad = cwctx.createLinearGradient(0, 14, 0, 74);
+    tGrad.addColorStop(0, 'rgba(60,64,70,0.22)');
+    tGrad.addColorStop(1, 'rgba(60,64,70,0)');
+    cwctx.fillStyle = tGrad;
+    cwctx.fillRect(paneX, 14, pW, 60);
+  }
+  // Center vertical brown sliding mullion
+  cwctx.fillStyle = '#3a2b20';
+  cwctx.fillRect(122, 10, 12, 236);
+  const c14CurtainTex = new THREE.CanvasTexture(cwc);
+  c14CurtainTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 11. Irregular pale grey-beige Pyrenean limestone flagstones (courtyard & under-bridge)
+  const flc = makeCanvas(512, 512);
+  const flb = makeCanvas(512, 512);
+  const flctx = flc.getContext('2d');
+  const flbctx = flb.getContext('2d');
+  flctx.fillStyle = '#7b7466';
+  flctx.fillRect(0, 0, 512, 512);
+  flbctx.fillStyle = '#383838';
+  flbctx.fillRect(0, 0, 512, 512);
+  const flagPalette = [
+    [168, 162, 148],
+    [182, 174, 158],
+    [152, 146, 134],
+    [175, 166, 148],
+    [142, 138, 126],
+  ];
+  let fy = 0;
+  while (fy < 512) {
+    const fRow = 48 + Math.floor(rng() * 34);
+    let fx = -rng() * 48;
+    while (fx < 560) {
+      const fw = 52 + rng() * 68;
+      const base = flagPalette[Math.floor(rng() * flagPalette.length)];
+      const sh = 0.9 + rng() * 0.18;
+      const drawSlab = (ox) => {
+        const sx = fx + ox + 3;
+        const sy = fy + 3;
+        const sw = Math.max(20, fw - 6);
+        const shgt = Math.max(20, fRow - 6);
+        flctx.beginPath();
+        flctx.moveTo(sx + rng() * 6, sy + rng() * 5);
+        flctx.lineTo(sx + sw - rng() * 6, sy + rng() * 5);
+        flctx.lineTo(sx + sw - rng() * 5, sy + shgt - rng() * 6);
+        flctx.lineTo(sx + rng() * 5, sy + shgt - rng() * 6);
+        flctx.closePath();
+        flctx.fillStyle = `rgb(${Math.round(base[0] * sh)},${Math.round(base[1] * sh)},${Math.round(base[2] * sh)})`;
+        flctx.fill();
+        flbctx.beginPath();
+        flbctx.roundRect(sx, sy, sw, shgt, 6);
+        const bv = Math.round(150 + rng() * 70);
+        flbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        flbctx.fill();
+      };
+      drawSlab(0);
+      if (fx < 0) drawSlab(512);
+      if (fx + fw > 512) drawSlab(-512);
+      fx += fw;
+    }
+    fy += fRow;
+  }
+  const c14FlagstoneMap = configureRepeat(new THREE.CanvasTexture(flc), true);
+  const c14FlagstoneBump = configureRepeat(new THREE.CanvasTexture(flb), false);
+
+  // 12. Sunlit lush mowed garden lawn grass
+  const grc = makeCanvas(512, 512);
+  const grctx = grc.getContext('2d');
+  grctx.fillStyle = '#5a8e36';
+  grctx.fillRect(0, 0, 512, 512);
+  // Subtle lawn mowing bands
+  for (let i = 0; i < 8; i++) {
+    grctx.fillStyle = i % 2 === 0 ? 'rgba(116,166,64,0.16)' : 'rgba(54,96,30,0.14)';
+    grctx.fillRect(i * 64, 0, 64, 512);
+  }
+  for (let i = 0; i < 45; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const r = 35 + rng() * 75;
+    const grad = grctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    grad.addColorStop(0, rng() > 0.5 ? 'rgba(128,176,66,0.14)' : 'rgba(48,88,28,0.14)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    grctx.fillStyle = grad;
+    grctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 6000; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 512;
+    grctx.fillStyle = rng() > 0.48 ? 'rgba(148,198,82,0.22)' : 'rgba(38,72,22,0.24)';
+    grctx.fillRect(gx, gy, 1.5 + rng() * 2.0, 2.5 + rng() * 4.5);
+  }
+  const c14GardenGrassMap = configureRepeat(new THREE.CanvasTexture(grc), true);
+
+  // 13. Dense mossy ivy wall core texture (solid terrain-following perimeter core)
+  const iwc = makeCanvas(512, 512);
+  const iwb = makeCanvas(512, 512);
+  const iwctx = iwc.getContext('2d');
+  const iwbctx = iwb.getContext('2d');
+  iwctx.fillStyle = '#243a1a';
+  iwctx.fillRect(0, 0, 512, 512);
+  iwbctx.fillStyle = '#404040';
+  iwbctx.fillRect(0, 0, 512, 512);
+  const ivyCols = ['#1e3d14', '#2d591e', '#3e7326', '#579231', '#6fa83d'];
+  for (let i = 0; i < 2400; i++) {
+    const lx = rng() * 512;
+    const ly = rng() * 512;
+    const lr = 7 + rng() * 14;
+    const drawLeaf = (ox, oy) => {
+      iwctx.save();
+      iwctx.translate(lx + ox, ly + oy);
+      iwctx.rotate(rng() * Math.PI * 2);
+      iwctx.fillStyle = ivyCols[Math.floor(rng() * ivyCols.length)];
+      iwctx.beginPath();
+      iwctx.moveTo(0, -lr);
+      iwctx.bezierCurveTo(lr * 0.9, -lr * 0.35, lr * 0.85, lr * 0.72, 0, lr * 0.95);
+      iwctx.bezierCurveTo(-lr * 0.85, lr * 0.72, -lr * 0.9, -lr * 0.35, 0, -lr);
+      iwctx.fill();
+      iwctx.restore();
+      const bv = 130 + Math.floor(rng() * 115);
+      iwbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      iwbctx.beginPath();
+      iwbctx.arc(lx + ox, ly + oy, lr * 0.65, 0, Math.PI * 2);
+      iwbctx.fill();
+    };
+    drawLeaf(0, 0);
+    if (lx < 20) drawLeaf(512, 0);
+    if (lx > 492) drawLeaf(-512, 0);
+    if (ly < 20) drawLeaf(0, 512);
+    if (ly > 492) drawLeaf(0, -512);
+  }
+  const c14IvyWallMap = configureRepeat(new THREE.CanvasTexture(iwc), true);
+  const c14IvyWallBump = configureRepeat(new THREE.CanvasTexture(iwb), false);
+
+  // 14. Alpha-cutout leafy ivy cluster card for lush overhanging perimeter walls
+  const icc = makeCanvas(512, 512);
+  const icb = makeCanvas(512, 512);
+  const icctx = icc.getContext('2d');
+  const icbctx = icb.getContext('2d');
+  icctx.clearRect(0, 0, 512, 512);
+  icbctx.fillStyle = '#404040';
+  icbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1800; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rad = Math.pow(rng(), 0.68) * 198;
+    const lx = 256 + Math.cos(ang) * rad * (1.0 + 0.12 * Math.sin(ang * 3.0));
+    const ly = 256 + Math.sin(ang) * rad * (0.94 + 0.1 * Math.cos(ang * 2.0));
+    if (lx < 26 || lx > 486 || ly < 26 || ly > 486) continue;
+    const lr = 9 + rng() * 16;
+    const col = ivyCols[Math.floor(rng() * ivyCols.length)];
+    icctx.save();
+    icctx.translate(lx, ly);
+    icctx.rotate(rng() * Math.PI * 2);
+    icctx.fillStyle = col;
+    icctx.beginPath();
+    icctx.moveTo(0, -lr);
+    icctx.lineTo(lr * 0.42, -lr * 0.25);
+    icctx.lineTo(lr * 0.95, -lr * 0.05);
+    icctx.lineTo(lr * 0.52, lr * 0.45);
+    icctx.lineTo(0, lr * 0.92);
+    icctx.lineTo(-lr * 0.52, lr * 0.45);
+    icctx.lineTo(-lr * 0.95, -lr * 0.05);
+    icctx.lineTo(-lr * 0.42, -lr * 0.25);
+    icctx.closePath();
+    icctx.fill();
+    icctx.restore();
+    const bv = 135 + Math.floor(rng() * 110);
+    icbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    icbctx.beginPath();
+    icbctx.arc(lx, ly, lr * 0.6, 0, Math.PI * 2);
+    icbctx.fill();
+  }
+  const c14GardenIvyCardMap = new THREE.CanvasTexture(icc);
+  c14GardenIvyCardMap.colorSpace = THREE.SRGBColorSpace;
+  c14GardenIvyCardMap.anisotropy = 8;
+  const c14GardenIvyCardBump = new THREE.CanvasTexture(icb);
+
+  // 15. Deeply furrowed walnut/ash tree bark (giant tree trunk & limbs)
+  const bkc = makeCanvas(512, 512);
+  const bkb = makeCanvas(512, 512);
+  const bkctx = bkc.getContext('2d');
+  const bkbctx = bkb.getContext('2d');
+  bkctx.fillStyle = '#574b3f';
+  bkctx.fillRect(0, 0, 512, 512);
+  bkbctx.fillStyle = '#888888';
+  bkbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 160; i++) {
+    const bx = rng() * 512;
+    const bw = 3 + rng() * 11;
+    const dark = rng() > 0.35;
+    bkctx.fillStyle = dark ? `rgba(38,31,24,${0.32 + rng() * 0.36})` : `rgba(116,104,88,${0.18 + rng() * 0.25})`;
+    bkbctx.fillStyle = dark ? `rgb(42,42,42)` : `rgb(185,185,185)`;
+    let curX = bx;
+    for (let y = 0; y < 512; y += 22) {
+      curX += (rng() - 0.5) * 6;
+      bkctx.fillRect(curX, y, bw, 24);
+      bkbctx.fillRect(curX, y, bw, 24);
+    }
+  }
+  const c14TreeBarkMap = configureRepeat(new THREE.CanvasTexture(bkc), true);
+  const c14TreeBarkBump = configureRepeat(new THREE.CanvasTexture(bkb), false);
+
+  // 16. Alpha-cutout broadleaf foliage cluster card (giant deciduous tree & companion)
+  const tlc = makeCanvas(512, 512);
+  const tlb = makeCanvas(512, 512);
+  const tlctx = tlc.getContext('2d');
+  const tlbctx = tlb.getContext('2d');
+  tlctx.clearRect(0, 0, 512, 512);
+  tlbctx.fillStyle = '#404040';
+  tlbctx.fillRect(0, 0, 512, 512);
+  // Subtle dark twig hints behind foliage
+  tlctx.strokeStyle = 'rgba(58,44,30,0.65)';
+  tlctx.lineWidth = 5;
+  for (let t = 0; t < 8; t++) {
+    const ta = (t / 8) * Math.PI * 2 + rng() * 0.4;
+    tlctx.beginPath();
+    tlctx.moveTo(256, 256);
+    tlctx.quadraticCurveTo(256 + Math.cos(ta + 0.2) * 90, 256 + Math.sin(ta + 0.2) * 90, 256 + Math.cos(ta) * 180, 256 + Math.sin(ta) * 180);
+    tlctx.stroke();
+  }
+  const treeLeafPalette = ['#2f5a18', '#467b21', '#5f9a2b', '#79b437', '#90c447'];
+  for (let i = 0; i < 650; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rad = Math.pow(rng(), 0.58) * 234;
+    const lx = 256 + Math.cos(ang) * rad * (1.0 + 0.14 * Math.cos(ang * 4.0));
+    const ly = 256 + Math.sin(ang) * rad * (1.0 + 0.12 * Math.sin(ang * 3.0));
+    if (lx < 12 || lx > 500 || ly < 12 || ly > 500) continue;
+    const rx = 13 + rng() * 17;
+    const ry = 7 + rng() * 10;
+    const col = treeLeafPalette[Math.floor(rng() * treeLeafPalette.length)];
+    tlctx.save();
+    tlctx.translate(lx, ly);
+    tlctx.rotate(rng() * Math.PI * 2);
+    tlctx.fillStyle = col;
+    tlctx.beginPath();
+    tlctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    tlctx.fill();
+    tlctx.strokeStyle = 'rgba(28,50,14,0.22)';
+    tlctx.lineWidth = 1.2;
+    tlctx.beginPath();
+    tlctx.moveTo(-rx * 0.85, 0);
+    tlctx.lineTo(rx * 0.85, 0);
+    tlctx.stroke();
+    tlctx.restore();
+    const bv = 140 + Math.floor(rng() * 105);
+    tlbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    tlbctx.beginPath();
+    tlbctx.arc(lx, ly, rx * 0.6, 0, Math.PI * 2);
+    tlbctx.fill();
+  }
+  const c14TreeLeafCardMap = new THREE.CanvasTexture(tlc);
+  c14TreeLeafCardMap.colorSpace = THREE.SRGBColorSpace;
+  c14TreeLeafCardMap.anisotropy = 8;
+  const c14TreeLeafCardBump = new THREE.CanvasTexture(tlb);
+
+  // 17. Alpha-cutout purple lilac flower panicles card
+  const llc = makeCanvas(256, 256);
+  const llctx = llc.getContext('2d');
+  llctx.clearRect(0, 0, 256, 256);
+  for (let i = 0; i < 180; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rad = Math.pow(rng(), 0.7) * 108;
+    const lx = 128 + Math.cos(ang) * rad;
+    const ly = 128 + Math.sin(ang) * rad;
+    llctx.fillStyle = ivyCols[Math.floor(rng() * 3)];
+    llctx.beginPath();
+    llctx.ellipse(lx, ly, 8 + rng() * 6, 6 + rng() * 4, rng() * Math.PI, 0, Math.PI * 2);
+    llctx.fill();
+  }
+  const lilacPalette = ['#8f62a8', '#a97ec2', '#c29ed6'];
+  for (let i = 0; i < 240; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rad = Math.pow(rng(), 0.65) * 98;
+    const fx = 128 + Math.cos(ang) * rad;
+    const fy = 120 + Math.sin(ang) * rad * 0.92;
+    llctx.fillStyle = lilacPalette[Math.floor(rng() * lilacPalette.length)];
+    llctx.beginPath();
+    llctx.arc(fx, fy, 4 + rng() * 5.5, 0, Math.PI * 2);
+    llctx.fill();
+  }
+  const c14LilacCardMap = new THREE.CanvasTexture(llc);
+  c14LilacCardMap.colorSpace = THREE.SRGBColorSpace;
+  c14LilacCardMap.anisotropy = 4;
 
   return {
     c14Stone: { map: c14StoneMap, bumpMap: c14StoneBump },
     c14DarkRoof: { map: c14RoofMap, bumpMap: c14RoofBump },
+    c14GreyPlaster: { map: c14GreyPlasterMap, bumpMap: c14GreyPlasterBump },
+    c14BridgeTileRoof: { map: c14BridgeRoofMap, bumpMap: c14BridgeRoofBump },
     c14CutStone: new THREE.MeshStandardMaterial({
       color: 0xaba596,
       roughness: 0.87,
+      metalness: 0.02,
+    }),
+    c14ConcreteRamp: new THREE.MeshStandardMaterial({
+      map: c14ConcreteRampMap,
+      bumpMap: c14ConcreteRampBump,
+      bumpScale: 0.06,
+      roughness: 0.92,
+      metalness: 0.01,
+    }),
+    c14TerracottaTile: new THREE.MeshStandardMaterial({
+      map: c14TerracottaMap,
+      roughness: 0.8,
+      metalness: 0.02,
+    }),
+    c14CurtainWindow: new THREE.MeshStandardMaterial({
+      map: c14CurtainTex,
+      roughness: 0.48,
+      metalness: 0.08,
+    }),
+    c14Flagstone: new THREE.MeshStandardMaterial({
+      map: c14FlagstoneMap,
+      bumpMap: c14FlagstoneBump,
+      bumpScale: 0.07,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c14GardenGrass: new THREE.MeshStandardMaterial({
+      map: c14GardenGrassMap,
+      roughness: 0.94,
+      metalness: 0.0,
+    }),
+    c14IvyWallMat: new THREE.MeshStandardMaterial({
+      map: c14IvyWallMap,
+      bumpMap: c14IvyWallBump,
+      bumpScale: 0.1,
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+    c14GardenIvyCard: new THREE.MeshStandardMaterial({
+      map: c14GardenIvyCardMap,
+      bumpMap: c14GardenIvyCardBump,
+      bumpScale: 0.08,
+      alphaTest: 0.25,
+      transparent: false,
+      side: THREE.DoubleSide,
+      roughness: 0.86,
+      metalness: 0.0,
+    }),
+    c14TreeBark: new THREE.MeshStandardMaterial({
+      map: c14TreeBarkMap,
+      bumpMap: c14TreeBarkBump,
+      bumpScale: 0.14,
+      roughness: 0.95,
+      metalness: 0.0,
+    }),
+    c14TreeLeafCard: new THREE.MeshStandardMaterial({
+      map: c14TreeLeafCardMap,
+      bumpMap: c14TreeLeafCardBump,
+      bumpScale: 0.07,
+      alphaTest: 0.3,
+      transparent: false,
+      side: THREE.DoubleSide,
+      roughness: 0.84,
+      metalness: 0.0,
+    }),
+    c14LilacBloomCard: new THREE.MeshStandardMaterial({
+      map: c14LilacCardMap,
+      alphaTest: 0.25,
+      transparent: false,
+      side: THREE.DoubleSide,
+      roughness: 0.82,
+      metalness: 0.0,
+    }),
+    c14RusticRailWood: new THREE.MeshStandardMaterial({
+      color: 0x523927,
+      roughness: 0.9,
       metalness: 0.02,
     }),
     c14WarmSlats: new THREE.MeshStandardMaterial({

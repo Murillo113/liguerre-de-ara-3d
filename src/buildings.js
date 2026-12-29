@@ -604,6 +604,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
   const buildingsMap = new Map();
   const clickableMeshes = [];
   const collisionPolys = [];
+  const walkSurfaces = [];
   const lanternRefs = [];
 
   for (const b of villageData.buildings) {
@@ -626,6 +627,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
       customFocus = customRes.customFocus || null;
       if (customRes.lanternRef) lanternRefs.push(customRes.lanternRef);
       if (customRes.lanternRefs) lanternRefs.push(...customRes.lanternRefs);
+      if (customRes.walkSurfaces) walkSurfaces.push(...customRes.walkSurfaces);
     } else {
       const stonePair = b.isChurch ? materials.churchStone : materials.stones[b.stoneVariant % materials.stones.length];
       const roofPair = materials.roofs[b.roofVariant % materials.roofs.length];
@@ -882,6 +884,20 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
     buildingsMap,
     clickableMeshes,
     collisionPolys,
+    getSurfaceElevation(px, pz, refGroundY = null) {
+      const baseY = getElevation(px, pz);
+      if (refGroundY === null || walkSurfaces.length === 0) return baseY;
+      let bestY = baseY;
+      for (const s of walkSurfaces) {
+        if (px < s.minX || px > s.maxX || pz < s.minZ || pz > s.maxZ) continue;
+        if (!pointInRing(px, pz, s.ring)) continue;
+        const sy = s.heightAt(px, pz);
+        if (sy <= refGroundY + 0.78 && sy > bestY) {
+          bestY = sy;
+        }
+      }
+      return bestY;
+    },
     setLanternGlow(intensity) {
       for (const ref of lanternRefs) {
         ref.glassMat.emissiveIntensity = 0.18 + intensity * 2.4;

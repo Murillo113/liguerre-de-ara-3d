@@ -33,7 +33,9 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
   group.name = 'vegetation_and_props';
   scene.add(group);
 
-  const trees = villageData.trees || [];
+  const trees = (villageData.trees || []).filter(
+    (t) => Math.hypot(t.x - 71.5, t.z - 3.5) >= 10.5
+  );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);
 
