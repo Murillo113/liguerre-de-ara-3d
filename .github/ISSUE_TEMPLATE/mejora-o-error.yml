@@ -1,0 +1,33 @@
+name: "Reportar un error o proponer una mejora"
+description: "Avisa de un fallo visual, de controles o propón una mejora para el paseo 3D."
+title: "[Mejora/Error] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: "Tipo de aviso"
+      options:
+        - "Error visual (terreno, casa, iluminación, tejado)"
+        - "Controles o navegación (teclado, ratón, táctil)"
+        - "Propuesta de mejora"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Descripción"
+      description: "Cuenta qué ha pasado o qué mejora propones. Si afecta a una casa concreta, incluye su código (`C-XX`) y si puedes una captura."
+      placeholder: "Explica el problema o idea con el mayor detalle posible…"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: "Dispositivo y navegador"
+      description: "Opcional, pero muy útil para reproducir errores."
+      placeholder: "Ej.: Windows + Chrome, iPhone + Safari, Mac + Firefox"
+    validations:
+      required: false

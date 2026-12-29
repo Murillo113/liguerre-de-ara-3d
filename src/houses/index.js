@@ -1,0 +1,24 @@
+import { buildHouseC01 } from './c01.js';
+import { buildHouseC14 } from './c14.js';
+
+/**
+ * Registro central de casas modeladas a mano en 3D.
+ * Para añadir una casa nueva, copia `_template.js` a `cXX.js`, impórtala arriba
+ * y añade su código catastral aquí.
+ */
+const CUSTOM_HOUSES = {
+  'C-01': buildHouseC01,
+  'C-14': buildHouseC14,
+};
+
+export function hasCustomHouseModel(building) {
+  return !!(building && CUSTOM_HOUSES[building.id]);
+}
+
+export function buildCustomHouse(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
+  return CUSTOM_HOUSES[b.id](group, b, getElevation, materials, clickableMeshes, collisionPolys);
+}
+
+export function getModeledHouseIds() {
+  return Object.keys(CUSTOM_HOUSES);
+}

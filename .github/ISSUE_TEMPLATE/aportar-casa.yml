@@ -1,0 +1,58 @@
+name: "Aportar fotos o detalles de una casa"
+description: "Envía fotos propias, nombre tradicional o detalles de una casa de Ligüerre de Ara para modelarla en 3D."
+title: "[Casa C-XX] Nombre o dirección"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por ayudar a reconstruir **Ligüerre de Ara** en 3D. Puedes encontrar el código de cada edificio (`C-01`, `C-14`, `C-27`…) haciendo clic directamente sobre él en el [paseo 3D](https://murillo113.github.io/liguerre-de-ara-3d/).
+
+  - type: input
+    id: house_id
+    attributes:
+      label: "Código de la casa en el juego"
+      description: "Aparece en el panel derecho al hacer clic sobre el edificio."
+      placeholder: "Ej.: C-07, C-12, C-27…"
+    validations:
+      required: true
+
+  - type: input
+    id: traditional_name
+    attributes:
+      label: "Nombre tradicional o dirección"
+      description: "Opcional. Ayuda a identificar mejor la casa."
+      placeholder: "Ej.: Casa Ballarín, Casa Giral, C/ Única, nº 11"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: facade
+    attributes:
+      label: "Fachada(s) que muestran las fotos"
+      options:
+        - "Fachada principal"
+        - "Cara Norte"
+        - "Cara Sur"
+        - "Cara Este"
+        - "Cara Oeste"
+        - "Varias caras / tejado"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details_and_photos
+    attributes:
+      label: "Descripción y fotos"
+      description: "Arrastra tus fotos aquí mismo. Indica si tiene balcones, escudos, portada adovelada, banco de piedra, tipo de tejado, chimenea, color de carpintería, etc."
+      placeholder: "Describe los detalles clave y pega o arrastra tus fotos aquí…"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: "Permiso y origen de las imágenes"
+      options:
+        - label: "Confirmo que las fotos son propias o libres de derechos (no son capturas de Google Street View con marca de agua)."
+          required: true

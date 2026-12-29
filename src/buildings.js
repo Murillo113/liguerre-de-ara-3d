@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRoofMaterial } from './textures.js';
-import { hasCustomHouseModel, buildCustomHouse } from './customHouses.js';
+import { hasCustomHouseModel, buildCustomHouse } from './houses/index.js';
 
 function polyAreaAbs(ring) {
   let a = 0;

@@ -4,16 +4,55 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 
 ## Enlace en vivo
 
-- **Jugar / pasear en el navegador:** https://murillo113.github.io/liguerre-de-ara-3d/
+- **Jugar / pasear en el navegador:** https://murillo113.github.io/liguerre-de-ara-3d/ *(público, sin registro y compatible con ordenador o móvil)*
+
+## Estado del pueblo (43 edificios reales del Catastro)
+
+| Código | Edificio | Estado 3D | Archivo |
+| --- | --- | --- | --- |
+| `C-01` | C/ Única, nº 22 | Modelada en 3D (revoco teja, balcones remetidos, portón y farol) | [`src/houses/c01.js`](src/houses/c01.js) |
+| `C-14` | C/ Única, nº 21 | Modelada en 3D (piedra del Sobrarbe, portada con pináculos, canecillos y chimenea *espantabrujas*) | [`src/houses/c14.js`](src/houses/c14.js) |
+| `C-27` | Iglesia de la Asunción | Volumetría real + torre campanario | [`src/buildings.js`](src/buildings.js) |
+| Resto (`C-02`–`C-43`) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
 ## Controles
 
 - **Caminar / volar:** `WASD` o teclas de flecha (`Shift` para ir más rápido).
 - **Vista Dron:** `Espacio` / `E` para subir, `Q` / `C` para bajar, o rueda del ratón.
 - **Mirar:** arrastra con el ratón directamente sobre la escena (o pulsa **Inmersivo** / doble clic para controlar la cámara con el ratón libre; `ESC` para salir).
-- **Luz del día:** cambia entre *Amanecer*, *Mañana*, *Mediodía* y *Atardecer* (se encienden las farolas).
+- **Luz del día:** cambia entre *Amanecer*, *Mañana*, *Mediodía* y *Atardecer* (se encienden las farolas y faroles de pared).
 - **Minimapa y puntos de interés:** haz clic en el mapa real PNOA para desplazarte o usa los botones *Calle Única*, *Iglesia*, *Mirador* y *Río Ara*.
-- **Casas y fotos:** haz clic en cualquier edificio (o activa **Casas / Fotos**) para ver su código (`C-01`, `C-27`, etc.) y referencia catastral, o probar una foto propia directamente sobre la fachada principal.
+- **Casas y fotos:** haz clic en cualquier pared (o activa **Casas / Fotos**) para ver su código (`C-01`, `C-14`, `C-27`…), referencia catastral y orientación, o probar una foto propia temporalmente sobre esa pared.
+
+## Cómo colaborar
+
+¡Cualquiera puede ayudar a completar el pueblo! Lee la guía completa en [`CONTRIBUTING.md`](CONTRIBUTING.md):
+
+- **Sin programar:** [abre un Issue para aportar fotos propias o detalles de una casa](https://github.com/Murillo113/liguerre-de-ara-3d/issues/new/choose).
+- **Programando:** cada casa vive en su propio archivo dentro de `src/houses/` para colaborar en paralelo sin conflictos.
+
+## Estructura del proyecto
+
+```text
+src/
+  houses/
+    index.js       # Registro de casas modeladas en 3D
+    helpers.js     # Utilidades compartidas (paredes, fachadas, tejados, colisiones)
+    _template.js   # Plantilla para añadir una nueva casa (cXX.js)
+    c01.js         # Casa C-01 (C/ Única, nº 22)
+    c14.js         # Casa C-14 (C/ Única, nº 21)
+  buildings.js     # Generador general del Catastro y raycast por pared
+  terrain.js       # Terreno real IGN (1 km detalle + 12 km Pirineo)
+  textures.js      # Texturas procedurales de piedra, revoco, madera y teja
+  vegetation.js    # Pinares, quejigales, farolas y cartel de entrada
+  controls.js      # Cámara pasear / vista dron y colisiones
+  minimap.js       # Minimapa interactivo sobre ortofoto PNOA
+  ui.js            # Interfaz HUD e inspector de edificios
+  main.js          # Arranque de escena, luces y eventos
+public/data/       # Datos GIS procesados (IGN + Catastro)
+scripts/fetch_gis.py
+docs/              # Compilación estática servida en GitHub Pages
+```
 
 ## Desarrollo en local
 
@@ -24,11 +63,10 @@ npm install
 npm run dev
 ```
 
-Para regenerar la compilación estática publicada en `docs/` (GitHub Pages):
+Para compilar la versión estática publicada en `docs/` (GitHub Pages):
 
 ```bash
-npm run build
-rm -rf docs && cp -r dist docs && touch docs/.nojekyll
+npm run build:pages
 ```
 
 Para volver a descargar y procesar los datos reales del IGN y del Catastro:
