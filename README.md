@@ -19,9 +19,10 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 
 ## Controles
 
-- **Caminar / volar:** `WASD` o teclas de flecha (`Shift` para ir más rápido).
+- **Cámara:** arranca en **3ª persona** siguiendo al senderista; pulsa **1ª Persona** / **3ª Persona** (o la tecla `V`) para alternar, o **Dron** para vista aérea.
+- **Caminar / volar:** `WASD` o teclas de flecha (`Shift` para correr / acelerar).
 - **Vista Dron:** `Espacio` / `E` para subir, `Q` / `C` para bajar, o rueda del ratón.
-- **Mirar:** arrastra con el ratón directamente sobre la escena (o pulsa **Inmersivo** / doble clic para controlar la cámara con el ratón libre; `ESC` para salir).
+- **Mirar y zoom:** arrastra con el ratón directamente sobre la escena (o pulsa **Inmersivo** / doble clic para controlar la cámara con el ratón libre; `ESC` para salir). En **3ª persona**, usa la rueda del ratón para acercar o alejar la cámara.
 - **Luz del día:** cambia entre *Amanecer*, *Mañana*, *Mediodía* y *Atardecer* (se encienden las farolas y faroles de pared).
 - **Minimapa y puntos de interés:** haz clic en el mapa real PNOA para desplazarte o usa los botones *Calle Única*, *Iglesia*, *Mirador* y *Río Ara*.
 - **Casas y fotos:** haz clic en cualquier pared (o activa **Casas / Fotos**) para ver su código (`C-01`, `C-14`, `C-27`…), referencia catastral y orientación, o probar una foto propia temporalmente sobre esa pared.
@@ -49,7 +50,8 @@ src/
   terrain.js       # Terreno real IGN (1 km detalle + 12 km Pirineo)
   textures.js      # Texturas procedurales de piedra, revoco, madera y teja
   vegetation.js    # Pinares, quejigales, farolas y cartel de entrada
-  controls.js      # Cámara pasear / vista dron y colisiones
+  character.js     # Senderista pirenaico 3D articulado y animaciones procedurales
+  controls.js      # Cámara 3ª persona / 1ª persona / dron y colisiones
   minimap.js       # Minimapa interactivo sobre ortofoto PNOA
   ui.js            # Interfaz HUD e inspector de edificios
   main.js          # Arranque de escena, luces y eventos

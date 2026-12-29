@@ -1,22 +1,46 @@
 import * as THREE from 'three';
 
 const EYE_HEIGHT = 1.68;
+const THIRD_PIVOT_HEIGHT = 1.50;
+const THIRD_DEFAULT_DIST = 4.4;
+const THIRD_MIN_DIST = 2.2;
+const THIRD_MAX_DIST = 9.5;
+const THIRD_DEFAULT_PITCH = -0.20;
+const CAM_COLLISION_RADIUS = 0.42;
+const CAM_COLLISION_STEPS = 18;
+const CAM_MIN_SAFE_DIST = 0.65;
+const CHAR_HIDE_DIST = 0.85;
 
 /**
- * Dual-mode explorer controller:
- * - "walk": first-person walking snapped to IGN elevation with sliding polygon collision.
- * - "drone": smooth free aerial flight over Ligüerre de Ara and the Pyrenees panorama.
+ * Triple-mode explorer controller:
+ * - "third" (default): third-person follow camera orbiting a Pyrenean hiker character,
+ *   with obstacle/terrain collision pullback and wheel zoom.
+ * - "first": first-person walking snapped to IGN elevation with sliding polygon collision.
+ * - "drone": smooth free aerial flight over Ligüerre de Ara while the hiker stays on the street.
  *
- * Supports click-and-drag looking everywhere (no permission required), optional Pointer Lock,
- * WASD/Arrows movement, Shift sprint, Space/E/Q elevation in drone mode, and click detection
- * (distinguishes quick clicks from look-drags cleanly).
+ * Supports click-and-drag looking everywhere, optional Pointer Lock, WASD/Arrows movement,
+ * Shift sprint, Space/E/Q elevation in drone mode, V shortcut to toggle 1st/3rd person,
+ * and click detection (distinguishes quick clicks from look-drags cleanly).
  */
-export function createExplorerController(camera, canvas, getElevation, isBlocked, spawn, onTapClick) {
+export function createExplorerController(camera, canvas, getElevation, isBlocked, spawn, onTapClick, options = {}) {
+  const character = options.character || null;
+  const onModeChange = options.onModeChange || null;
+
+  const startX = spawn.x;
+  const startZ = spawn.z;
+  const startGroundY = getElevation(startX, startZ);
+
   const state = {
-    mode: 'walk',
-    pos: new THREE.Vector3(spawn.x, getElevation(spawn.x, spawn.z) + EYE_HEIGHT, spawn.z),
+    mode: 'third',
+    lastWalkMode: 'third',
+    pos: new THREE.Vector3(startX, startGroundY + EYE_HEIGHT, startZ),
+    groundPos: { x: startX, z: startZ },
     yaw: spawn.yaw || 0,
-    pitch: spawn.pitch || -0.02,
+    charYaw: spawn.yaw || 0,
+    pitch: THIRD_DEFAULT_PITCH,
+    cameraDist: THIRD_DEFAULT_DIST,
+    currentCamDist: THIRD_DEFAULT_DIST,
+    camPos: new THREE.Vector3(),
     bobPhase: 0,
     pointerLocked: false,
     dragging: false,
@@ -28,31 +52,147 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   };
 
   camera.rotation.order = 'YXZ';
-  camera.position.copy(state.pos);
-  camera.rotation.y = state.yaw;
-  camera.rotation.x = state.pitch;
 
-  function clampPitch(p) {
+  const terrainNormal = new THREE.Vector3(0, 1, 0);
+  const tmpCamOut = { pos: new THREE.Vector3(), safeDist: THIRD_DEFAULT_DIST };
+
+  function clampPitchForMode(p, mode = state.mode) {
+    if (mode === 'third') {
+      return Math.max(-1.15, Math.min(0.55, p));
+    }
     return Math.max(-1.42, Math.min(1.42, p));
   }
 
-  function setMode(mode) {
+  function normalizeMode(mode) {
+    if (mode === 'walk') return state.lastWalkMode || 'third';
+    if (mode === 'third' || mode === 'first' || mode === 'drone') return mode;
+    return state.lastWalkMode || 'third';
+  }
+
+  function shortestAngleDelta(from, to) {
+    let d = ((to - from + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function computeTerrainNormal(x, z, out) {
+    const d = 0.35;
+    const hL = getElevation(x - d, z);
+    const hR = getElevation(x + d, z);
+    const hD = getElevation(x, z - d);
+    const hU = getElevation(x, z + d);
+    return out.set(hL - hR, 2 * d, hD - hU).normalize();
+  }
+
+  function computeLookDir(yaw, pitch) {
+    const cp = Math.cos(pitch);
+    return {
+      x: -Math.sin(yaw) * cp,
+      y: Math.sin(pitch),
+      z: -Math.cos(yaw) * cp,
+    };
+  }
+
+  function computeSafeCameraDist(pivotX, pivotY, pivotZ, yaw, pitch, desiredDist) {
+    const look = computeLookDir(yaw, pitch);
+    let prevDist = 0;
+    for (let i = 1; i <= CAM_COLLISION_STEPS; i++) {
+      const t = 0.08 + (0.92 * i) / CAM_COLLISION_STEPS;
+      const dist = desiredDist * t;
+      const sx = pivotX - look.x * dist;
+      const sy = pivotY - look.y * dist;
+      const sz = pivotZ - look.z * dist;
+      if (isBlocked(sx, sz, CAM_COLLISION_RADIUS) || sy < getElevation(sx, sz) + CAM_COLLISION_RADIUS) {
+        return Math.max(CAM_MIN_SAFE_DIST, prevDist || CAM_MIN_SAFE_DIST);
+      }
+      prevDist = dist;
+    }
+    return desiredDist;
+  }
+
+  function computeThirdPersonPlacement(px, pz, yaw, pitch, desiredDist, outObj) {
+    const groundY = getElevation(px, pz);
+    const pivotY = groundY + THIRD_PIVOT_HEIGHT;
+    const safeDist = computeSafeCameraDist(px, pivotY, pz, yaw, pitch, desiredDist);
+    const look = computeLookDir(yaw, pitch);
+    const cx = px - look.x * safeDist;
+    const cz = pz - look.z * safeDist;
+    const cy = Math.max(pivotY - look.y * safeDist, getElevation(cx, cz) + 0.35);
+    outObj.pos.set(cx, cy, cz);
+    outObj.safeDist = safeDist;
+    return outObj;
+  }
+
+  function findNearestFreePoint(x, z, radius = 0.85) {
+    let tx = Math.max(-460, Math.min(460, x));
+    let tz = Math.max(-460, Math.min(460, z));
+    if (!isBlocked(tx, tz, radius)) return { x: tx, z: tz };
+    for (let r = 2; r <= 24; r += 2) {
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const cx = Math.max(-460, Math.min(460, tx + Math.cos(ang) * r));
+        const cz = Math.max(-460, Math.min(460, tz + Math.sin(ang) * r));
+        if (!isBlocked(cx, cz, radius)) return { x: cx, z: cz };
+      }
+    }
+    return { x: spawn.x, z: spawn.z };
+  }
+
+  function syncCrosshair() {
+    const ch = document.getElementById('crosshair');
+    if (ch) ch.classList.toggle('hidden', !(state.pointerLocked && state.mode === 'first'));
+  }
+
+  function syncCharacter(dt, speed, isSprinting) {
+    if (!character) return;
+    const cx = state.mode === 'drone' ? state.groundPos.x : state.pos.x;
+    const cz = state.mode === 'drone' ? state.groundPos.z : state.pos.z;
+    const groundY = getElevation(cx, cz);
+    computeTerrainNormal(cx, cz, terrainNormal);
+    character.setPose(cx, groundY, cz, state.charYaw, terrainNormal);
+    character.update(dt, {
+      speed,
+      maxWalkSpeed: 5.6,
+      isSprinting,
+    });
+    const shouldHide =
+      state.mode === 'first' || (state.mode === 'third' && state.currentCamDist < CHAR_HIDE_DIST);
+    character.setVisible(!shouldHide);
+  }
+
+  function setMode(rawMode) {
+    const mode = normalizeMode(rawMode);
     if (state.mode === mode) return;
+    const prevMode = state.mode;
     state.mode = mode;
+    if (mode === 'third' || mode === 'first') {
+      state.lastWalkMode = mode;
+    }
     state.transition = null;
+    syncCrosshair();
+
     if (mode === 'drone') {
-      // Smoothly lift above the village looking toward its heart
-      const targetPos = new THREE.Vector3(state.pos.x - 45, Math.max(getElevation(state.pos.x, state.pos.z) + 58, 75), state.pos.z + 65);
-      const lookX = 0,
-        lookZ = -10;
+      // Lift smoothly from the live camera position so there is zero jump
+      const anchorX = prevMode === 'drone' ? state.groundPos.x : state.pos.x;
+      const anchorZ = prevMode === 'drone' ? state.groundPos.z : state.pos.z;
+      state.groundPos.x = anchorX;
+      state.groundPos.z = anchorZ;
+      const targetPos = new THREE.Vector3(
+        anchorX - 45,
+        Math.max(getElevation(anchorX, anchorZ) + 58, 75),
+        anchorZ + 65
+      );
+      const lookX = 0;
+      const lookZ = -10;
       const dx = lookX - targetPos.x;
       const dz = lookZ - targetPos.z;
       const targetYaw = Math.atan2(-dx, -dz);
       const dist = Math.hypot(dx, dz);
       const dy = getElevation(lookX, lookZ) - targetPos.y;
-      const targetPitch = clampPitch(Math.atan2(dy, dist));
+      const targetPitch = clampPitchForMode(Math.atan2(dy, dist), 'drone');
       state.transition = {
-        fromPos: state.pos.clone(),
+        kind: 'drone',
+        fromPos: camera.position.clone(),
         toPos: targetPos,
         fromYaw: state.yaw,
         toYaw: targetYaw,
@@ -61,71 +201,149 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
         t: 0,
         dur: 0.9,
       };
-    } else {
-      // Drop back onto ground nearest current XY (ensure safe outside building)
-      let tx = Math.max(-440, Math.min(440, state.pos.x));
-      let tz = Math.max(-440, Math.min(440, state.pos.z));
-      if (isBlocked(tx, tz, 0.9)) {
-        tx = spawn.x;
-        tz = spawn.z;
-      }
-      const ty = getElevation(tx, tz) + EYE_HEIGHT;
+      return;
+    }
+
+    if (prevMode === 'drone') {
+      // Descend from drone back onto ground outside any building
+      const clampedX = Math.max(-440, Math.min(440, state.pos.x));
+      const clampedZ = Math.max(-440, Math.min(440, state.pos.z));
+      const safe = findNearestFreePoint(clampedX, clampedZ, 0.9);
+      const groundY = getElevation(safe.x, safe.z);
+      const targetPitch = mode === 'third' ? THIRD_DEFAULT_PITCH : -0.02;
+      state.groundPos.x = safe.x;
+      state.groundPos.z = safe.z;
+      state.charYaw = state.yaw;
+      const toPlayerPos = new THREE.Vector3(safe.x, groundY + EYE_HEIGHT, safe.z);
+      const toCamPos =
+        mode === 'third'
+          ? computeThirdPersonPlacement(safe.x, safe.z, state.yaw, targetPitch, state.cameraDist, tmpCamOut).pos.clone()
+          : toPlayerPos.clone();
+      state.pos.copy(toPlayerPos);
+      state.currentCamDist = mode === 'third' ? tmpCamOut.safeDist : 0;
       state.transition = {
-        fromPos: state.pos.clone(),
-        toPos: new THREE.Vector3(tx, ty, tz),
+        kind: 'cam-to-ground',
+        fromPos: camera.position.clone(),
+        toPos: toCamPos,
         fromYaw: state.yaw,
         toYaw: state.yaw,
         fromPitch: state.pitch,
-        toPitch: -0.02,
+        toPitch: targetPitch,
         t: 0,
         dur: 0.75,
       };
+      return;
+    }
+
+    // Smooth ground mode switch: 'third' <-> 'first'
+    if (mode === 'third') {
+      state.charYaw = state.yaw;
+      const targetPitch =
+        state.pitch > -0.08 && state.pitch < 0.14
+          ? THIRD_DEFAULT_PITCH
+          : clampPitchForMode(state.pitch, 'third');
+      if (Math.abs(targetPitch - state.pitch) > 0.01) {
+        state.transition = {
+          kind: 'pitch',
+          fromPitch: state.pitch,
+          toPitch: targetPitch,
+          t: 0,
+          dur: 0.3,
+        };
+      }
+    } else {
+      const targetPitch = Math.max(-0.5, clampPitchForMode(state.pitch, 'first'));
+      if (Math.abs(targetPitch - state.pitch) > 0.01) {
+        state.transition = {
+          kind: 'pitch',
+          fromPitch: state.pitch,
+          toPitch: targetPitch,
+          t: 0,
+          dur: 0.25,
+        };
+      }
     }
   }
 
   function teleport(x, z, yaw = null, pitch = null, forceWalk = false) {
-    if (forceWalk) state.mode = 'walk';
-    let tx = Math.max(-460, Math.min(460, x));
-    let tz = Math.max(-460, Math.min(460, z));
-    if (state.mode === 'walk' && isBlocked(tx, tz, 0.85)) {
-      // Find nearest free point around target
-      for (let r = 2; r <= 24; r += 2) {
-        let found = false;
-        for (let i = 0; i < 12; i++) {
-          const ang = (i / 12) * Math.PI * 2;
-          const cx = tx + Math.cos(ang) * r;
-          const cz = tz + Math.sin(ang) * r;
-          if (!isBlocked(cx, cz, 0.85)) {
-            tx = cx;
-            tz = cz;
-            found = true;
-            break;
-          }
-        }
-        if (found) break;
-      }
+    const prevMode = state.mode;
+    if (forceWalk && state.mode === 'drone') {
+      state.mode = state.lastWalkMode || 'third';
+      syncCrosshair();
+      if (onModeChange) onModeChange(state.mode, false);
     }
-    const targetY =
-      state.mode === 'walk'
-        ? getElevation(tx, tz) + EYE_HEIGHT
-        : Math.max(getElevation(tx, tz) + 28, state.pos.y);
+
+    const clampedX = Math.max(-460, Math.min(460, x));
+    const clampedZ = Math.max(-460, Math.min(460, z));
+    const safe =
+      state.mode === 'drone' ? { x: clampedX, z: clampedZ } : findNearestFreePoint(clampedX, clampedZ, 0.85);
+    const groundY = getElevation(safe.x, safe.z);
+    const targetYaw = yaw !== null ? yaw : state.yaw;
+
+    let targetPitch = state.pitch;
+    if (pitch !== null) {
+      targetPitch = state.mode === 'third' ? Math.max(-0.65, Math.min(0.25, pitch - 0.14)) : pitch;
+    }
+    targetPitch = clampPitchForMode(targetPitch, state.mode);
+
+    if (state.mode === 'drone') {
+      const targetY = Math.max(groundY + 28, state.pos.y);
+      state.transition = {
+        kind: 'drone',
+        fromPos: camera.position.clone(),
+        toPos: new THREE.Vector3(safe.x, targetY, safe.z),
+        fromYaw: state.yaw,
+        toYaw: targetYaw,
+        fromPitch: state.pitch,
+        toPitch: targetPitch,
+        t: 0,
+        dur: 0.6,
+      };
+      return;
+    }
+
+    state.groundPos.x = safe.x;
+    state.groundPos.z = safe.z;
+    const prevCharYaw = state.charYaw;
+    if (yaw !== null && prevMode === 'drone') {
+      state.charYaw = targetYaw;
+    }
+
+    const targetPlayerPos = new THREE.Vector3(safe.x, groundY + EYE_HEIGHT, safe.z);
+    if (prevMode === 'drone') {
+      const toCamPos =
+        state.mode === 'third'
+          ? computeThirdPersonPlacement(safe.x, safe.z, targetYaw, targetPitch, state.cameraDist, tmpCamOut).pos.clone()
+          : targetPlayerPos.clone();
+      state.pos.copy(targetPlayerPos);
+      state.currentCamDist = state.mode === 'third' ? tmpCamOut.safeDist : 0;
+      state.transition = {
+        kind: 'cam-to-ground',
+        fromPos: camera.position.clone(),
+        toPos: toCamPos,
+        fromYaw: state.yaw,
+        toYaw: targetYaw,
+        fromPitch: state.pitch,
+        toPitch: targetPitch,
+        t: 0,
+        dur: 0.65,
+      };
+      return;
+    }
 
     state.transition = {
+      kind: 'player',
       fromPos: state.pos.clone(),
-      toPos: new THREE.Vector3(tx, targetY, tz),
+      toPos: targetPlayerPos,
       fromYaw: state.yaw,
-      toYaw: yaw !== null ? yaw : state.yaw,
+      toYaw: targetYaw,
+      fromCharYaw: prevCharYaw,
+      toCharYaw: targetYaw,
       fromPitch: state.pitch,
-      toPitch: pitch !== null ? pitch : state.pitch,
+      toPitch: targetPitch,
       t: 0,
       dur: 0.6,
     };
-  }
-
-  function shortestAngleDelta(from, to) {
-    let d = ((to - from + Math.PI) % (Math.PI * 2)) - Math.PI;
-    if (d < -Math.PI) d += Math.PI * 2;
-    return d;
   }
 
   function requestPointerLock() {
@@ -141,6 +359,17 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   // Keyboard events
   const onKeyDown = (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    const isToggleViewKey =
+      e.code === 'KeyV' || (!e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.toLowerCase() === 'v');
+    if (isToggleViewKey && !e.repeat) {
+      if (state.mode === 'drone') {
+        setMode('third');
+      } else {
+        setMode(state.mode === 'third' ? 'first' : 'third');
+      }
+      if (onModeChange) onModeChange(state.mode, true);
+      return;
+    }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
@@ -155,8 +384,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   const onLockChange = () => {
     state.pointerLocked = document.pointerLockElement === canvas;
     document.body.classList.toggle('pointer-locked', state.pointerLocked);
-    const ch = document.getElementById('crosshair');
-    if (ch) ch.classList.toggle('hidden', !state.pointerLocked);
+    syncCrosshair();
   };
   document.addEventListener('pointerlockchange', onLockChange);
 
@@ -171,7 +399,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   const onPointerMove = (e) => {
     if (state.pointerLocked) {
       state.yaw -= e.movementX * 0.0024;
-      state.pitch = clampPitch(state.pitch - e.movementY * 0.0024);
+      state.pitch = clampPitchForMode(state.pitch - e.movementY * 0.0024);
       state.transition = null;
       return;
     }
@@ -183,7 +411,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     state.dragMoved += Math.hypot(dx, dy);
     if (state.dragMoved > 3) {
       state.yaw -= dx * 0.0042;
-      state.pitch = clampPitch(state.pitch - dy * 0.0042);
+      state.pitch = clampPitchForMode(state.pitch - dy * 0.0042);
       state.transition = null;
     }
   };
@@ -199,25 +427,54 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   window.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('dblclick', () => requestPointerLock());
 
-  // Wheel zoom/altitude in drone mode
+  // Wheel zoom in third-person & drone modes
   const onWheel = (e) => {
+    if (state.mode === 'third') {
+      e.preventDefault();
+      state.cameraDist = Math.max(
+        THIRD_MIN_DIST,
+        Math.min(THIRD_MAX_DIST, state.cameraDist + Math.sign(e.deltaY) * 0.55)
+      );
+      return;
+    }
     if (state.mode !== 'drone') return;
     e.preventDefault();
     const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
     const step = -Math.sign(e.deltaY) * 10;
     state.pos.addScaledVector(forward, step * 0.6);
-    state.pos.y = Math.max(getElevation(state.pos.x, state.pos.z) + 4, Math.min(900, state.pos.y + Math.sign(e.deltaY) * 4));
+    state.pos.y = Math.max(
+      getElevation(state.pos.x, state.pos.z) + 4,
+      Math.min(900, state.pos.y + Math.sign(e.deltaY) * 4)
+    );
   };
   canvas.addEventListener('wheel', onWheel, { passive: false });
 
   function update(dt) {
+    const safeDt = Math.max(0, Math.min(0.05, dt));
+    const prevX = state.pos.x;
+    const prevZ = state.pos.z;
+    let camOverridePos = null;
+
     if (state.transition) {
-      state.transition.t += dt;
+      state.transition.t += safeDt;
       const p = Math.min(1, state.transition.t / state.transition.dur);
       const ease = 1 - Math.pow(1 - p, 3);
-      state.pos.lerpVectors(state.transition.fromPos, state.transition.toPos, ease);
-      state.yaw = state.transition.fromYaw + shortestAngleDelta(state.transition.fromYaw, state.transition.toYaw) * ease;
-      state.pitch = state.transition.fromPitch + (state.transition.toPitch - state.transition.fromPitch) * ease;
+      if (state.transition.kind === 'pitch') {
+        state.pitch = state.transition.fromPitch + (state.transition.toPitch - state.transition.fromPitch) * ease;
+      } else if (state.transition.kind === 'cam-to-ground') {
+        camOverridePos = state.camPos.lerpVectors(state.transition.fromPos, state.transition.toPos, ease);
+        state.yaw = state.transition.fromYaw + shortestAngleDelta(state.transition.fromYaw, state.transition.toYaw) * ease;
+        state.pitch = state.transition.fromPitch + (state.transition.toPitch - state.transition.fromPitch) * ease;
+      } else {
+        state.pos.lerpVectors(state.transition.fromPos, state.transition.toPos, ease);
+        state.yaw = state.transition.fromYaw + shortestAngleDelta(state.transition.fromYaw, state.transition.toYaw) * ease;
+        state.pitch = state.transition.fromPitch + (state.transition.toPitch - state.transition.fromPitch) * ease;
+        if (state.transition.kind === 'player' && state.transition.fromCharYaw !== undefined) {
+          state.charYaw =
+            state.transition.fromCharYaw +
+            shortestAngleDelta(state.transition.fromCharYaw, state.transition.toCharYaw) * ease;
+        }
+      }
       if (p >= 1) state.transition = null;
     }
 
@@ -234,14 +491,20 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     const rightX = Math.cos(state.yaw);
     const rightZ = -Math.sin(state.yaw);
 
-    if (forwardInput !== 0 || strafeInput !== 0) {
-      state.transition = null;
-      const len = Math.hypot(forwardInput, strafeInput) || 1;
-      const speed = state.mode === 'walk' ? (sprint ? 12.5 : 5.6) : sprint ? 95.0 : 38.0;
-      const mx = ((fwdX * forwardInput + rightX * strafeInput) / len) * speed * dt;
-      const mz = ((fwdZ * forwardInput + rightZ * strafeInput) / len) * speed * dt;
+    const isGroundMode = state.mode === 'third' || state.mode === 'first';
+    const isMovingInput = forwardInput !== 0 || strafeInput !== 0;
 
-      if (state.mode === 'walk') {
+    if (isMovingInput) {
+      state.transition = null;
+      camOverridePos = null;
+      const len = Math.hypot(forwardInput, strafeInput) || 1;
+      const dirX = (fwdX * forwardInput + rightX * strafeInput) / len;
+      const dirZ = (fwdZ * forwardInput + rightZ * strafeInput) / len;
+      const speed = isGroundMode ? (sprint ? 12.5 : 5.6) : sprint ? 95.0 : 38.0;
+      const mx = dirX * speed * safeDt;
+      const mz = dirZ * speed * safeDt;
+
+      if (isGroundMode) {
         const nextX = Math.max(-465, Math.min(465, state.pos.x + mx));
         const nextZ = Math.max(-465, Math.min(465, state.pos.z + mz));
         if (!isBlocked(nextX, nextZ, 0.7)) {
@@ -252,34 +515,106 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
         } else if (!isBlocked(state.pos.x, nextZ, 0.7)) {
           state.pos.z = nextZ;
         }
-        state.bobPhase += dt * (sprint ? 12 : 7.5);
+        state.groundPos.x = state.pos.x;
+        state.groundPos.z = state.pos.z;
+        state.bobPhase += safeDt * (sprint ? 12 : 7.5);
+
+        if (state.mode === 'third') {
+          const moveYaw = Math.atan2(-dirX, -dirZ);
+          const turnBlend = 1 - Math.exp(-12 * safeDt);
+          state.charYaw += shortestAngleDelta(state.charYaw, moveYaw) * turnBlend;
+        } else {
+          state.charYaw = state.yaw;
+        }
       } else {
         state.pos.x = Math.max(-3200, Math.min(3200, state.pos.x + mx));
         state.pos.z = Math.max(-3200, Math.min(3200, state.pos.z + mz));
       }
     }
 
-    if (state.mode === 'walk') {
+    let actualSpeed = 0;
+    if (isGroundMode) {
       const groundY = getElevation(state.pos.x, state.pos.z);
-      const bob = forwardInput !== 0 || strafeInput !== 0 ? Math.sin(state.bobPhase) * 0.045 : 0;
+      const bob =
+        state.mode === 'first' && isMovingInput ? Math.sin(state.bobPhase) * 0.045 : 0;
       state.pos.y = groundY + EYE_HEIGHT + bob;
+
+      // Measure actual horizontal displacement so animation never skates against walls
+      if (!state.transition || state.transition.kind === 'pitch') {
+        actualSpeed = Math.hypot(state.pos.x - prevX, state.pos.z - prevZ) / Math.max(safeDt, 1e-4);
+      }
+
+      if (camOverridePos) {
+        camera.position.copy(camOverridePos);
+      } else if (state.mode === 'third') {
+        const pivotY = groundY + THIRD_PIVOT_HEIGHT;
+        const safeDist = computeSafeCameraDist(
+          state.pos.x,
+          pivotY,
+          state.pos.z,
+          state.yaw,
+          state.pitch,
+          state.cameraDist
+        );
+        const rate = safeDist < state.currentCamDist ? 22 : 7;
+        state.currentCamDist += (safeDist - state.currentCamDist) * (1 - Math.exp(-rate * safeDt));
+        if (Math.abs(safeDist - state.currentCamDist) < 0.005) state.currentCamDist = safeDist;
+        const look = computeLookDir(state.yaw, state.pitch);
+        const camX = state.pos.x - look.x * state.currentCamDist;
+        const camZ = state.pos.z - look.z * state.currentCamDist;
+        const camY = Math.max(pivotY - look.y * state.currentCamDist, getElevation(camX, camZ) + 0.35);
+        camera.position.set(camX, camY, camZ);
+      } else {
+        // First-person mode: smoothly pull camera forward to eye height
+        if (state.currentCamDist > 0.02) {
+          state.currentCamDist += (0 - state.currentCamDist) * (1 - Math.exp(-16 * safeDt));
+          if (state.currentCamDist < 0.02) state.currentCamDist = 0;
+          const distRatio = Math.min(1, state.currentCamDist / Math.max(THIRD_MIN_DIST, 0.1));
+          const pivotY = groundY + EYE_HEIGHT + (THIRD_PIVOT_HEIGHT - EYE_HEIGHT) * distRatio;
+          const look = computeLookDir(state.yaw, state.pitch);
+          const camX = state.pos.x - look.x * state.currentCamDist;
+          const camZ = state.pos.z - look.z * state.currentCamDist;
+          const camY = Math.max(pivotY - look.y * state.currentCamDist, getElevation(camX, camZ) + 0.35);
+          camera.position.set(camX, camY, camZ);
+        } else {
+          state.currentCamDist = 0;
+          camera.position.copy(state.pos);
+        }
+      }
     } else {
       const vert =
         (state.keys.has('Space') || state.keys.has('KeyE') ? 1 : 0) -
         (state.keys.has('KeyQ') || state.keys.has('KeyC') ? 1 : 0);
       if (vert !== 0) {
         state.transition = null;
-        state.pos.y += vert * (sprint ? 75 : 32) * dt;
+        state.pos.y += vert * (sprint ? 75 : 32) * safeDt;
       }
       const floor = getElevation(state.pos.x, state.pos.z) + 4.0;
       if (state.pos.y < floor) state.pos.y = floor;
       if (state.pos.y > 1200) state.pos.y = 1200;
+      camera.position.copy(state.pos);
     }
 
-    camera.position.copy(state.pos);
     camera.rotation.y = state.yaw;
     camera.rotation.x = state.pitch;
+
+    syncCharacter(safeDt, actualSpeed, sprint && actualSpeed > 7.0);
   }
+
+  // Initial placement on frame 0
+  const initPlacement = computeThirdPersonPlacement(
+    state.pos.x,
+    state.pos.z,
+    state.yaw,
+    state.pitch,
+    state.cameraDist,
+    tmpCamOut
+  );
+  state.currentCamDist = initPlacement.safeDist;
+  camera.position.copy(initPlacement.pos);
+  camera.rotation.y = state.yaw;
+  camera.rotation.x = state.pitch;
+  syncCharacter(0, 0, false);
 
   return {
     state,

@@ -5,6 +5,7 @@ import { createTerrain } from './terrain.js';
 import { buildVillageBuildings } from './buildings.js';
 import { buildVegetationAndProps } from './vegetation.js';
 import { createExplorerController } from './controls.js';
+import { createPyreneanHiker } from './character.js';
 import { createMinimap } from './minimap.js';
 import { createUI } from './ui.js';
 
@@ -123,8 +124,8 @@ async function init() {
     onTimeChange: (presetKey) => applyTimePreset(presetKey),
     onTeleportPoi: (poi) => {
       if (!explorer) return;
-      ui.setModeActive('walk');
       explorer.teleport(poi.x, poi.z, poi.yaw, poi.pitch, true);
+      ui.setModeActive(explorer.state.mode);
       ui.showToast(`Ubicación: ${poi.name}`);
     },
     onToggleInspect: () => {
@@ -326,14 +327,11 @@ async function init() {
   function focusOnBuilding(buildingId) {
     const entry = buildingsApi.buildingsMap.get(buildingId);
     if (!entry || !explorer) return;
-    ui.setModeActive('walk');
     if (entry.customFocus) {
       const cf = entry.customFocus;
       const yaw = Math.atan2(-(cf.lookX - cf.x), -(cf.lookZ - cf.z));
       explorer.teleport(cf.x, cf.z, yaw, cf.pitch ?? 0.16, true);
-      return;
-    }
-    if (entry.mainFacade) {
+    } else if (entry.mainFacade) {
       const mf = entry.mainFacade;
       const standDist = Math.max(10, Math.min(20, mf.width * 1.12));
       const tx = mf.midX + mf.nx * standDist;
@@ -343,7 +341,12 @@ async function init() {
     } else {
       explorer.teleport(entry.centerX + 12, entry.centerZ + 12, null, 0.04, true);
     }
+    ui.setModeActive(explorer.state.mode);
   }
+
+  // Stylized Pyrenean hiker character for third-person & drone views
+  const hiker = createPyreneanHiker();
+  scene.add(hiker.group);
 
   // Controls
   explorer = createExplorerController(
@@ -352,7 +355,16 @@ async function init() {
     terrain.getElevation,
     buildingsApi.isBlocked,
     villageData.spawn,
-    onCanvasTap
+    onCanvasTap,
+    {
+      character: hiker,
+      onModeChange: (mode, fromShortcut) => {
+        ui.setModeActive(mode);
+        if (fromShortcut) {
+          ui.showToast(mode === 'third' ? 'Vista: 3ª persona (tecla V)' : 'Vista: 1ª persona (tecla V)');
+        }
+      },
+    }
   );
 
   // Minimap
@@ -404,12 +416,19 @@ async function init() {
       if (found) selectBuilding(found.id);
       return found ? found.id : null;
     },
+    setMode(mode) {
+      explorer.setMode(mode);
+      ui.setModeActive(explorer.state.mode);
+    },
     getState() {
       return {
         mode: explorer.state.mode,
         x: Math.round(explorer.state.pos.x * 10) / 10,
         y: Math.round((explorer.state.pos.y + terrain.originY) * 10) / 10,
         z: Math.round(explorer.state.pos.z * 10) / 10,
+        charYaw: Math.round(explorer.state.charYaw * 1000) / 1000,
+        cameraDist: Math.round(explorer.state.currentCamDist * 100) / 100,
+        characterVisible: hiker.group.visible,
         selectedBuildingId,
       };
     },

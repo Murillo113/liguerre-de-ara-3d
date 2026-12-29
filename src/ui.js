@@ -19,7 +19,8 @@ export function createUI(callbacks) {
   const minimapToggleBtn = document.getElementById('minimap-toggle-btn');
   const poiList = document.getElementById('poi-list');
 
-  const modeWalkBtn = document.getElementById('mode-walk-btn');
+  const modeThirdBtn = document.getElementById('mode-third-btn');
+  const modeFirstBtn = document.getElementById('mode-first-btn');
   const modeDroneBtn = document.getElementById('mode-drone-btn');
   const timeButtons = [...document.querySelectorAll('.time-btn')];
   const inspectToggleBtn = document.getElementById('inspect-toggle-btn');
@@ -93,7 +94,8 @@ export function createUI(callbacks) {
   }
 
   function setModeActive(mode) {
-    modeWalkBtn.classList.toggle('active', mode === 'walk');
+    modeThirdBtn.classList.toggle('active', mode === 'third');
+    modeFirstBtn.classList.toggle('active', mode === 'first');
     modeDroneBtn.classList.toggle('active', mode === 'drone');
   }
 
@@ -151,9 +153,13 @@ export function createUI(callbacks) {
     minimapToggleBtn.textContent = collapsed ? '+' : '−';
   });
 
-  modeWalkBtn.addEventListener('click', () => {
-    setModeActive('walk');
-    callbacks.onModeChange('walk');
+  modeThirdBtn.addEventListener('click', () => {
+    setModeActive('third');
+    callbacks.onModeChange('third');
+  });
+  modeFirstBtn.addEventListener('click', () => {
+    setModeActive('first');
+    callbacks.onModeChange('first');
   });
   modeDroneBtn.addEventListener('click', () => {
     setModeActive('drone');

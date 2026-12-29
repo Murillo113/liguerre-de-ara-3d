@@ -62,8 +62,9 @@
     <!-- Bottom control bar -->
     <nav id="hud-toolbar" class="hud-panel hud-toolbar hidden" aria-label="Controles de exploración">
       <div class="toolbar-group" role="group" aria-label="Modo de cámara">
-        <button id="mode-walk-btn" class="tool-btn active" type="button" data-mode="walk">Pasear</button>
-        <button id="mode-drone-btn" class="tool-btn" type="button" data-mode="drone">Vista Dron</button>
+        <button id="mode-third-btn" class="tool-btn active" type="button" data-mode="third">3ª Persona</button>
+        <button id="mode-first-btn" class="tool-btn" type="button" data-mode="first">1ª Persona</button>
+        <button id="mode-drone-btn" class="tool-btn" type="button" data-mode="drone">Dron</button>
       </div>
 
       <span class="toolbar-divider" aria-hidden="true"></span>
@@ -85,8 +86,8 @@
 
     <!-- Compact controls hint -->
     <div id="controls-hint" class="controls-hint hidden">
-      <span><strong>WASD</strong> / flechas caminar · <strong>Arrastrar</strong> mirar · <strong>Click</strong> en casa para ver ID o probar foto</span>
-      <span id="hint-extra" class="hint-extra">· <strong>Shift</strong> correr · <strong>Doble click</strong> modo inmersivo</span>
+      <span><strong>WASD</strong> / flechas caminar · <strong>Arrastrar</strong> girar cámara · <strong>Rueda</strong> zoom · <strong>V</strong> 1ª/3ª persona</span>
+      <span id="hint-extra" class="hint-extra">· <strong>Shift</strong> correr · <strong>Click</strong> en casa para ver ID o foto</span>
     </div>
 
     <!-- Touch controls (shown on touch devices / narrow viewports) -->
