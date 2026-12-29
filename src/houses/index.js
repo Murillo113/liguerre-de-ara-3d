@@ -1,4 +1,5 @@
 import { buildHouseC01 } from './c01.js';
+import { buildHouseC02 } from './c02.js';
 import { buildHouseC12 } from './c12.js';
 import { buildHouseC14 } from './c14.js';
 import { buildHouseC15 } from './c15.js';
@@ -10,6 +11,7 @@ import { buildHouseC15 } from './c15.js';
  */
 const CUSTOM_HOUSES = {
   'C-01': buildHouseC01,
+  'C-02': buildHouseC02,
   'C-12': buildHouseC12,
   'C-14': buildHouseC14,
   'C-15': buildHouseC15,

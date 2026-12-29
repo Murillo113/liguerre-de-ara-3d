@@ -361,6 +361,7 @@ export function createMaterialLibrary() {
     ...createC14Materials(),
     ...createC12Materials(),
     ...createC15Materials(),
+    ...createC02Materials(),
   };
 }
 
@@ -1344,6 +1345,368 @@ function createC15Materials() {
       color: 0xb0583c,
       roughness: 0.85,
       metalness: 0.01,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural & botanical textures for parcel C-02 (C/ Única, nº 7):
+ * aged Sobrarbe grey-ochre rubble stone, slate-blue upper gallery plaster, warm honey-ochre
+ * East gable stucco, ribbed beige-terracotta clay tile roof, terracotta spandrel plaques,
+ * weathered barn door planks, lush climbing ivy foliage sheet (transparent alpha),
+ * welcome wooden sign, and dark timber / floral materials.
+ */
+function createC02Materials() {
+  const rng = mulberry32(701894);
+
+  // 1. Aged Sobrarbe grey-ochre rubble stone masonry
+  const sSize = 512;
+  const sc = makeCanvas(sSize, sSize);
+  const sb = makeCanvas(sSize, sSize);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#8f887b';
+  sctx.fillRect(0, 0, sSize, sSize);
+  sbctx.fillStyle = '#3c3c3c';
+  sbctx.fillRect(0, 0, sSize, sSize);
+
+  const stoneColors = [
+    [148, 144, 132],
+    [162, 155, 138],
+    [134, 132, 124],
+    [170, 158, 136],
+    [122, 120, 114],
+    [156, 152, 140],
+  ];
+
+  let y = 0;
+  while (y < sSize) {
+    const rowH = 18 + Math.floor(rng() * 18);
+    const gap = 2.5 + rng() * 1.4;
+    let x = -rng() * 42;
+    while (x < sSize + 42) {
+      const w = 22 + rng() * 50;
+      const hJitter = (rng() - 0.5) * 4.0;
+      const yJitter = (rng() - 0.5) * 2.2;
+      const base = stoneColors[Math.floor(rng() * stoneColors.length)];
+      const shade = 0.88 + rng() * 0.22;
+      const r = Math.min(255, Math.max(0, Math.round(base[0] * shade)));
+      const g = Math.min(255, Math.max(0, Math.round(base[1] * shade)));
+      const b = Math.min(255, Math.max(0, Math.round(base[2] * shade)));
+      const bv = Math.round(145 + rng() * 92);
+
+      const drawStone = (ox) => {
+        const sx = x + ox + gap * 0.5;
+        const sy = y + yJitter + gap * 0.5;
+        const sw = Math.max(10, w - gap);
+        const sh = Math.max(10, rowH - gap + hJitter);
+        const rad = 2.5 + rng() * 3.2;
+
+        sctx.beginPath();
+        sctx.roundRect(sx, sy, sw, sh, rad);
+        sctx.fillStyle = `rgb(${r},${g},${b})`;
+        sctx.fill();
+
+        const grad = sctx.createLinearGradient(sx, sy, sx, sy + sh);
+        grad.addColorStop(0, 'rgba(255,252,240,0.14)');
+        grad.addColorStop(0.68, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(22,22,18,0.24)');
+        sctx.fillStyle = grad;
+        sctx.fill();
+
+        sbctx.beginPath();
+        sbctx.roundRect(sx, sy, sw, sh, rad);
+        sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        sbctx.fill();
+      };
+      drawStone(0);
+      if (x < 0) drawStone(sSize);
+      if (x + w > sSize) drawStone(-sSize);
+      x += w;
+    }
+    y += rowH;
+  }
+  for (let i = 0; i < 4000; i++) {
+    const gx = rng() * sSize;
+    const gy = rng() * sSize;
+    const a = 0.04 + rng() * 0.07;
+    sctx.fillStyle = rng() > 0.5 ? `rgba(255,250,238,${a})` : `rgba(26,24,20,${a})`;
+    sctx.fillRect(gx, gy, 1.6, 1.6);
+  }
+  const c02StoneMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c02StoneBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 2. Slate-blue upper gallery plaster (front spandrel arches & 5 dormers)
+  const slc = makeCanvas(512, 512);
+  const slb = makeCanvas(512, 512);
+  const slctx = slc.getContext('2d');
+  const slbctx = slb.getContext('2d');
+  slctx.fillStyle = '#5e6a73';
+  slctx.fillRect(0, 0, 512, 512);
+  slbctx.fillStyle = '#808080';
+  slbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 60; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const r = 36 + rng() * 72;
+    const g = slctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(116, 130, 140, 0.16)' : 'rgba(66, 76, 84, 0.18)');
+    g.addColorStop(1, 'rgba(94, 106, 115, 0)');
+    slctx.fillStyle = g;
+    slctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 8000; i++) {
+    const x = rng() * 512;
+    const y0 = rng() * 512;
+    const sz = 1 + rng() * 2.2;
+    slctx.fillStyle = rng() > 0.5 ? 'rgba(155,168,176,0.06)' : 'rgba(42,48,54,0.08)';
+    slctx.fillRect(x, y0, sz, sz);
+    const bv = rng() > 0.5 ? 145 : 108;
+    slbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    slbctx.fillRect(x, y0, sz, sz);
+  }
+  const c02SlateMap = configureRepeat(new THREE.CanvasTexture(slc), true);
+  const c02SlateBump = configureRepeat(new THREE.CanvasTexture(slb), false);
+
+  // 3. Warm golden-ochre / honey-mustard East gable stucco
+  const ec = makeCanvas(512, 512);
+  const eb = makeCanvas(512, 512);
+  const ectx = ec.getContext('2d');
+  const ebctx = eb.getContext('2d');
+  ectx.fillStyle = '#d79944';
+  ectx.fillRect(0, 0, 512, 512);
+  ebctx.fillStyle = '#808080';
+  ebctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const r = 40 + rng() * 80;
+    const g = ectx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, rng() > 0.45 ? 'rgba(232, 174, 88, 0.18)' : 'rgba(182, 122, 46, 0.18)');
+    g.addColorStop(1, 'rgba(215, 153, 68, 0)');
+    ectx.fillStyle = g;
+    ectx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 6000; i++) {
+    const x = rng() * 512;
+    const y0 = rng() * 512;
+    ectx.fillStyle = rng() > 0.5 ? 'rgba(248, 214, 150, 0.06)' : 'rgba(148, 96, 30, 0.07)';
+    ectx.fillRect(x, y0, 1.6, 1.6);
+    const bv = rng() > 0.5 ? 140 : 112;
+    ebctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    ebctx.fillRect(x, y0, 1.6, 1.6);
+  }
+  const c02OchreMap = configureRepeat(new THREE.CanvasTexture(ec), true);
+  const c02OchreBump = configureRepeat(new THREE.CanvasTexture(eb), false);
+
+  // 4. Ribbed beige-terracotta clay tile roof
+  const rc = makeCanvas(512, 512);
+  const rb = makeCanvas(512, 512);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#9e8874';
+  rctx.fillRect(0, 0, 512, 512);
+  rbctx.fillStyle = '#404040';
+  rbctx.fillRect(0, 0, 512, 512);
+  const cols = 22;
+  const rows = 12;
+  const cw = 512 / cols;
+  const rh = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tx = c * cw;
+      const ty = r * rh;
+      const tone = 0.88 + rng() * 0.24;
+      const cr = Math.min(255, Math.round(158 * tone));
+      const cg = Math.min(255, Math.round(136 * tone));
+      const cb = Math.min(255, Math.round(116 * tone));
+      const g = rctx.createLinearGradient(tx, ty, tx + cw, ty);
+      g.addColorStop(0, `rgb(${cr - 28},${cg - 24},${cb - 22})`);
+      g.addColorStop(0.5, `rgb(${Math.min(255, cr + 18)},${Math.min(255, cg + 16)},${Math.min(255, cb + 14)})`);
+      g.addColorStop(1, `rgb(${cr - 32},${cg - 28},${cb - 25})`);
+      rctx.fillStyle = g;
+      rctx.fillRect(tx, ty, cw, rh - 1.8);
+      rctx.fillStyle = 'rgba(42,32,22,0.52)';
+      rctx.fillRect(tx, ty + rh - 3.2, cw, 3.2);
+
+      const bg = rbctx.createLinearGradient(tx, ty, tx + cw, ty);
+      bg.addColorStop(0, '#2e2e2e');
+      bg.addColorStop(0.5, '#f0f0f0');
+      bg.addColorStop(1, '#2e2e2e');
+      rbctx.fillStyle = bg;
+      rbctx.fillRect(tx, ty, cw, rh - 2.2);
+    }
+  }
+  const c02RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c02RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 5. Terracotta-mahogany spandrel plaque with dark border (5 decorative arch plaques)
+  const spc = makeCanvas(256, 64);
+  const spctx = spc.getContext('2d');
+  spctx.fillStyle = '#33261e';
+  spctx.fillRect(0, 0, 256, 64);
+  spctx.fillStyle = '#8d4124';
+  spctx.fillRect(8, 8, 240, 48);
+  spctx.strokeStyle = '#c97848';
+  spctx.lineWidth = 3;
+  spctx.strokeRect(14, 14, 228, 36);
+  const c02SpandrelTex = new THREE.CanvasTexture(spc);
+  c02SpandrelTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 6. Weathered grey-brown plank barn door for left stone borda (part4)
+  const bdc = makeCanvas(256, 256);
+  const bdctx = bdc.getContext('2d');
+  bdctx.fillStyle = '#8b7b69';
+  bdctx.fillRect(0, 0, 256, 256);
+  const bPlanks = 12;
+  const bpw = 256 / bPlanks;
+  for (let i = 0; i < bPlanks; i++) {
+    const t = 0.85 + rng() * 0.28;
+    bdctx.fillStyle = `rgb(${Math.round(138 * t)},${Math.round(122 * t)},${Math.round(104 * t)})`;
+    bdctx.fillRect(i * bpw + 1, 0, bpw - 2.2, 256);
+    bdctx.fillStyle = 'rgba(38,30,22,0.58)';
+    bdctx.fillRect(i * bpw + bpw - 2.2, 0, 2.2, 256);
+  }
+  bdctx.fillStyle = 'rgba(26,20,16,0.72)';
+  bdctx.fillRect(126, 0, 4, 256);
+  bdctx.fillStyle = '#6f6152';
+  bdctx.fillRect(0, 48, 256, 16);
+  bdctx.fillRect(0, 196, 256, 16);
+  const c02BarnDoorTex = new THREE.CanvasTexture(bdc);
+  c02BarnDoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 7. Lush climbing ivy foliage sheet with transparent organic edges
+  const ivc = makeCanvas(512, 512);
+  const ivb = makeCanvas(512, 512);
+  const ivctx = ivc.getContext('2d');
+  const ivbctx = ivb.getContext('2d');
+  ivctx.clearRect(0, 0, 512, 512);
+  ivbctx.fillStyle = '#404040';
+  ivbctx.fillRect(0, 0, 512, 512);
+
+  const ivyPalette = ['#1f3d16', '#2d5420', '#3f7029', '#568c32', '#6fa33d'];
+  // Organic mass denser in upper-middle/right and cascading softly onto left barn door top
+  for (let i = 0; i < 2400; i++) {
+    const u = rng();
+    const v = rng();
+    // Shape envelope: lush curtain covering most of upper 85% and narrowing gently at bottom
+    const distX = (u - 0.52) / (0.48 - (1 - v) * 0.14 + Math.sin(v * 9.0) * 0.05);
+    const topDrop = v < 0.08 + Math.sin(u * 14.0) * 0.04;
+    if (Math.abs(distX) > 1.0 && rng() > 0.15) continue;
+    if (topDrop && rng() > 0.25) continue;
+    // Allow organic tendrils along edges
+    if (u < 0.24 && v < 0.35 && rng() > 0.35) continue;
+    const lx = u * 512;
+    const ly = v * 512;
+    const lr = 7 + rng() * 14;
+    const col = ivyPalette[Math.floor(rng() * ivyPalette.length)];
+    ivctx.save();
+    ivctx.translate(lx, ly);
+    ivctx.rotate(rng() * Math.PI * 2);
+    ivctx.fillStyle = col;
+    ivctx.beginPath();
+    ivctx.moveTo(0, -lr);
+    ivctx.bezierCurveTo(lr * 0.9, -lr * 0.4, lr * 0.85, lr * 0.7, 0, lr * 0.9);
+    ivctx.bezierCurveTo(-lr * 0.85, lr * 0.7, -lr * 0.9, -lr * 0.4, 0, -lr);
+    ivctx.fill();
+    ivctx.restore();
+
+    const bv = 135 + Math.floor(rng() * 110);
+    ivbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    ivbctx.beginPath();
+    ivbctx.arc(lx, ly, lr * 0.7, 0, Math.PI * 2);
+    ivbctx.fill();
+  }
+  const c02IvyMap = new THREE.CanvasTexture(ivc);
+  c02IvyMap.colorSpace = THREE.SRGBColorSpace;
+  c02IvyMap.anisotropy = 8;
+  const c02IvyBump = new THREE.CanvasTexture(ivb);
+
+  // 8. Rural weathered wooden welcome sign beside garden wall (part3)
+  const wsc = makeCanvas(256, 144);
+  const wsctx = wsc.getContext('2d');
+  wsctx.fillStyle = '#8b5d3b';
+  wsctx.fillRect(0, 0, 256, 144);
+  wsctx.strokeStyle = '#52341e';
+  wsctx.lineWidth = 10;
+  wsctx.strokeRect(5, 5, 246, 134);
+  wsctx.strokeStyle = '#c89e72';
+  wsctx.lineWidth = 3;
+  wsctx.strokeRect(16, 16, 224, 112);
+  wsctx.fillStyle = '#efe4ce';
+  wsctx.font = 'italic bold 30px Georgia, serif';
+  wsctx.textAlign = 'center';
+  wsctx.textBaseline = 'middle';
+  wsctx.fillText('Casa Rural', 128, 54);
+  wsctx.font = 'bold 26px Georgia, serif';
+  wsctx.fillText('C/ Única, 7', 128, 96);
+  const c02SignTex = new THREE.CanvasTexture(wsc);
+  c02SignTex.colorSpace = THREE.SRGBColorSpace;
+
+  return {
+    c02Stone: { map: c02StoneMap, bumpMap: c02StoneBump },
+    c02SlatePlaster: { map: c02SlateMap, bumpMap: c02SlateBump },
+    c02EastOchre: { map: c02OchreMap, bumpMap: c02OchreBump },
+    c02TileRoof: { map: c02RoofMap, bumpMap: c02RoofBump },
+    c02GalleryCream: new THREE.MeshStandardMaterial({
+      color: 0xede7da,
+      roughness: 0.88,
+      metalness: 0.01,
+    }),
+    c02SpandrelPlaque: new THREE.MeshStandardMaterial({
+      map: c02SpandrelTex,
+      roughness: 0.72,
+      metalness: 0.04,
+    }),
+    c02BarnDoor: new THREE.MeshStandardMaterial({
+      map: c02BarnDoorTex,
+      roughness: 0.9,
+      metalness: 0.01,
+    }),
+    c02IvyMat: new THREE.MeshStandardMaterial({
+      map: c02IvyMap,
+      bumpMap: c02IvyBump,
+      bumpScale: 0.08,
+      alphaTest: 0.25,
+      transparent: false,
+      side: THREE.DoubleSide,
+      roughness: 0.86,
+      metalness: 0.0,
+    }),
+    c02IvyClusterMat: new THREE.MeshStandardMaterial({
+      color: 0x3b6b27,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    c02IvyBrightMat: new THREE.MeshStandardMaterial({
+      color: 0x538831,
+      roughness: 0.86,
+      metalness: 0.0,
+    }),
+    c02TrumpetRedMat: new THREE.MeshStandardMaterial({
+      color: 0xd44824,
+      roughness: 0.78,
+      metalness: 0.0,
+    }),
+    c02GeraniumRedMat: new THREE.MeshStandardMaterial({
+      color: 0xc82b2b,
+      roughness: 0.8,
+      metalness: 0.0,
+    }),
+    c02VineWoodMat: new THREE.MeshStandardMaterial({
+      color: 0x504032,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+    c02WelcomeSign: new THREE.MeshStandardMaterial({
+      map: c02SignTex,
+      roughness: 0.76,
+      metalness: 0.02,
+    }),
+    c02DarkWood: new THREE.MeshStandardMaterial({
+      color: 0x3f291c,
+      roughness: 0.78,
+      metalness: 0.04,
     }),
   };
 }
