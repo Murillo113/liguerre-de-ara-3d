@@ -359,6 +359,7 @@ export function createMaterialLibrary() {
     }),
     ...createC01Materials(),
     ...createC14Materials(),
+    ...createC12Materials(),
   };
 }
 
@@ -810,6 +811,311 @@ function createC14Materials() {
       color: 0xdce3ea,
       metalness: 0.85,
       roughness: 0.22,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-12 (C/ Única, nº 11):
+ * smooth warm ochre-cream painted stucco, warm honey-ochre rubble stone masonry,
+ * terracotta-red & crisp white quoins, blue-grey window/loggia reveals,
+ * decorative white imposta & dentil bands, deep vaulted loggia backdrop,
+ * and "11A" lintel number plaque.
+ */
+function createC12Materials() {
+  const rng = mulberry32(1101894);
+
+  // 1. Smooth warm ochre-cream / sand-yellow painted stucco
+  const pSize = 512;
+  const pc = makeCanvas(pSize, pSize);
+  const pb = makeCanvas(pSize, pSize);
+  const pctx = pc.getContext('2d');
+  const pbctx = pb.getContext('2d');
+  pctx.fillStyle = '#dec18d';
+  pctx.fillRect(0, 0, pSize, pSize);
+  pbctx.fillStyle = '#808080';
+  pbctx.fillRect(0, 0, pSize, pSize);
+
+  for (let i = 0; i < 60; i++) {
+    const cx = rng() * pSize;
+    const cy = rng() * pSize;
+    const r = 42 + rng() * 78;
+    const g = pctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const lighter = rng() > 0.45;
+    g.addColorStop(0, lighter ? 'rgba(232, 208, 162, 0.14)' : 'rgba(196, 162, 110, 0.14)');
+    g.addColorStop(1, 'rgba(222, 193, 141, 0)');
+    pctx.fillStyle = g;
+    pctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+
+  for (let i = 0; i < 6000; i++) {
+    const x = rng() * pSize;
+    const y = rng() * pSize;
+    const sz = 1.0 + rng() * 1.8;
+    const a = 0.04 + rng() * 0.07;
+    pctx.fillStyle = rng() > 0.5 ? `rgba(244, 228, 192, ${a})` : `rgba(176, 144, 96, ${a})`;
+    pctx.fillRect(x, y, sz, sz);
+    const bv = rng() > 0.5 ? 138 + Math.floor(rng() * 24) : 108 + Math.floor(rng() * 20);
+    pbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    pbctx.fillRect(x, y, sz, sz);
+  }
+
+  const c12OchreMap = configureRepeat(new THREE.CanvasTexture(pc), true);
+  const c12OchreBump = configureRepeat(new THREE.CanvasTexture(pb), false);
+
+  // 2. Warm honey-ochre Pyrenean rubble stone masonry (East gable end, rear & West wing)
+  const sSize = 512;
+  const sc = makeCanvas(sSize, sSize);
+  const sb = makeCanvas(sSize, sSize);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+
+  sctx.fillStyle = '#9f8f74';
+  sctx.fillRect(0, 0, sSize, sSize);
+  sbctx.fillStyle = '#3c3c3c';
+  sbctx.fillRect(0, 0, sSize, sSize);
+
+  const warmStoneColors = [
+    [176, 151, 112],
+    [194, 168, 125],
+    [160, 138, 104],
+    [184, 158, 116],
+    [145, 126, 97],
+    [202, 179, 138],
+  ];
+
+  let y = 0;
+  while (y < sSize) {
+    const rowH = 17 + Math.floor(rng() * 19);
+    const gap = 2.4 + rng() * 1.4;
+    let x = -rng() * 44;
+    while (x < sSize + 44) {
+      const w = 20 + rng() * 52;
+      const hJitter = (rng() - 0.5) * 4.2;
+      const yJitter = (rng() - 0.5) * 2.4;
+      const base = warmStoneColors[Math.floor(rng() * warmStoneColors.length)];
+      const shade = 0.88 + rng() * 0.22;
+      const r = Math.min(255, Math.max(0, Math.round(base[0] * shade)));
+      const g = Math.min(255, Math.max(0, Math.round(base[1] * shade)));
+      const b = Math.min(255, Math.max(0, Math.round(base[2] * shade)));
+      const bv = Math.round(145 + rng() * 95);
+
+      const drawStone = (ox) => {
+        const sx = x + ox + gap * 0.5;
+        const sy = y + yJitter + gap * 0.5;
+        const sw = Math.max(10, w - gap);
+        const sh = Math.max(10, rowH - gap + hJitter);
+        const rad = 2.2 + rng() * 3.2;
+
+        sctx.beginPath();
+        sctx.roundRect(sx, sy, sw, sh, rad);
+        sctx.fillStyle = `rgb(${r},${g},${b})`;
+        sctx.fill();
+
+        const grad = sctx.createLinearGradient(sx, sy, sx, sy + sh);
+        grad.addColorStop(0, 'rgba(255,248,228,0.16)');
+        grad.addColorStop(0.68, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(38,28,16,0.24)');
+        sctx.fillStyle = grad;
+        sctx.fill();
+
+        sbctx.beginPath();
+        sbctx.roundRect(sx, sy, sw, sh, rad);
+        sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        sbctx.fill();
+      };
+
+      drawStone(0);
+      if (x < 0) drawStone(sSize);
+      if (x + w > sSize) drawStone(-sSize);
+
+      x += w;
+    }
+    y += rowH;
+  }
+
+  for (let i = 0; i < 4200; i++) {
+    const gx = rng() * sSize;
+    const gy = rng() * sSize;
+    const a = 0.04 + rng() * 0.07;
+    sctx.fillStyle = rng() > 0.5 ? `rgba(255,248,228,${a})` : `rgba(42,32,18,${a})`;
+    sctx.fillRect(gx, gy, 1.6, 1.6);
+  }
+
+  const c12WarmStoneMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c12WarmStoneBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 3. Horizontal white decorative imposta band with subtle relief diamond motif
+  const ic = makeCanvas(512, 64);
+  const ictx = ic.getContext('2d');
+  ictx.fillStyle = '#f1eee6';
+  ictx.fillRect(0, 0, 512, 64);
+  ictx.fillStyle = '#cbc5b8';
+  ictx.fillRect(0, 0, 512, 5);
+  ictx.fillRect(0, 59, 512, 5);
+  for (let x = 0; x < 512; x += 32) {
+    ictx.fillStyle = '#d5cfc2';
+    ictx.beginPath();
+    ictx.moveTo(x + 16, 14);
+    ictx.lineTo(x + 28, 32);
+    ictx.lineTo(x + 16, 50);
+    ictx.lineTo(x + 4, 32);
+    ictx.closePath();
+    ictx.fill();
+    ictx.fillStyle = '#f1eee6';
+    ictx.beginPath();
+    ictx.arc(x + 16, 32, 5, 0, Math.PI * 2);
+    ictx.fill();
+  }
+  const c12ImpostaTex = configureRepeat(new THREE.CanvasTexture(ic), true);
+  c12ImpostaTex.repeat.set(10, 1);
+
+  // 4. White under-eave dentil frieze (cenefa de dientecillos)
+  const dc = makeCanvas(256, 64);
+  const dctx = dc.getContext('2d');
+  dctx.clearRect(0, 0, 256, 64);
+  dctx.fillStyle = '#f1eee6';
+  dctx.fillRect(0, 0, 256, 30);
+  dctx.fillStyle = '#cbc5b8';
+  dctx.fillRect(0, 26, 256, 4);
+  for (let x = 0; x < 256; x += 14) {
+    dctx.fillStyle = '#f1eee6';
+    dctx.fillRect(x + 2, 30, 8, 24);
+    dctx.fillStyle = '#b9b2a4';
+    dctx.fillRect(x + 2, 52, 8, 4);
+  }
+  const c12DentilTex = configureRepeat(new THREE.CanvasTexture(dc), true);
+  c12DentilTex.repeat.set(20, 1);
+
+  // 5. Deep vaulted loggia backdrop for the signature 2nd-floor arched gallery
+  const lc = makeCanvas(512, 384);
+  const lctx = lc.getContext('2d');
+  // Base recessed blue-grey plaster wall with deep vault shading
+  const vGrad = lctx.createLinearGradient(0, 0, 0, 384);
+  vGrad.addColorStop(0, '#475662');
+  vGrad.addColorStop(0.28, '#627380');
+  vGrad.addColorStop(0.65, '#8495a1');
+  vGrad.addColorStop(1, '#7a8b96');
+  lctx.fillStyle = vGrad;
+  lctx.fillRect(0, 0, 512, 384);
+
+  // Perspective side cheeks for depth illusion
+  const leftCheek = lctx.createLinearGradient(0, 0, 88, 0);
+  leftCheek.addColorStop(0, '#8c9da9');
+  leftCheek.addColorStop(1, 'rgba(71, 86, 98, 0)');
+  lctx.fillStyle = leftCheek;
+  lctx.fillRect(0, 0, 88, 384);
+
+  const rightCheek = lctx.createLinearGradient(512, 0, 424, 0);
+  rightCheek.addColorStop(0, '#8c9da9');
+  rightCheek.addColorStop(1, 'rgba(71, 86, 98, 0)');
+  lctx.fillStyle = rightCheek;
+  lctx.fillRect(424, 0, 88, 384);
+
+  // Recessed interior balcony back shadow band
+  lctx.fillStyle = 'rgba(22, 30, 36, 0.35)';
+  lctx.fillRect(72, 118, 368, 266);
+
+  // Twin dark wooden French balcony doors in rear shadow
+  for (const dx of [104, 294]) {
+    lctx.fillStyle = '#2a1d15';
+    lctx.fillRect(dx, 128, 114, 256);
+    // Double glass panes
+    lctx.fillStyle = '#172028';
+    lctx.fillRect(dx + 12, 146, 41, 148);
+    lctx.fillRect(dx + 61, 146, 41, 148);
+    // Subtle sky sheen on glass
+    const gl = lctx.createLinearGradient(dx + 12, 146, dx + 53, 294);
+    gl.addColorStop(0, 'rgba(160,185,205,0.16)');
+    gl.addColorStop(0.5, 'rgba(255,255,255,0.03)');
+    gl.addColorStop(1, 'rgba(10,16,22,0)');
+    lctx.fillStyle = gl;
+    lctx.fillRect(dx + 12, 146, 41, 148);
+    lctx.fillRect(dx + 61, 146, 41, 148);
+    // Horizontal glazing bar
+    lctx.fillStyle = '#2a1d15';
+    lctx.fillRect(dx + 12, 222, 90, 6);
+    // Lower kick panel
+    lctx.fillStyle = '#221710';
+    lctx.fillRect(dx + 14, 308, 86, 62);
+  }
+  // Center pier between doors
+  lctx.fillStyle = '#53626d';
+  lctx.fillRect(218, 118, 76, 266);
+  const c12LoggiaTex = new THREE.CanvasTexture(lc);
+  c12LoggiaTex.colorSpace = THREE.SRGBColorSpace;
+  c12LoggiaTex.anisotropy = 8;
+
+  // 6. Small dark lintel house-number plaque "11A"
+  const nc = makeCanvas(128, 64);
+  const nctx = nc.getContext('2d');
+  nctx.fillStyle = '#e2d7c2';
+  nctx.fillRect(0, 0, 128, 64);
+  nctx.strokeStyle = '#9c9282';
+  nctx.lineWidth = 4;
+  nctx.strokeRect(3, 3, 122, 58);
+  nctx.fillStyle = '#2c241d';
+  nctx.font = 'bold 38px Georgia, serif';
+  nctx.textAlign = 'center';
+  nctx.textBaseline = 'middle';
+  nctx.fillText('11A', 64, 34);
+  const c12PlaqueTex = new THREE.CanvasTexture(nc);
+  c12PlaqueTex.colorSpace = THREE.SRGBColorSpace;
+
+  return {
+    c12OchrePlaster: { map: c12OchreMap, bumpMap: c12OchreBump },
+    c12WarmStone: { map: c12WarmStoneMap, bumpMap: c12WarmStoneBump },
+    c12WhiteTrim: new THREE.MeshStandardMaterial({
+      color: 0xf1eee6,
+      roughness: 0.84,
+      metalness: 0.01,
+    }),
+    c12QuoinRed: new THREE.MeshStandardMaterial({
+      color: 0xa83b28,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c12RevealBlueGrey: new THREE.MeshStandardMaterial({
+      color: 0x8d9eaa,
+      roughness: 0.88,
+      metalness: 0.01,
+    }),
+    c12ImpostaMat: new THREE.MeshStandardMaterial({
+      map: c12ImpostaTex,
+      roughness: 0.84,
+      metalness: 0.01,
+    }),
+    c12DentilMat: new THREE.MeshStandardMaterial({
+      map: c12DentilTex,
+      transparent: true,
+      alphaTest: 0.25,
+      roughness: 0.84,
+      metalness: 0.0,
+    }),
+    c12LoggiaVaultMat: new THREE.MeshStandardMaterial({
+      map: c12LoggiaTex,
+      roughness: 0.78,
+      metalness: 0.04,
+    }),
+    c12Plaque11A: new THREE.MeshStandardMaterial({
+      map: c12PlaqueTex,
+      roughness: 0.65,
+      metalness: 0.02,
+    }),
+    c12GutterMetal: new THREE.MeshStandardMaterial({
+      color: 0xb6bbbe,
+      roughness: 0.42,
+      metalness: 0.55,
+    }),
+    c12DarkTimber: new THREE.MeshStandardMaterial({
+      color: 0x4b301f,
+      roughness: 0.82,
+      metalness: 0.03,
+    }),
+    c12DoorStone: new THREE.MeshStandardMaterial({
+      color: 0xaca496,
+      roughness: 0.88,
+      metalness: 0.02,
     }),
   };
 }

@@ -615,6 +615,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
     let wallsMap = new Map();
     let buildingMaxY = -Infinity;
     let customStyleLabel = null;
+    let customFocus = null;
 
     if (hasCustomHouseModel(b)) {
       const customRes = buildCustomHouse(group, b, getElevation, materials, clickableMeshes, collisionPolys);
@@ -622,7 +623,9 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
       mainFacadeInfo = customRes.mainFacade;
       buildingMaxY = customRes.buildingMaxY;
       customStyleLabel = customRes.customStyleLabel;
+      customFocus = customRes.customFocus || null;
       if (customRes.lanternRef) lanternRefs.push(customRes.lanternRef);
+      if (customRes.lanternRefs) lanternRefs.push(...customRes.lanternRefs);
     } else {
       const stonePair = b.isChurch ? materials.churchStone : materials.stones[b.stoneVariant % materials.stones.length];
       const roofPair = materials.roofs[b.roofVariant % materials.roofs.length];
@@ -867,6 +870,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
       walls: wallsMap,
       mainFacade: mainFacadeInfo,
       customStyleLabel,
+      customFocus,
       centerX: center.x,
       centerZ: center.z,
       topY: buildingMaxY,

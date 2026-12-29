@@ -327,6 +327,12 @@ async function init() {
     const entry = buildingsApi.buildingsMap.get(buildingId);
     if (!entry || !explorer) return;
     ui.setModeActive('walk');
+    if (entry.customFocus) {
+      const cf = entry.customFocus;
+      const yaw = Math.atan2(-(cf.lookX - cf.x), -(cf.lookZ - cf.z));
+      explorer.teleport(cf.x, cf.z, yaw, cf.pitch ?? 0.16, true);
+      return;
+    }
     if (entry.mainFacade) {
       const mf = entry.mainFacade;
       const standDist = Math.max(10, Math.min(20, mf.width * 1.12));
