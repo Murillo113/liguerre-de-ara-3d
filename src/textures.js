@@ -363,6 +363,7 @@ export function createMaterialLibrary() {
     ...createC15Materials(),
     ...createC02Materials(),
     ...createC13Materials(),
+    ...createC06Materials(),
   };
 }
 
@@ -2010,6 +2011,156 @@ function createC13Materials() {
       color: 0xd8d5ce,
       roughness: 0.75,
       metalness: 0.08,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-06 (C/ Única, nº 9 — Casa Rural):
+ * weathered Sobrarbe grey-ochre irregular rubble stone, warm chestnut vertical-plank
+ * shutters, green Aragón "CR" Casa Rural plaque, weathered cream limestone inscription
+ * plaque, dark slate roof tiles, and solid cut-stone/bench/door/kickplate materials.
+ */
+function createC06Materials() {
+  const rng = mulberry32(600009);
+
+  // 1. Weathered Sobrarbe grey-ochre irregular rubble stone masonry
+  const c06RubbleStone = generateStonePair(
+    601,
+    {
+      mortar: '#a9a296',
+      stones: [
+        [172, 167, 156],
+        [156, 152, 144],
+        [184, 173, 154],
+        [140, 141, 138],
+        [194, 185, 168],
+      ],
+    },
+    { rows: 17, gap: 3.0, ashlar: false }
+  );
+
+  // 2. Warm chestnut-brown vertical-plank double shutter texture
+  const shCanvas = makeCanvas(256, 384);
+  const shCtx = shCanvas.getContext('2d');
+  shCtx.fillStyle = '#7e5336';
+  shCtx.fillRect(0, 0, 256, 384);
+  const planks = 10;
+  const pw = 256 / planks;
+  for (let i = 0; i < planks; i++) {
+    const shade = 0.90 + rng() * 0.18;
+    shCtx.fillStyle = `rgb(${Math.round(126 * shade)},${Math.round(83 * shade)},${Math.round(54 * shade)})`;
+    shCtx.fillRect(i * pw + 1, 0, pw - 2, 384);
+    // Subtle vertical wood grain streaks
+    for (let g = 0; g < 6; g++) {
+      const gx = i * pw + 2 + rng() * (pw - 4);
+      shCtx.fillStyle = rng() > 0.5 ? 'rgba(255,224,190,0.06)' : 'rgba(30,18,10,0.12)';
+      shCtx.fillRect(gx, 0, 1.5, 384);
+    }
+    shCtx.fillStyle = 'rgba(34, 20, 12, 0.45)';
+    shCtx.fillRect(i * pw + pw - 2, 0, 2, 384);
+  }
+  // Darker central double-leaf seam + subtle horizontal batten shadow lines
+  shCtx.fillStyle = 'rgba(24, 14, 8, 0.65)';
+  shCtx.fillRect(126, 0, 4, 384);
+  shCtx.fillStyle = 'rgba(32, 18, 10, 0.22)';
+  shCtx.fillRect(0, 56, 256, 4);
+  shCtx.fillRect(0, 322, 256, 4);
+  const c06ShutterTex = new THREE.CanvasTexture(shCanvas);
+  c06ShutterTex.colorSpace = THREE.SRGBColorSpace;
+  c06ShutterTex.anisotropy = 8;
+
+  // 3. Crisp green Aragón "CR" Casa Rural plaque
+  const crCanvas = makeCanvas(256, 256);
+  const crCtx = crCanvas.getContext('2d');
+  crCtx.fillStyle = '#67b34e';
+  crCtx.fillRect(0, 0, 256, 256);
+  crCtx.strokeStyle = '#f4f8f2';
+  crCtx.lineWidth = 10;
+  crCtx.strokeRect(14, 14, 228, 228);
+  crCtx.fillStyle = '#ffffff';
+  crCtx.font = 'bold 116px "Instrument Sans", Arial, sans-serif';
+  crCtx.textAlign = 'center';
+  crCtx.textBaseline = 'middle';
+  crCtx.fillText('CR', 128, 114);
+  crCtx.font = 'bold 26px "Instrument Sans", Arial, sans-serif';
+  crCtx.fillText('CASA RURAL', 128, 186);
+  const c06CRTex = new THREE.CanvasTexture(crCanvas);
+  c06CRTex.colorSpace = THREE.SRGBColorSpace;
+  c06CRTex.anisotropy = 8;
+
+  // 4. Weathered pale cream-limestone horizontal inscription plaque
+  const wpCanvas = makeCanvas(384, 180);
+  const wpCtx = wpCanvas.getContext('2d');
+  wpCtx.fillStyle = '#e5dfd0';
+  wpCtx.fillRect(0, 0, 384, 180);
+  for (let i = 0; i < 650; i++) {
+    const gx = rng() * 384;
+    const gy = rng() * 180;
+    const a = 0.03 + rng() * 0.06;
+    wpCtx.fillStyle = rng() > 0.5 ? `rgba(255,252,244,${a})` : `rgba(128,120,104,${a})`;
+    wpCtx.fillRect(gx, gy, 2, 2);
+  }
+  wpCtx.strokeStyle = 'rgba(138,130,114,0.45)';
+  wpCtx.lineWidth = 8;
+  wpCtx.strokeRect(6, 6, 372, 168);
+  wpCtx.fillStyle = 'rgba(118,110,98,0.34)';
+  wpCtx.fillRect(68, 56, 248, 8);
+  wpCtx.fillRect(92, 84, 200, 6);
+  wpCtx.fillRect(116, 110, 152, 6);
+  const c06WallPlaqueTex = new THREE.CanvasTexture(wpCanvas);
+  c06WallPlaqueTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 5. Weathered dark slate-grey Pyrenean roof tiles
+  const c06RoofSlate = generateRoofPair(609, 'slate');
+
+  return {
+    c06RubbleStone,
+    c06RoofSlate,
+    c06WoodShutter: new THREE.MeshStandardMaterial({
+      map: c06ShutterTex,
+      roughness: 0.82,
+      metalness: 0.02,
+    }),
+    c06CRPlaque: new THREE.MeshStandardMaterial({
+      map: c06CRTex,
+      roughness: 0.42,
+      metalness: 0.08,
+    }),
+    c06WallPlaque: new THREE.MeshStandardMaterial({
+      map: c06WallPlaqueTex,
+      roughness: 0.85,
+      metalness: 0.02,
+    }),
+    c06CutStone: new THREE.MeshStandardMaterial({
+      color: 0xc9c2b4,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    c06BenchTop: new THREE.MeshStandardMaterial({
+      color: 0xc2bcb0,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c06DoorWood: new THREE.MeshStandardMaterial({
+      color: 0x6e472d,
+      roughness: 0.82,
+      metalness: 0.02,
+    }),
+    c06Kickplate: new THREE.MeshStandardMaterial({
+      color: 0x25282c,
+      roughness: 0.42,
+      metalness: 0.55,
+    }),
+    c06WhiteBox: new THREE.MeshStandardMaterial({
+      color: 0xebe7de,
+      roughness: 0.72,
+      metalness: 0.04,
+    }),
+    c06RailTop: new THREE.MeshStandardMaterial({
+      color: 0xb8a88d,
+      roughness: 0.5,
+      metalness: 0.45,
     }),
   };
 }
