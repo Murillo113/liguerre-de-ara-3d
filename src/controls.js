@@ -10,6 +10,9 @@ const CAM_COLLISION_RADIUS = 0.42;
 const CAM_COLLISION_STEPS = 18;
 const CAM_MIN_SAFE_DIST = 0.65;
 const CHAR_HIDE_DIST = 0.85;
+const JUMP_VELOCITY = 6.95; // m/s (~1.15 m peak height on flat ground)
+const JUMP_GRAVITY = 21.0; // m/s^2
+const JUMP_BUFFER_TIME = 0.12; // seconds
 
 /**
  * Triple-mode explorer controller:
@@ -19,8 +22,8 @@ const CHAR_HIDE_DIST = 0.85;
  * - "drone": smooth free aerial flight over Ligüerre de Ara while the hiker stays on the street.
  *
  * Supports click-and-drag looking everywhere, optional Pointer Lock, WASD/Arrows movement,
- * Shift sprint, Space/E/Q elevation in drone mode, V shortcut to toggle 1st/3rd person,
- * and click detection (distinguishes quick clicks from look-drags cleanly).
+ * Shift sprint, Space jump in 3rd/1st person (Space/E/Q elevation in drone mode), V shortcut
+ * to toggle 1st/3rd person, and click detection (distinguishes quick clicks from look-drags cleanly).
  */
 export function createExplorerController(camera, canvas, getElevation, isBlocked, spawn, onTapClick, options = {}) {
   const character = options.character || null;
@@ -35,6 +38,12 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     lastWalkMode: 'third',
     pos: new THREE.Vector3(startX, startGroundY + EYE_HEIGHT, startZ),
     groundPos: { x: startX, z: startZ },
+    footY: startGroundY,
+    velY: 0,
+    isGrounded: true,
+    jumpOffset: 0,
+    jumpBuffer: 0,
+    landImpact: 0,
     yaw: spawn.yaw || 0,
     charYaw: spawn.yaw || 0,
     pitch: THIRD_DEFAULT_PITCH,
@@ -143,10 +152,26 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     if (ch) ch.classList.toggle('hidden', !(state.pointerLocked && state.mode === 'first'));
   }
 
+  function resetJumpState(groundY) {
+    state.footY = groundY;
+    state.velY = 0;
+    state.isGrounded = true;
+    state.jumpOffset = 0;
+    state.jumpBuffer = 0;
+    state.landImpact = 0;
+  }
+
+  function queueJump() {
+    if (state.mode === 'third' || state.mode === 'first') {
+      state.jumpBuffer = JUMP_BUFFER_TIME;
+    }
+  }
+
   function syncCharacter(dt, speed, isSprinting) {
     if (!character) return;
-    const cx = state.mode === 'drone' ? state.groundPos.x : state.pos.x;
-    const cz = state.mode === 'drone' ? state.groundPos.z : state.pos.z;
+    const isDrone = state.mode === 'drone';
+    const cx = isDrone ? state.groundPos.x : state.pos.x;
+    const cz = isDrone ? state.groundPos.z : state.pos.z;
     const groundY = getElevation(cx, cz);
     computeTerrainNormal(cx, cz, terrainNormal);
     character.setPose(cx, groundY, cz, state.charYaw, terrainNormal);
@@ -154,6 +179,10 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       speed,
       maxWalkSpeed: 5.6,
       isSprinting,
+      jumpOffset: isDrone ? 0 : state.jumpOffset,
+      jumpVel: isDrone ? 0 : state.velY,
+      isGrounded: isDrone ? true : state.isGrounded,
+      landImpact: isDrone ? 0 : state.landImpact,
     });
     const shouldHide =
       state.mode === 'first' || (state.mode === 'third' && state.currentCamDist < CHAR_HIDE_DIST);
@@ -177,6 +206,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       const anchorZ = prevMode === 'drone' ? state.groundPos.z : state.pos.z;
       state.groundPos.x = anchorX;
       state.groundPos.z = anchorZ;
+      resetJumpState(getElevation(anchorX, anchorZ));
       const targetPos = new THREE.Vector3(
         anchorX - 45,
         Math.max(getElevation(anchorX, anchorZ) + 58, 75),
@@ -213,6 +243,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       const targetPitch = mode === 'third' ? THIRD_DEFAULT_PITCH : -0.02;
       state.groundPos.x = safe.x;
       state.groundPos.z = safe.z;
+      resetJumpState(groundY);
       state.charYaw = state.yaw;
       const toPlayerPos = new THREE.Vector3(safe.x, groundY + EYE_HEIGHT, safe.z);
       const toCamPos =
@@ -304,6 +335,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
 
     state.groundPos.x = safe.x;
     state.groundPos.z = safe.z;
+    resetJumpState(groundY);
     const prevCharYaw = state.charYaw;
     if (yaw !== null && prevMode === 'drone') {
       state.charYaw = targetYaw;
@@ -359,6 +391,17 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   // Keyboard events
   const onKeyDown = (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (e.target && e.target.tagName === 'BUTTON') {
+        e.target.blur();
+      }
+      if (!e.repeat) {
+        queueJump();
+      }
+      state.keys.add(e.code);
+      return;
+    }
     const isToggleViewKey =
       e.code === 'KeyV' || (!e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.toLowerCase() === 'v');
     if (isToggleViewKey && !e.repeat) {
@@ -378,7 +421,10 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
   const onKeyUp = (e) => state.keys.delete(e.code);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => state.keys.clear());
+  window.addEventListener('blur', () => {
+    state.keys.clear();
+    state.jumpBuffer = 0;
+  });
 
   // Pointer lock changes
   const onLockChange = () => {
@@ -517,7 +563,9 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
         }
         state.groundPos.x = state.pos.x;
         state.groundPos.z = state.pos.z;
-        state.bobPhase += safeDt * (sprint ? 12 : 7.5);
+        if (state.isGrounded) {
+          state.bobPhase += safeDt * (sprint ? 12 : 7.5);
+        }
 
         if (state.mode === 'third') {
           const moveYaw = Math.atan2(-dirX, -dirZ);
@@ -535,9 +583,51 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     let actualSpeed = 0;
     if (isGroundMode) {
       const groundY = getElevation(state.pos.x, state.pos.z);
+      state.landImpact = Math.max(0, state.landImpact - safeDt * 5.2);
+
+      if (state.transition && state.transition.kind !== 'pitch') {
+        if (state.jumpBuffer > 0) {
+          state.transition = null;
+          camOverridePos = null;
+        } else {
+          resetJumpState(groundY);
+        }
+      }
+
+      if (!state.transition || state.transition.kind === 'pitch') {
+        if (state.isGrounded) {
+          state.footY = groundY;
+          state.velY = 0;
+          if (state.jumpBuffer > 0) {
+            state.isGrounded = false;
+            state.velY = JUMP_VELOCITY;
+            state.jumpBuffer = 0;
+            state.landImpact = 0;
+          }
+        }
+        if (!state.isGrounded) {
+          state.footY += state.velY * safeDt - 0.5 * JUMP_GRAVITY * safeDt * safeDt;
+          state.velY -= JUMP_GRAVITY * safeDt;
+          if (state.footY < groundY && state.velY > 0) {
+            state.footY = groundY;
+          }
+          if (state.footY <= groundY && state.velY <= 0) {
+            const impactSpeed = -state.velY;
+            state.footY = groundY;
+            state.velY = 0;
+            state.isGrounded = true;
+            state.landImpact = Math.min(1, Math.max(0.32, impactSpeed / 9.5));
+          }
+        }
+      }
+
+      state.jumpBuffer = Math.max(0, state.jumpBuffer - safeDt);
+      state.jumpOffset = Math.max(0, state.footY - groundY);
+
       const bob =
-        state.mode === 'first' && isMovingInput ? Math.sin(state.bobPhase) * 0.045 : 0;
-      state.pos.y = groundY + EYE_HEIGHT + bob;
+        state.mode === 'first' && isMovingInput && state.isGrounded ? Math.sin(state.bobPhase) * 0.045 : 0;
+      const firstLandDip = state.mode === 'first' ? -state.landImpact * 0.075 : 0;
+      state.pos.y = state.footY + EYE_HEIGHT + bob + firstLandDip;
 
       // Measure actual horizontal displacement so animation never skates against walls
       if (!state.transition || state.transition.kind === 'pitch') {
@@ -547,7 +637,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       if (camOverridePos) {
         camera.position.copy(camOverridePos);
       } else if (state.mode === 'third') {
-        const pivotY = groundY + THIRD_PIVOT_HEIGHT;
+        const pivotY = groundY + state.jumpOffset * 0.75 + THIRD_PIVOT_HEIGHT;
         const safeDist = computeSafeCameraDist(
           state.pos.x,
           pivotY,
@@ -570,7 +660,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
           state.currentCamDist += (0 - state.currentCamDist) * (1 - Math.exp(-16 * safeDt));
           if (state.currentCamDist < 0.02) state.currentCamDist = 0;
           const distRatio = Math.min(1, state.currentCamDist / Math.max(THIRD_MIN_DIST, 0.1));
-          const pivotY = groundY + EYE_HEIGHT + (THIRD_PIVOT_HEIGHT - EYE_HEIGHT) * distRatio;
+          const pivotY = state.footY + EYE_HEIGHT + (THIRD_PIVOT_HEIGHT - EYE_HEIGHT) * distRatio;
           const look = computeLookDir(state.yaw, state.pitch);
           const camX = state.pos.x - look.x * state.currentCamDist;
           const camZ = state.pos.z - look.z * state.currentCamDist;
@@ -623,6 +713,9 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     teleport,
     requestPointerLock,
     setVirtualKey(code, pressed) {
+      if (code === 'Space' && pressed && !state.keys.has('Space')) {
+        queueJump();
+      }
       if (pressed) state.keys.add(code);
       else state.keys.delete(code);
     },

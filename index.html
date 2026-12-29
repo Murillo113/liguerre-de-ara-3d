@@ -86,18 +86,21 @@
 
     <!-- Compact controls hint -->
     <div id="controls-hint" class="controls-hint hidden">
-      <span><strong>WASD</strong> / flechas caminar · <strong>Arrastrar</strong> girar cámara · <strong>Rueda</strong> zoom · <strong>V</strong> 1ª/3ª persona</span>
-      <span id="hint-extra" class="hint-extra">· <strong>Shift</strong> correr · <strong>Click</strong> en casa para ver ID o foto</span>
+      <span><strong>WASD</strong> caminar · <strong>Espacio</strong> saltar · <strong>Arrastrar</strong> cámara · <strong>Rueda</strong> zoom · <strong>V</strong> 1ª/3ª</span>
+      <span id="hint-extra" class="hint-extra">· <strong>Shift</strong> correr · <strong>Click</strong> en casa para ID/foto</span>
     </div>
 
     <!-- Touch controls (shown on touch devices / narrow viewports) -->
     <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
-      <button class="touch-btn" data-key="KeyW" aria-label="Avanzar">▲</button>
-      <div class="touch-row">
-        <button class="touch-btn" data-key="KeyA" aria-label="Izquierda">◀</button>
-        <button class="touch-btn" data-key="KeyS" aria-label="Retroceder">▼</button>
-        <button class="touch-btn" data-key="KeyD" aria-label="Derecha">▶</button>
+      <div class="touch-dpad">
+        <button class="touch-btn" data-key="KeyW" aria-label="Avanzar">▲</button>
+        <div class="touch-row">
+          <button class="touch-btn" data-key="KeyA" aria-label="Izquierda">◀</button>
+          <button class="touch-btn" data-key="KeyS" aria-label="Retroceder">▼</button>
+          <button class="touch-btn" data-key="KeyD" aria-label="Derecha">▶</button>
+        </div>
       </div>
+      <button class="touch-btn touch-jump-btn" data-key="Space" aria-label="Saltar">↑ Saltar</button>
     </div>
 
     <!-- Right slide-in House & Photo Inspector -->

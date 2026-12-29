@@ -24,6 +24,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 
 - **Cámara:** arranca en **3ª persona** siguiendo al senderista; pulsa **1ª Persona** / **3ª Persona** (o la tecla `V`) para alternar, o **Dron** para vista aérea.
 - **Caminar / volar:** `WASD` o teclas de flecha (`Shift` para correr / acelerar).
+- **Saltar:** `Espacio` en **3ª** y **1ª persona** (o el botón táctil **Saltar** en móvil).
 - **Vista Dron:** `Espacio` / `E` para subir, `Q` / `C` para bajar, o rueda del ratón.
 - **Mirar y zoom:** arrastra con el ratón directamente sobre la escena (o pulsa **Inmersivo** / doble clic para controlar la cámara con el ratón libre; `ESC` para salir). En **3ª persona**, usa la rueda del ratón para acercar o alejar la cámara.
 - **Luz del día:** cambia entre *Amanecer*, *Mañana*, *Mediodía* y *Atardecer* (se encienden las farolas y faroles de pared).

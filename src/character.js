@@ -432,6 +432,7 @@ export function createPyreneanHiker() {
   let sprintWeight = 0;
   let walkPhase = 0;
   let idleTime = 0;
+  let airWeight = 0;
   const tmpQuat = new THREE.Quaternion();
   const tmpNormal = new THREE.Vector3(0, 1, 0);
 
@@ -447,7 +448,18 @@ export function createPyreneanHiker() {
     }
   }
 
-  function update(dt, { speed = 0, maxWalkSpeed = 5.6, isSprinting = false } = {}) {
+  function update(
+    dt,
+    {
+      speed = 0,
+      maxWalkSpeed = 5.6,
+      isSprinting = false,
+      jumpOffset = 0,
+      jumpVel = 0,
+      isGrounded = true,
+      landImpact = 0,
+    } = {}
+  ) {
     const safeDt = Math.max(0, Math.min(0.1, dt));
     const speedBlend = 1 - Math.exp(-10 * safeDt);
     smoothSpeed += (speed - smoothSpeed) * speedBlend;
@@ -457,49 +469,101 @@ export function createPyreneanHiker() {
 
     const moveWeight = clamp(smoothSpeed / 1.2, 0, 1);
 
-    // Distance-driven stride phase prevents foot skating when blocked
-    walkPhase += smoothSpeed * safeDt * 1.48;
+    // Keep shadowHolder anchored on the ground while bodyGroup rises during jumps
+    const safeJumpOffset = Math.max(0, jumpOffset);
+    bodyGroup.position.y = safeJumpOffset;
+    const airHeightFactor = clamp(safeJumpOffset / 1.35, 0, 1);
+    shadowDisc.scale.setScalar(lerp(1.0, 0.70, airHeightFactor));
+    shadowMat.opacity = lerp(1.0, 0.32, airHeightFactor);
+
+    const airRate = isGrounded ? 14 : 18;
+    airWeight += ((isGrounded ? 0 : 1) - airWeight) * (1 - Math.exp(-airRate * safeDt));
+
+    // Distance-driven stride phase prevents foot skating when blocked or air-pedaling
+    walkPhase += smoothSpeed * safeDt * 1.48 * (1 - airWeight);
     idleTime += safeDt;
 
-    // Legs: forward swing (+X), backward knee flex (-X on forward swing)
+    const crouch = clamp(landImpact, 0, 1) * (1 - airWeight);
+
+    // Grounded walk/idle pose + landing absorption crouch (hip +0.42, knee -0.84, pelvis -0.076)
     const hipAmp = lerp(0.56, 0.92, sprintWeight) * moveWeight;
     const kneeAmp = lerp(0.58, 1.05, sprintWeight) * moveWeight;
 
-    leftLeg.hip.rotation.x = Math.sin(walkPhase) * hipAmp;
-    rightLeg.hip.rotation.x = Math.sin(walkPhase + Math.PI) * hipAmp;
+    const groundLeftHip = Math.sin(walkPhase) * hipAmp + 0.42 * crouch;
+    const groundRightHip = Math.sin(walkPhase + Math.PI) * hipAmp + 0.42 * crouch;
 
-    // Bend knee cleanly backward during forward swing (cos > 0), straighter on stance
-    leftLeg.knee.rotation.x = -(Math.max(0, Math.cos(walkPhase)) * kneeAmp + 0.06 * moveWeight);
-    rightLeg.knee.rotation.x = -(Math.max(0, Math.cos(walkPhase + Math.PI)) * kneeAmp + 0.06 * moveWeight);
+    const groundLeftKnee = -(Math.max(0, Math.cos(walkPhase)) * kneeAmp + 0.06 * moveWeight) - 0.84 * crouch;
+    const groundRightKnee = -(Math.max(0, Math.cos(walkPhase + Math.PI)) * kneeAmp + 0.06 * moveWeight) - 0.84 * crouch;
 
-    // Arms swing opposite to legs; elbows bend forward (+X)
     const armAmp = lerp(0.44, 0.80, sprintWeight) * moveWeight;
-    leftArm.shoulder.rotation.x = Math.sin(walkPhase + Math.PI) * armAmp;
-    rightArm.shoulder.rotation.x = Math.sin(walkPhase) * armAmp;
+    const groundLeftArmX = Math.sin(walkPhase + Math.PI) * armAmp;
+    const groundRightArmX = Math.sin(walkPhase) * armAmp;
 
-    leftArm.shoulder.rotation.z = -0.075 - 0.03 * sprintWeight * moveWeight;
-    rightArm.shoulder.rotation.z = 0.075 + 0.03 * sprintWeight * moveWeight;
+    const groundLeftArmZ = -0.075 - 0.03 * sprintWeight * moveWeight - 0.10 * crouch;
+    const groundRightArmZ = 0.075 + 0.03 * sprintWeight * moveWeight + 0.10 * crouch;
 
     const elbowSwingAmp = lerp(0.32, 0.68, sprintWeight);
-    leftArm.elbow.rotation.x = 0.14 + (0.14 + Math.max(0, Math.sin(walkPhase + Math.PI)) * elbowSwingAmp) * moveWeight;
-    rightArm.elbow.rotation.x = 0.14 + (0.14 + Math.max(0, Math.sin(walkPhase)) * elbowSwingAmp) * moveWeight;
+    const groundLeftElbowX = 0.14 + (0.14 + Math.max(0, Math.sin(walkPhase + Math.PI)) * elbowSwingAmp) * moveWeight;
+    const groundRightElbowX = 0.14 + (0.14 + Math.max(0, Math.sin(walkPhase)) * elbowSwingAmp) * moveWeight;
 
-    // Pelvis bounce and gentle hip sway
     const strideBob = (Math.abs(Math.cos(walkPhase)) * 0.032 - 0.018) * moveWeight;
     const breathBob = Math.sin(idleTime * 2.1) * 0.008 * (1 - moveWeight);
-    pelvis.position.y = PELVIS_BASE_Y + strideBob;
-    pelvis.rotation.z = Math.cos(walkPhase) * 0.032 * moveWeight;
+    const groundPelvisY = PELVIS_BASE_Y + strideBob - 0.076 * crouch;
+    const groundPelvisRoll = Math.cos(walkPhase) * 0.032 * moveWeight;
 
-    // Torso forward lean (-X), counter-twist, and idle breathing
-    const lean = -lerp(0.06, 0.16, sprintWeight) * moveWeight;
-    torso.position.y = 0.04 + breathBob;
-    torso.rotation.x = lean;
-    torso.rotation.y = Math.sin(walkPhase) * 0.09 * moveWeight;
+    const groundLean = -lerp(0.06, 0.16, sprintWeight) * moveWeight - 0.12 * crouch;
+    const groundTorsoTwist = Math.sin(walkPhase) * 0.09 * moveWeight;
 
-    // Stabilize head against torso lean/twist + gentle idle glance
+    // Airborne jump pose
+    const riseNorm = clamp(jumpVel / 6.95, -1, 1);
+    const riseT = clamp((riseNorm + 0.5) / 1.5, 0, 1);
+    const strideBias = clamp(smoothSpeed / 3.0, 0, 1);
+    const leadSign = Math.sin(walkPhase) >= 0 ? 1 : -1;
+
+    const airBaseHip = lerp(0.32, 0.62, riseT);
+    const airLeftHip = airBaseHip + leadSign * 0.24 * strideBias;
+    const airRightHip = airBaseHip - leadSign * 0.24 * strideBias;
+
+    const airBaseKnee = lerp(-0.48, -1.06, riseT);
+    const airLeftKnee = airBaseKnee - (leadSign > 0 ? 0.14 : 0) * strideBias;
+    const airRightKnee = airBaseKnee - (leadSign < 0 ? 0.14 : 0) * strideBias;
+
+    const airBaseArmX = lerp(0.45, 0.92, clamp((riseNorm + 0.6) / 1.6, 0, 1));
+    const airLeftArmX = airBaseArmX - leadSign * 0.24 * strideBias;
+    const airRightArmX = airBaseArmX + leadSign * 0.24 * strideBias;
+    const airArmSpread = 0.34 + 0.14 * Math.max(0, riseNorm);
+    const airElbowX = lerp(0.55, 0.88, riseT);
+
+    const airPelvisY = PELVIS_BASE_Y + 0.03 * Math.max(0, riseNorm);
+    const airPelvisRoll = leadSign * 0.03 * strideBias;
+    const airTorsoLean = -0.13 - 0.08 * strideBias;
+    const airTorsoTwist = leadSign * 0.08 * strideBias;
+
+    // Blend joints smoothly between grounded (+crouch) and airborne pose
+    leftLeg.hip.rotation.x = lerp(groundLeftHip, airLeftHip, airWeight);
+    rightLeg.hip.rotation.x = lerp(groundRightHip, airRightHip, airWeight);
+    leftLeg.knee.rotation.x = lerp(groundLeftKnee, airLeftKnee, airWeight);
+    rightLeg.knee.rotation.x = lerp(groundRightKnee, airRightKnee, airWeight);
+
+    leftArm.shoulder.rotation.x = lerp(groundLeftArmX, airLeftArmX, airWeight);
+    rightArm.shoulder.rotation.x = lerp(groundRightArmX, airRightArmX, airWeight);
+    leftArm.shoulder.rotation.z = lerp(groundLeftArmZ, -airArmSpread, airWeight);
+    rightArm.shoulder.rotation.z = lerp(groundRightArmZ, airArmSpread, airWeight);
+    leftArm.elbow.rotation.x = lerp(groundLeftElbowX, airElbowX, airWeight);
+    rightArm.elbow.rotation.x = lerp(groundRightElbowX, airElbowX, airWeight);
+
+    pelvis.position.y = lerp(groundPelvisY, airPelvisY, airWeight);
+    pelvis.rotation.z = lerp(groundPelvisRoll, airPelvisRoll, airWeight);
+
+    torso.position.y = 0.04 + breathBob * (1 - airWeight);
+    torso.rotation.x = lerp(groundLean, airTorsoLean, airWeight);
+    torso.rotation.y = lerp(groundTorsoTwist, airTorsoTwist, airWeight);
+
+    // Stabilize head against final torso lean/twist + gentle idle glance
     const idleGlance = Math.sin(idleTime * 0.65) * 0.06 * (1 - moveWeight);
-    headPivot.rotation.x = -lean * 0.72 + Math.sin(idleTime * 1.1) * 0.015 * (1 - moveWeight);
-    headPivot.rotation.y = -torso.rotation.y * 0.65 + idleGlance;
+    headPivot.rotation.x =
+      -torso.rotation.x * 0.72 + Math.sin(idleTime * 1.1) * 0.015 * (1 - moveWeight) * (1 - airWeight);
+    headPivot.rotation.y = -torso.rotation.y * 0.65 + idleGlance * (1 - airWeight);
   }
 
   function setVisible(visible) {

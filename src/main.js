@@ -428,6 +428,8 @@ async function init() {
         z: Math.round(explorer.state.pos.z * 10) / 10,
         charYaw: Math.round(explorer.state.charYaw * 1000) / 1000,
         cameraDist: Math.round(explorer.state.currentCamDist * 100) / 100,
+        jumpOffset: Math.round(explorer.state.jumpOffset * 100) / 100,
+        isGrounded: explorer.state.isGrounded,
         characterVisible: hiker.group.visible,
         selectedBuildingId,
       };
