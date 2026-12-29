@@ -362,6 +362,7 @@ export function createMaterialLibrary() {
     ...createC12Materials(),
     ...createC15Materials(),
     ...createC02Materials(),
+    ...createC13Materials(),
   };
 }
 
@@ -1707,6 +1708,246 @@ function createC02Materials() {
       color: 0x3f291c,
       roughness: 0.78,
       metalness: 0.04,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-13 (C/ Única, nº 16):
+ * warm finely coursed Sobrarbe limestone rubble, pale cream weathered side plaster,
+ * dressed grey-buff ashlar for the double-sided exterior stair parapet, weathered
+ * mid-grey barn cement plaster, aged brown-grey roof tiles, rolled brown wood
+ * shutters, and solid trim/wood/shutter PBR materials.
+ */
+function createC13Materials() {
+  const rng = mulberry32(130016);
+
+  // 1. Warm bright finely coursed limestone rubble (main NNE facade & exposed stone walls)
+  const c13Limestone = generateStonePair(
+    1301,
+    {
+      mortar: '#c8c1b4',
+      stones: [
+        [224, 216, 202],
+        [214, 204, 186],
+        [202, 193, 176],
+        [232, 226, 212],
+        [184, 176, 162],
+      ],
+    },
+    { rows: 20, gap: 2.8, ashlar: false }
+  );
+
+  // 2. Smooth pale cream/beige weathered side plaster (West wall)
+  const sSize = 512;
+  const spCanvas = makeCanvas(sSize, sSize);
+  const spBump = makeCanvas(sSize, sSize);
+  const spCtx = spCanvas.getContext('2d');
+  const spBCtx = spBump.getContext('2d');
+  spCtx.fillStyle = '#ded7c8';
+  spCtx.fillRect(0, 0, sSize, sSize);
+  spBCtx.fillStyle = '#808080';
+  spBCtx.fillRect(0, 0, sSize, sSize);
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * sSize;
+    const cy = rng() * sSize;
+    const r = 40 + rng() * 95;
+    const light = rng() > 0.45;
+    const grad = spCtx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    grad.addColorStop(0, light ? 'rgba(244,238,226,0.11)' : 'rgba(150,140,122,0.10)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    spCtx.fillStyle = grad;
+    spCtx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2400; i++) {
+    const gx = rng() * sSize;
+    const gy = rng() * sSize;
+    const a = 0.03 + rng() * 0.05;
+    spCtx.fillStyle = rng() > 0.5 ? `rgba(255,250,240,${a})` : `rgba(110,102,88,${a})`;
+    spCtx.fillRect(gx, gy, 2, 2);
+    const bv = Math.round(118 + rng() * 20);
+    spBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    spBCtx.fillRect(gx, gy, 2, 2);
+  }
+  const c13SidePlaster = {
+    map: configureRepeat(new THREE.CanvasTexture(spCanvas), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(spBump), false),
+  };
+
+  // 3. Regular dressed grey-buff ashlar masonry (double exterior staircase parapet)
+  const c13AshlarStair = generateStonePair(
+    1304,
+    {
+      mortar: '#6b665d',
+      stones: [
+        [166, 160, 149],
+        [152, 146, 135],
+        [180, 173, 161],
+        [138, 132, 122],
+      ],
+    },
+    { rows: 10, gap: 3.0, ashlar: true }
+  );
+
+  // 4. Weathered mid-grey cement plaster (barn upper wall, plaster band & stair retaining wall)
+  const bpCanvas = makeCanvas(sSize, sSize);
+  const bpBump = makeCanvas(sSize, sSize);
+  const bpCtx = bpCanvas.getContext('2d');
+  const bpBCtx = bpBump.getContext('2d');
+  bpCtx.fillStyle = '#9c9890';
+  bpCtx.fillRect(0, 0, sSize, sSize);
+  bpBCtx.fillStyle = '#808080';
+  bpBCtx.fillRect(0, 0, sSize, sSize);
+  // Subtle damp/moss gradient & patchy tonal clouds
+  for (let i = 0; i < 80; i++) {
+    const cx = rng() * sSize;
+    const cy = rng() * sSize;
+    const r = 35 + rng() * 90;
+    const grad = bpCtx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const col = rng() > 0.5 ? 'rgba(122,118,108,0.16)' : rng() > 0.4 ? 'rgba(182,178,168,0.13)' : 'rgba(104,108,82,0.11)';
+    grad.addColorStop(0, col);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    bpCtx.fillStyle = grad;
+    bpCtx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  // Vertical rainwater streaks
+  for (let i = 0; i < 48; i++) {
+    const sx = rng() * sSize;
+    const sw = 2 + rng() * 8;
+    const sh = 120 + rng() * 340;
+    const sy = rng() * (sSize - sh * 0.4);
+    const sg = bpCtx.createLinearGradient(sx, sy, sx, sy + sh);
+    sg.addColorStop(0, 'rgba(72,68,62,0.14)');
+    sg.addColorStop(0.65, 'rgba(72,68,62,0.06)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    bpCtx.fillStyle = sg;
+    bpCtx.fillRect(sx, sy, sw, sh);
+  }
+  for (let i = 0; i < 2800; i++) {
+    const gx = rng() * sSize;
+    const gy = rng() * sSize;
+    const a = 0.04 + rng() * 0.06;
+    bpCtx.fillStyle = rng() > 0.5 ? `rgba(220,216,206,${a})` : `rgba(60,58,52,${a})`;
+    bpCtx.fillRect(gx, gy, 2, 2);
+    const bv = Math.round(110 + rng() * 40);
+    bpBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bpBCtx.fillRect(gx, gy, 2, 2);
+  }
+  const c13BarnPlaster = {
+    map: configureRepeat(new THREE.CanvasTexture(bpCanvas), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(bpBump), false),
+  };
+
+  // 5. Aged brownish-grey Pyrenean clay/losa roof tile
+  const rCanvas = makeCanvas(sSize, sSize);
+  const rBump = makeCanvas(sSize, sSize);
+  const rCtx = rCanvas.getContext('2d');
+  const rBCtx = rBump.getContext('2d');
+  rCtx.fillStyle = '#4f463d';
+  rCtx.fillRect(0, 0, sSize, sSize);
+  rBCtx.fillStyle = '#3c3c3c';
+  rBCtx.fillRect(0, 0, sSize, sSize);
+  const tCols = 16;
+  const tRows = 12;
+  const cw = sSize / tCols;
+  const rh = sSize / tRows;
+  for (let r = 0; r < tRows; r++) {
+    for (let c = 0; c < tCols; c++) {
+      const tx = c * cw;
+      const ty = r * rh;
+      const tone = rng();
+      const rr = Math.round(114 + tone * 34);
+      const gg = Math.round(92 + tone * 26);
+      const bb = Math.round(78 + tone * 22);
+      const grad = rCtx.createLinearGradient(tx, ty, tx + cw, ty);
+      grad.addColorStop(0, `rgb(${rr - 24},${gg - 20},${bb - 16})`);
+      grad.addColorStop(0.45, `rgb(${rr + 10},${gg + 8},${bb + 6})`);
+      grad.addColorStop(1, `rgb(${rr - 26},${gg - 22},${bb - 18})`);
+      rCtx.fillStyle = grad;
+      rCtx.fillRect(tx, ty, cw - 1, rh - 2);
+      if (rng() > 0.82) {
+        rCtx.fillStyle = `rgba(116, 118, 76, ${0.14 + rng() * 0.16})`;
+        rCtx.fillRect(tx + 2, ty + 2, cw * 0.55, rh * 0.55);
+      }
+      rCtx.fillStyle = 'rgba(20,16,14,0.42)';
+      rCtx.fillRect(tx, ty + rh - 3, cw, 3);
+      const bGrad = rBCtx.createLinearGradient(tx, ty, tx + cw, ty);
+      bGrad.addColorStop(0, '#505050');
+      bGrad.addColorStop(0.5, '#d8d8d8');
+      bGrad.addColorStop(1, '#484848');
+      rBCtx.fillStyle = bGrad;
+      rBCtx.fillRect(tx, ty, cw, rh - 2);
+    }
+  }
+  const c13WarmRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(rCanvas), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(rBump), false),
+  };
+
+  // 6. Rolled walnut-brown wooden persiana slats (warmed for shade readability)
+  const shCanvas = makeCanvas(256, 256);
+  const shCtx = shCanvas.getContext('2d');
+  shCtx.fillStyle = '#9a6f50';
+  shCtx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 8) {
+    const shade = 0.92 + rng() * 0.14;
+    shCtx.fillStyle = `rgb(${Math.round(154 * shade)},${Math.round(111 * shade)},${Math.round(80 * shade)})`;
+    shCtx.fillRect(0, y, 256, 6);
+    shCtx.fillStyle = 'rgba(42, 26, 18, 0.52)';
+    shCtx.fillRect(0, y + 6, 256, 2);
+  }
+  const c13ShutterTex = configureRepeat(new THREE.CanvasTexture(shCanvas), true);
+
+  return {
+    c13Limestone,
+    c13SidePlaster,
+    c13AshlarStair,
+    c13BarnPlaster,
+    c13WarmRoof,
+    c13RolledShutter: new THREE.MeshStandardMaterial({
+      map: c13ShutterTex,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+    c13CutStone: new THREE.MeshStandardMaterial({
+      color: 0xdad4c6,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    c13DormerPlaster: new THREE.MeshStandardMaterial({
+      color: 0xc27a62,
+      roughness: 0.88,
+      metalness: 0.01,
+    }),
+    c13WoodFrame: new THREE.MeshStandardMaterial({
+      color: 0x9c6842,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c13EntranceDoor: new THREE.MeshStandardMaterial({
+      color: 0x968e80,
+      roughness: 0.84,
+      metalness: 0.03,
+    }),
+    c13GreenShutter: new THREE.MeshStandardMaterial({
+      color: 0x86a36e,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+    c13BarnWood: new THREE.MeshStandardMaterial({
+      color: 0x7d6550,
+      roughness: 0.9,
+      metalness: 0.02,
+    }),
+    c13PlinthGrey: new THREE.MeshStandardMaterial({
+      color: 0xa6a198,
+      roughness: 0.9,
+      metalness: 0.02,
+    }),
+    c13MeterBox: new THREE.MeshStandardMaterial({
+      color: 0xd8d5ce,
+      roughness: 0.75,
+      metalness: 0.08,
     }),
   };
 }
