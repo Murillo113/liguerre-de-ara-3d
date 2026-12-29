@@ -360,6 +360,7 @@ export function createMaterialLibrary() {
     ...createC01Materials(),
     ...createC14Materials(),
     ...createC12Materials(),
+    ...createC15Materials(),
   };
 }
 
@@ -1116,6 +1117,233 @@ function createC12Materials() {
       color: 0xaca496,
       roughness: 0.88,
       metalness: 0.02,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-15 (C/ Única, nº 4 — "Casa Tomás"):
+ * luminous warm ivory-white stucco, rough salmon-terracotta plinth/balcony stucco,
+ * warm cedar-terracotta eave soffit, corbel wood, white Tuscan columns, natural wood frames,
+ * rolled horizontal blinds, pale ivory plank front door, "Casa Tomás" & "4" plaques,
+ * clay pots, and foliage.
+ */
+function createC15Materials() {
+  const rng = mulberry32(401894);
+
+  // 1. Luminous warm ivory-white smooth stucco
+  const iSize = 512;
+  const ic = makeCanvas(iSize, iSize);
+  const ib = makeCanvas(iSize, iSize);
+  const ictx = ic.getContext('2d');
+  const ibctx = ib.getContext('2d');
+  ictx.fillStyle = '#f1ede1';
+  ictx.fillRect(0, 0, iSize, iSize);
+  ibctx.fillStyle = '#808080';
+  ibctx.fillRect(0, 0, iSize, iSize);
+
+  for (let i = 0; i < 55; i++) {
+    const cx = rng() * iSize;
+    const cy = rng() * iSize;
+    const r = 44 + rng() * 82;
+    const g = ictx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const bright = rng() > 0.45;
+    g.addColorStop(0, bright ? 'rgba(255, 252, 244, 0.16)' : 'rgba(220, 213, 198, 0.16)');
+    g.addColorStop(1, 'rgba(241, 237, 225, 0)');
+    ictx.fillStyle = g;
+    ictx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 4500; i++) {
+    const x = rng() * iSize;
+    const y = rng() * iSize;
+    const sz = 1.0 + rng() * 1.6;
+    const a = 0.03 + rng() * 0.05;
+    ictx.fillStyle = rng() > 0.5 ? `rgba(255,253,248,${a})` : `rgba(196,188,172,${a})`;
+    ictx.fillRect(x, y, sz, sz);
+    const bv = rng() > 0.5 ? 136 + Math.floor(rng() * 18) : 112 + Math.floor(rng() * 16);
+    ibctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    ibctx.fillRect(x, y, sz, sz);
+  }
+  const c15IvoryMap = configureRepeat(new THREE.CanvasTexture(ic), true);
+  const c15IvoryBump = configureRepeat(new THREE.CanvasTexture(ib), false);
+
+  // 2. Rough salmon-terracotta stucco (zócalo, pedestals, balcony fascia, planters)
+  const sc = makeCanvas(iSize, iSize);
+  const sb = makeCanvas(iSize, iSize);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#b77c69';
+  sctx.fillRect(0, 0, iSize, iSize);
+  sbctx.fillStyle = '#808080';
+  sbctx.fillRect(0, 0, iSize, iSize);
+
+  for (let i = 0; i < 70; i++) {
+    const cx = rng() * iSize;
+    const cy = rng() * iSize;
+    const r = 32 + rng() * 64;
+    const g = sctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const warm = rng() > 0.45;
+    g.addColorStop(0, warm ? 'rgba(202, 146, 126, 0.2)' : 'rgba(150, 96, 80, 0.2)');
+    g.addColorStop(1, 'rgba(183, 124, 105, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 14000; i++) {
+    const x = rng() * iSize;
+    const y = rng() * iSize;
+    const sz = 1.2 + rng() * 2.8;
+    const t = rng();
+    if (t > 0.62) {
+      sctx.fillStyle = `rgba(216, 166, 146, ${0.18 + rng() * 0.22})`;
+      sbctx.fillStyle = `rgb(${195 + Math.floor(rng() * 50)},${195 + Math.floor(rng() * 50)},${195 + Math.floor(rng() * 50)})`;
+    } else if (t < 0.35) {
+      sctx.fillStyle = `rgba(128, 78, 66, ${0.2 + rng() * 0.22})`;
+      sbctx.fillStyle = `rgb(${48 + Math.floor(rng() * 48)},${48 + Math.floor(rng() * 48)},${48 + Math.floor(rng() * 48)})`;
+    } else {
+      sctx.fillStyle = `rgba(176, 118, 100, ${0.16 + rng() * 0.16})`;
+      sbctx.fillStyle = `rgb(${120 + Math.floor(rng() * 35)},${120 + Math.floor(rng() * 35)},${120 + Math.floor(rng() * 35)})`;
+    }
+    sctx.fillRect(x, y, sz, sz);
+    sbctx.fillRect(x, y, sz, sz);
+  }
+  const c15SalmonMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c15SalmonBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 3. Horizontal warm brown-beige rolled blind slats (persiana enrollable)
+  const rc = makeCanvas(256, 256);
+  const rctx = rc.getContext('2d');
+  rctx.fillStyle = '#8b684d';
+  rctx.fillRect(0, 0, 256, 256);
+  const slatCount = 26;
+  const slatH = 256 / slatCount;
+  for (let i = 0; i < slatCount; i++) {
+    const sy = i * slatH;
+    const shade = 0.92 + rng() * 0.16;
+    rctx.fillStyle = `rgb(${Math.round(150 * shade)},${Math.round(115 * shade)},${Math.round(88 * shade)})`;
+    rctx.fillRect(0, sy + 1, 256, slatH - 2.2);
+    rctx.fillStyle = 'rgba(42, 26, 16, 0.45)';
+    rctx.fillRect(0, sy + slatH - 1.6, 256, 1.6);
+  }
+  const c15BlindTex = new THREE.CanvasTexture(rc);
+  c15BlindTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 4. Pale ivory-grey vertical-plank arched front door
+  const dc = makeCanvas(256, 384);
+  const dctx = dc.getContext('2d');
+  dctx.fillStyle = '#cfc8bc';
+  dctx.fillRect(0, 0, 256, 384);
+  const planks = 8;
+  const pw = 256 / planks;
+  for (let i = 0; i < planks; i++) {
+    const tone = 0.95 + rng() * 0.1;
+    dctx.fillStyle = `rgb(${Math.round(207 * tone)},${Math.round(200 * tone)},${Math.round(188 * tone)})`;
+    dctx.fillRect(i * pw + 1, 0, pw - 2, 384);
+    dctx.fillStyle = 'rgba(85, 78, 68, 0.35)';
+    dctx.fillRect(i * pw + pw - 2, 0, 2, 384);
+  }
+  dctx.fillStyle = 'rgba(55, 48, 40, 0.55)';
+  dctx.fillRect(126, 0, 4, 384);
+  // Subtle dark iron handle & lock plate
+  dctx.fillStyle = '#33302d';
+  dctx.fillRect(108, 188, 10, 32);
+  dctx.fillRect(138, 188, 10, 32);
+  const c15DoorTex = new THREE.CanvasTexture(dc);
+  c15DoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 5. Ceramic/wooden name plaque "Casa Tomás"
+  const nc = makeCanvas(256, 128);
+  const nctx = nc.getContext('2d');
+  nctx.fillStyle = '#efe6d4';
+  nctx.fillRect(0, 0, 256, 128);
+  nctx.strokeStyle = '#8a5f42';
+  nctx.lineWidth = 10;
+  nctx.strokeRect(5, 5, 246, 118);
+  nctx.strokeStyle = '#b98f6d';
+  nctx.lineWidth = 3;
+  nctx.strokeRect(14, 14, 228, 100);
+  nctx.fillStyle = '#5b3a24';
+  nctx.font = 'italic bold 36px Georgia, serif';
+  nctx.textAlign = 'center';
+  nctx.textBaseline = 'middle';
+  nctx.fillText('Casa', 128, 46);
+  nctx.font = 'italic bold 42px Georgia, serif';
+  nctx.fillText('Tomás', 128, 86);
+  const c15NameTex = new THREE.CanvasTexture(nc);
+  c15NameTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 6. Small dark number plaque "4"
+  const numc = makeCanvas(96, 64);
+  const numctx = numc.getContext('2d');
+  numctx.fillStyle = '#2d2a26';
+  numctx.fillRect(0, 0, 96, 64);
+  numctx.strokeStyle = '#dfd8ca';
+  numctx.lineWidth = 4;
+  numctx.strokeRect(4, 4, 88, 56);
+  numctx.fillStyle = '#f5f0e6';
+  numctx.font = 'bold 40px Georgia, serif';
+  numctx.textAlign = 'center';
+  numctx.textBaseline = 'middle';
+  numctx.fillText('4', 48, 34);
+  const c15NumTex = new THREE.CanvasTexture(numc);
+  c15NumTex.colorSpace = THREE.SRGBColorSpace;
+
+  return {
+    c15IvoryStucco: { map: c15IvoryMap, bumpMap: c15IvoryBump },
+    c15SalmonPlinth: { map: c15SalmonMap, bumpMap: c15SalmonBump },
+    c15EaveSoffit: new THREE.MeshStandardMaterial({
+      color: 0xb57b58,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c15CorbelWood: new THREE.MeshStandardMaterial({
+      color: 0x6a4630,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+    c15ColumnWhite: new THREE.MeshStandardMaterial({
+      color: 0xf4f1e8,
+      roughness: 0.68,
+      metalness: 0.02,
+    }),
+    c15PorchConcrete: new THREE.MeshStandardMaterial({
+      color: 0xafa99c,
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+    c15LightWood: new THREE.MeshStandardMaterial({
+      color: 0x9b744f,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c15RolledBlind: new THREE.MeshStandardMaterial({
+      map: c15BlindTex,
+      roughness: 0.82,
+      metalness: 0.02,
+    }),
+    c15PaleDoor: new THREE.MeshStandardMaterial({
+      map: c15DoorTex,
+      roughness: 0.76,
+      metalness: 0.02,
+    }),
+    c15NamePlaque: new THREE.MeshStandardMaterial({
+      map: c15NameTex,
+      roughness: 0.52,
+      metalness: 0.04,
+    }),
+    c15NumberPlaque: new THREE.MeshStandardMaterial({
+      map: c15NumTex,
+      roughness: 0.6,
+      metalness: 0.08,
+    }),
+    c15Foliage: new THREE.MeshStandardMaterial({
+      color: 0x456936,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    c15PotClay: new THREE.MeshStandardMaterial({
+      color: 0xb0583c,
+      roughness: 0.85,
+      metalness: 0.01,
     }),
   };
 }

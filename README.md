@@ -13,6 +13,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-01` | C/ Única, nº 22 | Modelada en 3D (revoco teja, balcones remetidos, portón y farol) | [`src/houses/c01.js`](src/houses/c01.js) |
 | `C-12` | C/ Única, nº 11 | Modelada en 3D (revoco ocre, esquinales rojo y blanco, galería en arco con ménsulas, buhardillas y hastial de piedra) | [`src/houses/c12.js`](src/houses/c12.js) |
 | `C-14` | C/ Única, nº 21 | Modelada en 3D (piedra del Sobrarbe, portada con pináculos, canecillos y chimenea *espantabrujas*) | [`src/houses/c14.js`](src/houses/c14.js) |
+| `C-15` | C/ Única, nº 4 (*Casa Tomás*) | Modelada en 3D (revoco blanco-marfil, zócalo salmón, porche con columnas, balcón corrido, canecillos y tejado a cuatro aguas) | [`src/houses/c15.js`](src/houses/c15.js) |
 | `C-27` | Iglesia de la Asunción | Volumetría real + torre campanario | [`src/buildings.js`](src/buildings.js) |
 | Resto (`C-02`–`C-43`) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
@@ -43,6 +44,7 @@ src/
     c01.js         # Casa C-01 (C/ Única, nº 22)
     c12.js         # Casa C-12 (C/ Única, nº 11)
     c14.js         # Casa C-14 (C/ Única, nº 21)
+    c15.js         # Casa C-15 (C/ Única, nº 4 — Casa Tomás)
   buildings.js     # Generador general del Catastro y raycast por pared
   terrain.js       # Terreno real IGN (1 km detalle + 12 km Pirineo)
   textures.js      # Texturas procedurales de piedra, revoco, madera y teja
