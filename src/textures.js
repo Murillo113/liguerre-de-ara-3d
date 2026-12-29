@@ -790,6 +790,23 @@ function createC14Materials() {
   const c14SageMap = new THREE.CanvasTexture(gc);
   c14SageMap.colorSpace = THREE.SRGBColorSpace;
 
+  // 5. Warm varnished honey-orange wood slats (contraventanas & doors on South apartment wing)
+  const hc = makeCanvas(256, 256);
+  const hctx = hc.getContext('2d');
+  hctx.fillStyle = '#c97324';
+  hctx.fillRect(0, 0, 256, 256);
+  const hPlanks = 12;
+  const hpw = 256 / hPlanks;
+  for (let i = 0; i < hPlanks; i++) {
+    const t = 0.9 + rng() * 0.2;
+    hctx.fillStyle = `rgb(${Math.min(255, Math.round(201 * t))},${Math.min(255, Math.round(115 * t))},${Math.min(255, Math.round(36 * t))})`;
+    hctx.fillRect(i * hpw + 1, 0, hpw - 2.2, 256);
+    hctx.fillStyle = 'rgba(72, 34, 10, 0.42)';
+    hctx.fillRect(i * hpw + hpw - 2.2, 0, 2.2, 256);
+  }
+  const c14HoneyMap = new THREE.CanvasTexture(hc);
+  c14HoneyMap.colorSpace = THREE.SRGBColorSpace;
+
   return {
     c14Stone: { map: c14StoneMap, bumpMap: c14StoneBump },
     c14DarkRoof: { map: c14RoofMap, bumpMap: c14RoofBump },
@@ -814,6 +831,51 @@ function createC14Materials() {
       color: 0xdce3ea,
       metalness: 0.85,
       roughness: 0.22,
+    }),
+    c14BlueBeam: new THREE.MeshStandardMaterial({
+      color: 0x677cc0,
+      roughness: 0.72,
+      metalness: 0.04,
+    }),
+    c14BlueUnderside: new THREE.MeshStandardMaterial({
+      color: 0x8999c4,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c14HoneyWood: new THREE.MeshStandardMaterial({
+      map: c14HoneyMap,
+      roughness: 0.68,
+      metalness: 0.04,
+    }),
+    c14TimberLintel: new THREE.MeshStandardMaterial({
+      color: 0x7c5332,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    c14SkylightGlass: new THREE.MeshStandardMaterial({
+      color: 0x6f859c,
+      roughness: 0.16,
+      metalness: 0.55,
+    }),
+    c14CypressGreen: new THREE.MeshStandardMaterial({
+      color: 0x355928,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    c14FlowerMix: new THREE.MeshStandardMaterial({
+      color: 0xcc3832,
+      roughness: 0.82,
+      metalness: 0.0,
+    }),
+    c14FlowerViolet: new THREE.MeshStandardMaterial({
+      color: 0x8a4b8c,
+      roughness: 0.82,
+      metalness: 0.0,
+    }),
+    c14DoghouseBlue: new THREE.MeshStandardMaterial({
+      color: 0x2a69b5,
+      roughness: 0.7,
+      metalness: 0.04,
     }),
   };
 }

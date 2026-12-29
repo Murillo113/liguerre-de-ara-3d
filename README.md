@@ -14,7 +14,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-02` | C/ Única, nº 7 | Modelada en 3D (doble galería de 5 arcos, 5 buhardillas, fachada Este ocre, murete jardín y borda con hiedra) | [`src/houses/c02.js`](src/houses/c02.js) |
 | `C-12` | C/ Única, nº 11 | Modelada en 3D (revoco ocre, esquinales rojo y blanco, galería en arco con ménsulas, buhardillas y hastial de piedra) | [`src/houses/c12.js`](src/houses/c12.js) |
 | `C-13` | C/ Única, nº 16 | Modelada en 3D (caliza luminosa, doble escalinata de sillería, balcones con ménsulas, buhardilla y pajar con escalera exterior) | [`src/houses/c13.js`](src/houses/c13.js) |
-| `C-14` | C/ Única, nº 21 | Modelada en 3D (piedra del Sobrarbe, portada con pináculos, canecillos y chimenea *espantabrujas*) | [`src/houses/c14.js`](src/houses/c14.js) |
+| `C-14` | C/ Única, nº 21 | Modelada en 3D (piedra del Sobrarbe, portada con pináculos, *espantabrujas*, apartamentos Sur con terraza azul/Velux y pasadizo transitable) | [`src/houses/c14.js`](src/houses/c14.js) |
 | `C-15` | C/ Única, nº 4 (*Casa Tomás*) | Modelada en 3D (revoco blanco-marfil, zócalo salmón, porche con columnas, balcón corrido, canecillos y tejado a cuatro aguas) | [`src/houses/c15.js`](src/houses/c15.js) |
 | `C-27` | Iglesia de la Asunción | Volumetría real + torre campanario | [`src/buildings.js`](src/buildings.js) |
 | Resto (`C-03`–`C-43`) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
