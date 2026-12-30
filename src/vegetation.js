@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isInsideForageField } from './fields.js';
 
 function mergeBufferGeometries(geos) {
   let totalVerts = 0;
@@ -38,7 +39,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       Math.hypot(t.x - 71.5, t.z - 3.5) >= 10.5 &&
       !(t.x >= -55 && t.x <= -24 && t.z >= -10 && t.z <= 16) &&
       Math.hypot(t.x + 24.6, t.z - 77.5) >= 3.5 &&
-      Math.hypot(t.x + 62.3, t.z - 110.7) >= 13.0
+      Math.hypot(t.x + 62.3, t.z - 110.7) >= 13.0 &&
+      !isInsideForageField(t.x, t.z)
   );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);

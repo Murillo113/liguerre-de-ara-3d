@@ -5,6 +5,7 @@ import { createTerrain } from './terrain.js';
 import { buildVillageBuildings } from './buildings.js';
 import { buildVillageStreetsAndEntrancePlot } from './streets.js';
 import { buildVegetationAndProps } from './vegetation.js';
+import { buildForageFieldsWallsAndTrees } from './fields.js';
 import { createExplorerController } from './controls.js';
 import { createPyreneanHiker } from './character.js';
 import { createMinimap } from './minimap.js';
@@ -251,6 +252,7 @@ async function init() {
   buildingsApi = buildVillageBuildings(scene, villageData, terrain.getElevation, materials);
 
   buildVillageStreetsAndEntrancePlot(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
+  buildForageFieldsWallsAndTrees(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
 
   ui.setProgress(92, 'Plantando pinares y quejigales reales…');
   vegApi = buildVegetationAndProps(scene, villageData, terrain.getElevation, buildingsApi.isBlocked);
