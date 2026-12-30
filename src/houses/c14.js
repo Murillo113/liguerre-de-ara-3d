@@ -386,9 +386,116 @@ function addC14EspantabrujasChimney(parent, x, y, z, cutStoneMat, darkMat) {
 }
 
 /**
+ * Builds a stylized 3D white compact SUV parked inside C-14's open North garage.
+ * Local origin y = 0 sits strictly at the bottom of the 4 rubber tires.
+ * Local +Z is the front nose (facing inward); local -Z is the rear hatchback (facing outward).
+ */
+function addC14ParkedCar(parent, x, floorY, z, yaw) {
+  const car = new THREE.Group();
+  car.name = 'c14_parked_suv';
+  car.position.set(x, floorY, z);
+  car.rotation.y = yaw;
+
+  const paintMat = new THREE.MeshStandardMaterial({ color: 0xf0f1ec, roughness: 0.28, metalness: 0.14 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.78, metalness: 0.08 });
+  const skidMat = new THREE.MeshStandardMaterial({ color: 0xb4bcc2, roughness: 0.42, metalness: 0.55 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1a2530, roughness: 0.12, metalness: 0.55 });
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: 0xd02024,
+    emissive: 0x450606,
+    emissiveIntensity: 0.4,
+    roughness: 0.25,
+  });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xedf2f7, emissive: 0x222428, roughness: 0.2 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.92, metalness: 0.04 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.34, metalness: 0.72 });
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.4 });
+  const plateEuMat = new THREE.MeshStandardMaterial({ color: 0x124fa3, roughness: 0.45 });
+
+  // Soft contact shadow directly under chassis
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.02, 4.42),
+    new THREE.MeshBasicMaterial({ color: 0x090b0d, transparent: true, opacity: 0.46, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.02;
+  car.add(shadow);
+
+  // Lower dark charcoal rocker sill / bumpers + wheel-arch cladding
+  addBox(car, 1.80, 0.22, 4.24, trimMat, 0, 0.42, 0, true, true);
+  addBox(car, 1.84, 0.24, 0.44, trimMat, 0, 0.43, -1.96, true); // rear bumper
+  addBox(car, 1.84, 0.24, 0.42, trimMat, 0, 0.43, 1.96, true); // front bumper
+  addBox(car, 1.18, 0.11, 0.08, skidMat, 0, 0.36, -2.18); // rear silver skid accent
+  addBox(car, 1.12, 0.11, 0.08, skidMat, 0, 0.36, 2.18); // front silver skid accent
+
+  // Main white SUV lower body shell & hood
+  addBox(car, 1.82, 0.56, 4.18, paintMat, 0, 0.79, 0.0, true, true);
+  addBox(car, 1.76, 0.10, 1.24, paintMat, 0, 1.08, 1.46, true); // sculpted hood
+
+  // Upper cabin greenhouse (slightly tapered inward for realistic SUV stance)
+  addBox(car, 1.56, 0.50, 2.48, paintMat, 0, 1.32, -0.44, true, true);
+  addBox(car, 1.52, 0.08, 2.38, paintMat, 0, 1.56, -0.48, true); // roof cap
+  addBox(car, 1.48, 0.06, 0.22, paintMat, 0, 1.56, -1.72, true); // subtle rear roof spoiler
+
+  // Dark tinted glass: rear hatch, front windshield, side windows
+  addBox(car, 1.32, 0.38, 0.05, glassMat, 0, 1.32, -1.68); // rear hatch glass
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.48, 0.05), glassMat);
+  ws.position.set(0, 1.30, 0.88);
+  ws.rotation.x = -0.58;
+  car.add(ws);
+  for (const side of [-1, 1]) {
+    addBox(car, 0.04, 0.36, 1.98, glassMat, side * 0.78, 1.32, -0.38); // side greenhouse glass
+    addBox(car, 0.08, 0.42, 0.09, trimMat, side * 0.79, 1.32, -0.44); // B-pillar
+    addBox(car, 0.06, 0.045, 2.02, rimMat, side * 0.64, 1.62, -0.50); // roof rail
+    addBox(car, 0.18, 0.12, 0.13, paintMat, side * 0.96, 1.07, 0.62); // wing mirror
+  }
+
+  // Crisp wrap-around red rear taillights & clear front headlights
+  for (const side of [-1, 1]) {
+    addBox(car, 0.46, 0.15, 0.08, tailMat, side * 0.64, 0.94, -2.09);
+    addBox(car, 0.12, 0.15, 0.30, tailMat, side * 0.88, 0.94, -1.96);
+    addBox(car, 0.38, 0.15, 0.08, headMat, side * 0.62, 0.84, 2.09);
+  }
+  addBox(car, 0.82, 0.22, 0.08, trimMat, 0, 0.78, 2.09); // front grille
+
+  // Rear & front license plates with blue EU strip on left edge
+  addBox(car, 0.50, 0.11, 0.03, plateMat, 0, 0.66, -2.18);
+  addBox(car, 0.06, 0.11, 0.035, plateEuMat, 0.22, 0.66, -2.182);
+  addBox(car, 0.48, 0.10, 0.03, plateMat, 0, 0.56, 2.18);
+  addBox(car, 0.055, 0.10, 0.035, plateEuMat, -0.21, 0.56, 2.182);
+
+  // 4 rubber tires (radius 0.34 m, centered at y = 0.34 so bottoms sit strictly at y = 0) + alloy rims
+  const wheelCoords = [
+    [-0.86, -1.32],
+    [0.86, -1.32],
+    [-0.86, 1.32],
+    [0.86, 1.32],
+  ];
+  for (const [wx, wz] of wheelCoords) {
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 16), tireMat);
+    tire.rotation.z = Math.PI / 2;
+    tire.position.set(wx, 0.34, wz);
+    tire.castShadow = true;
+    car.add(tire);
+
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.255, 12), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    rim.position.set(wx, 0.34, wz);
+    car.add(rim);
+
+    // Wheel-arch flare
+    addBox(car, 0.14, 0.10, 0.80, trimMat, Math.sign(wx) * 0.90, 0.72, wz);
+  }
+
+  parent.add(car);
+  return car;
+}
+
+/**
  * Casa C-14 (C/ Única, nº 21): mampostería irregular del Sobrarbe, 18 canecillos de piedra,
  * portada adovelada con dos piedras redondeadas en bajo relieve, ventana con persiana verde salvia,
  * ventanuco del ático, balcón en arco rebajado con barandilla, banco corrido en pendiente continua,
+ * lado Norte limpio (sin cables eléctricos) con ventanas y puente de madera, garaje abierto con SUV blanco,
  * gran chimenea espantabrujas con celosía, tubo metálico y cubierta oscura unificada.
  */
 export function buildHouseC14(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
@@ -447,6 +554,8 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     roughness: 0.92,
     metalness: 0.02,
   });
+  const stoneMatDouble = stoneMat.clone();
+  stoneMatDouble.side = THREE.DoubleSide;
   const greyPlasterMat = new THREE.MeshStandardMaterial({
     map: materials.c14GreyPlaster.map,
     bumpMap: materials.c14GreyPlaster.bumpMap,
@@ -464,6 +573,10 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   const darkRoofMat = createRoofMaterial(materials.c14DarkRoof, 1.0, 1.0);
   const bridgeClayRoofMat = createRoofMaterial(materials.c14BridgeTileRoof, 1.0, 1.0);
 
+  // Garage (part7) sloped shed roof elevations
+  const garageBackY = 12.45;
+  const garageFrontNY = 11.75;
+
   // Build walls for all 7 Catastro parts with unified Sobrarbe rubble stone masonry
   for (const part of b.parts) {
     const ext = part.exterior;
@@ -473,6 +586,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     const minGroundY = Math.min(...elevs);
     const maxGroundY = Math.max(...elevs);
     const isBridge = part === part5;
+    const isGarage = part === part7;
     const baseY = isBridge ? bridgeClearY : minGroundY - 3.6;
 
     // Unify part1 + part2 + part3 to clean 3-story eaveY (eliminates protruding 4th-story box!)
@@ -485,13 +599,15 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       wallTopY = part5TopY;
     } else if (part === part6) {
       wallTopY = part6EaveY;
+    } else if (isGarage) {
+      wallTopY = garageFrontNY;
     } else {
       wallTopY = maxGroundY + 3.0;
     }
     if (wallTopY > buildingMaxY) buildingMaxY = wallTopY;
 
-    // Keep part5 out of collisionPolys so the player can walk straight underneath the bridge!
-    if (!isBridge) {
+    // Keep part5 (bridge) & part7 (open garage) out of full-footprint collisionPolys
+    if (!isBridge && !isGarage) {
       registerCollisionPoly(collisionPolys, b.id, part);
     }
 
@@ -503,18 +619,24 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
 
       // Skip side seams of part5 bridge so tunnel stays cleanly open between part4 and part6
       if (isBridge && (i === 1 || i === 3)) continue;
+      // Open West-Northwest entrance (e1) and sloped East rear wall (e4 built below) for part7 garage
+      if (isGarage && (i === 1 || i === 4)) continue;
 
       const isFrontFacade = part === part1 && i === frontIdx;
-      const isBridgeWoodFace = isBridge && i === 0;
+      const isBridgeWoodFace = isBridge && (i === 0 || i === 2);
       const wallKey = `${part.id}_e${i}`;
       const nx = (p2[1] - p1[1]) / edgeLen;
       const nz = -(p2[0] - p1[0]) / edgeLen;
       const midX = (p1[0] + p2[0]) * 0.5;
       const midZ = (p1[1] + p2[1]) * 0.5;
       const midGroundY = getElevation(midX, midZ);
+      const edgeTopY = isGarage && i === 0 ? garageBackY : wallTopY;
 
-      const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.6, false);
-      const mesh = new THREE.Mesh(wGeo, isBridgeWoodFace ? bridgeWoodMat : stoneMat);
+      const wGeo = buildWallQuad(p1, p2, baseY, edgeTopY, 3.6, false);
+      const mesh = new THREE.Mesh(
+        wGeo,
+        isBridgeWoodFace ? bridgeWoodMat : isGarage ? stoneMatDouble : stoneMat
+      );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { buildingId: b.id, wallKey, isMainFacade: isFrontFacade };
@@ -522,7 +644,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       clickableMeshes.push(mesh);
 
       // Per-wall photo overlay mesh (hidden until user previews a photo on this wall)
-      const photoGeo = buildWallQuad(p1, p2, isBridge ? bridgeClearY : midGroundY - 0.15, wallTopY, 3.6, true);
+      const photoGeo = buildWallQuad(p1, p2, isBridge ? bridgeClearY : midGroundY - 0.15, edgeTopY, 3.6, true);
       const photoOverlay = new THREE.Mesh(photoGeo, new THREE.MeshStandardMaterial({ visible: false }));
       photoOverlay.position.set(nx * 0.04, 0, nz * 0.04);
       photoOverlay.visible = false;
@@ -531,17 +653,16 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
 
       const decGroup = new THREE.Group();
       decGroup.userData = { buildingId: b.id, wallKey, isFacadeDetail: true, isMainDetail: isFrontFacade };
-      if (!isFrontFacade && !isBridge && edgeLen >= 3.6) {
+      if (!isFrontFacade && !isBridge && !isGarage && edgeLen >= 3.6) {
         const isInternalSeam =
           (part === part1 && i === 4) ||
           (part === part2 && (i === 1 || i === 3)) ||
           (part === part3 && (i === 0 || i === 2 || i === 6)) ||
-          (part === part4 && (i === 0 || i === 1 || i === 3)) ||
-          (part === part6 && (i === 2 || i === 4 || i === 5)) ||
-          (part === part7 && i === 0);
+          (part === part4 && (i === 0 || i === 1 || i === 2 || i === 3)) ||
+          (part === part6 && (i === 0 || i === 2 || i === 4 || i === 5));
         if (!isInternalSeam) {
           const eGroundY = (getElevation(p1[0], p1[1]) + getElevation(p2[0], p2[1])) * 0.5;
-          decorateC14SecondaryFacade(decGroup, p1, p2, eGroundY, wallTopY, Math.min(part.floors, 3), materials);
+          decorateC14SecondaryFacade(decGroup, p1, p2, eGroundY, edgeTopY, Math.min(part.floors, 3), materials);
         }
       }
       group.add(decGroup);
@@ -553,7 +674,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
         overlayMesh: photoOverlay,
         decGroup,
         width: edgeLen,
-        height: wallTopY - (isBridge ? bridgeClearY : midGroundY - 0.15),
+        height: edgeTopY - (isBridge ? bridgeClearY : midGroundY - 0.15),
         midX,
         midZ,
         midGroundY,
@@ -1931,11 +2052,373 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     }
   }
 
-  // --- PART 7: REAR LOW ANNEX BEHIND PART6 ---
+  // --- NORTH FACADE (ZERO ELECTRICAL CABLES / BOXES) ---
+  // Small helper for clean recessed stone/wood windows along the North walls
+  const addNorthWindow = (decGroup, placer, s, y, w, h, frameMat = materials.c14TimberLintel, sillMat = materials.c14CutStone, withCasement = false) => {
+    const hld = placer.placeOnFacade(s, y, 0.025);
+    addBox(hld, w + 0.22, 0.14, 0.12, frameMat, 0, h * 0.5 + 0.05, 0.04, true);
+    addBox(hld, w + 0.24, 0.11, 0.18, sillMat, 0, -h * 0.5 - 0.045, 0.07, true);
+    addBox(hld, w, h, 0.06, frameMat, 0, 0, 0.025);
+    addBox(hld, w - 0.14, h - 0.14, 0.04, materials.darkGlass, 0, 0, 0.046);
+    if (withCasement) {
+      addBox(hld, 0.055, h - 0.1, 0.055, frameMat, 0, 0, 0.056);
+    }
+    decGroup.add(hld);
+  };
+
+  // 1. Main North gable: low stone base curb/plinth (part1_e3 + part2_e2) + 3 authentic windows
+  const p1North = wallsMap.get(`${part1.id}_e3`);
+  const p2North = wallsMap.get(`${part2.id}_e2`);
+  const p3North = wallsMap.get(`${part3.id}_e3`);
+  if (p1North && p2North) {
+    const curbA = part1.exterior[3]; // [36.25, -27.73] NW street corner
+    const curbB = part2.exterior[3]; // [41.66, -25.95] East end of part2
+    const cDx = curbB[0] - curbA[0];
+    const cDz = curbB[1] - curbA[1];
+    const cLen = Math.hypot(cDx, cDz);
+    const cNx = cDz / cLen;
+    const cNz = -cDx / cLen;
+    const cYaw = Math.atan2(cNx, cNz);
+    const cGA = getElevation(curbA[0], curbA[1]);
+    const cGB = getElevation(curbB[0], curbB[1]);
+    const cMidY = (cGA + cGB) * 0.5;
+    const cHalf = cLen * 0.5;
+    const dyH = (cGA - cGB) * 0.5;
+
+    const curbGrp = new THREE.Group();
+    curbGrp.position.set((curbA[0] + curbB[0]) * 0.5, cMidY, (curbA[1] + curbB[1]) * 0.5);
+    curbGrp.rotation.y = cYaw;
+    const curbShape = new THREE.Shape();
+    curbShape.moveTo(-cHalf, -dyH - 0.35);
+    curbShape.lineTo(cHalf, dyH - 0.35);
+    curbShape.lineTo(cHalf, dyH + 0.34);
+    curbShape.lineTo(-cHalf, -dyH + 0.34);
+    curbShape.closePath();
+    const curbGeo = new THREE.ExtrudeGeometry(curbShape, { depth: 0.42, bevelEnabled: false });
+    const cUv = curbGeo.attributes.uv;
+    for (let i = 0; i < cUv.count; i++) cUv.setXY(i, cUv.getX(i) / 3.6, cUv.getY(i) / 3.6);
+    cUv.needsUpdate = true;
+    const curbMesh = new THREE.Mesh(curbGeo, stoneMat);
+    curbMesh.position.z = -0.02;
+    curbMesh.castShadow = true;
+    curbMesh.receiveShadow = true;
+    curbGrp.add(curbMesh);
+
+    const capShape = new THREE.Shape();
+    capShape.moveTo(-cHalf - 0.02, -dyH + 0.33);
+    capShape.lineTo(cHalf + 0.02, dyH + 0.33);
+    capShape.lineTo(cHalf + 0.02, dyH + 0.42);
+    capShape.lineTo(-cHalf - 0.02, -dyH + 0.42);
+    capShape.closePath();
+    const capGeo = new THREE.ExtrudeGeometry(capShape, { depth: 0.46, bevelEnabled: false });
+    const capMesh = new THREE.Mesh(capGeo, materials.c14CutStone);
+    capMesh.position.z = -0.02;
+    capMesh.castShadow = true;
+    capMesh.receiveShadow = true;
+    curbGrp.add(capMesh);
+    p2North.decGroup.add(curbGrp);
+
+    // High small square attic window in upper-right of North gable (part2_e2)
+    const p2Placer = createFacadePlacer(part2.exterior[2], part2.exterior[3], p2North.nx, p2North.nz, getElevation);
+    addNorthWindow(p2North.decGroup, p2Placer, 0.65, unifiedEaveY + 0.35, 0.68, 0.72, materials.c14TimberLintel, materials.c14CutStone, false);
+  }
+  if (p3North) {
+    const p3Placer = createFacadePlacer(part3.exterior[3], part3.exterior[4], p3North.nx, p3North.nz, getElevation);
+    // 1st-floor tall narrow window + ground-floor small recessed square window
+    addNorthWindow(p3North.decGroup, p3Placer, 0.52, 14.30, 0.74, 1.30, materials.c14TimberLintel, materials.c14CutStone, true);
+    addNorthWindow(p3North.decGroup, p3Placer, 0.30, 11.45, 0.78, 0.86, materials.c14TimberLintel, materials.c14CutStone, false);
+  }
+
+  // 2. Link wing North wall (part4_e2): vertical grey downspout + narrow recessed window
+  if (part4) {
+    const p4North = wallsMap.get(`${part4.id}_e2`);
+    if (p4North) {
+      const p4Placer = createFacadePlacer(part4.exterior[2], part4.exterior[3], p4North.nx, p4North.nz, getElevation);
+      addNorthWindow(p4North.decGroup, p4Placer, 0.34, 11.95, 0.42, 0.78, materials.c14TimberLintel, materials.c14CutStone, false);
+      // Rainwater downspout at inside corner [43.71, -25.28] (s = 0.98)
+      const dsG = p4Placer.groundAtS(0.98);
+      const dsH = p4Placer.placeOnFacade(0.98, (part4TopY + dsG) * 0.5, 0.10);
+      dsH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, part4TopY - dsG + 0.3, 8), materials.c14SteelFlue));
+      p4North.decGroup.add(dsH);
+    }
+  }
+
+  // 3. Wooden bridge North face (part5_e2): warm double casement window + North eave rain gutter
+  if (part5) {
+    const p5North = wallsMap.get(`${part5.id}_e2`);
+    if (p5North) {
+      const np1 = part5.exterior[2]; // [48.76, -23.67]
+      const np2 = part5.exterior[3]; // [51.40, -22.82]
+      const nLen = Math.hypot(np2[0] - np1[0], np2[1] - np1[1]);
+      const p5Placer = createFacadePlacer(np1, np2, p5North.nx, p5North.nz, getElevation);
+      const winH = p5Placer.placeOnFacade(0.50, 13.52, 0.03);
+      addBox(winH, 1.38, 1.24, 0.08, materials.c14TimberLintel, 0, 0, 0.02, true);
+      addBox(winH, 1.26, 1.12, 0.05, materials.c14HoneyWood, 0, 0, 0.045);
+      addBox(winH, 0.52, 0.94, 0.04, materials.darkGlass, -0.30, 0, 0.064);
+      addBox(winH, 0.52, 0.94, 0.04, materials.darkGlass, 0.30, 0, 0.064);
+      addBox(winH, 0.06, 1.02, 0.06, materials.c14TimberLintel, 0, 0, 0.068);
+      addBox(winH, 1.44, 0.08, 0.14, materials.c14CutStone, 0, -0.64, 0.06, true);
+      p5North.decGroup.add(winH);
+
+      const gH = p5Placer.placeOnFacade(0.5, part5TopY - 0.14, 0.28);
+      const gut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, nLen + 0.65, 8), materials.iron);
+      gut.rotation.z = Math.PI / 2;
+      gH.add(gut);
+      p5North.decGroup.add(gH);
+    }
+  }
+
+  // 4. Upper North wall of part6 above garage (part6_e5) & East continuation (part6_e0)
+  if (part6) {
+    const p6North5 = wallsMap.get(`${part6.id}_e5`);
+    if (p6North5) {
+      const p6Placer = createFacadePlacer(part6.exterior[5], part6.exterior[0], p6North5.nx, p6North5.nz, getElevation);
+      const winSpecs = [
+        [0.80, 0.86, 1.24],
+        [0.57, 0.74, 1.20],
+        [0.38, 0.66, 1.08],
+        [0.16, 0.82, 1.22],
+      ];
+      for (const [s, w, h] of winSpecs) {
+        addNorthWindow(p6North5.decGroup, p6Placer, s, 13.78, w, h, materials.c14WarmSlats, materials.c14CutStone, true);
+      }
+      // Subtle climbing foliage accent along wall beside middle window
+      const ivyGeoN = createVolumetricCardGeo(true);
+      const ivyRngN = seededRng(14605);
+      for (let i = 0; i < 6; i++) {
+        const ih = p6Placer.placeOnFacade(0.50 + (ivyRngN() - 0.5) * 0.12, 12.85 + ivyRngN() * 1.15, 0.08 + ivyRngN() * 0.12);
+        const card = new THREE.Mesh(ivyGeoN, materials.c14GardenIvyCard);
+        const sc = 0.55 + ivyRngN() * 0.25;
+        card.scale.set(sc, sc * 0.9, sc);
+        card.rotation.set((ivyRngN() - 0.5) * 0.3, ivyRngN() * 0.6, (ivyRngN() - 0.5) * 0.2);
+        ih.add(card);
+        p6North5.decGroup.add(ih);
+      }
+    }
+    const p6North0 = wallsMap.get(`${part6.id}_e0`);
+    if (p6North0) {
+      const p6e0Placer = createFacadePlacer(part6.exterior[0], part6.exterior[1], p6North0.nx, p6North0.nz, getElevation);
+      for (const s of [0.25, 0.55, 0.82]) {
+        addNorthWindow(p6North0.decGroup, p6e0Placer, s, 13.78, 0.82, 1.20, materials.c14WarmSlats, materials.c14CutStone, true);
+      }
+      for (const s of [0.35, 0.72]) {
+        const gy = p6e0Placer.groundAtS(s);
+        addNorthWindow(p6North0.decGroup, p6e0Placer, s, gy + 1.85, 0.80, 0.92, materials.c14CutStone, materials.c14CutStone, false);
+      }
+    }
+  }
+
+  // --- PART 7: OPEN SLOPED-ROOF STONE GARAGE + PARKED WHITE SUV ---
   if (part7) {
-    const elevs = part7.exterior.map(([x, z]) => getElevation(x, z));
-    const wingTopY = Math.max(...elevs) + 3.0;
-    addFlatWingRoofCap(group, part7.exterior, wingTopY, darkRoofMat, 3.4);
+    const gV0 = part7.exterior[0]; // [59.56, -20.23] SE against part6
+    const gV1 = part7.exterior[1]; // [51.40, -22.82] SW against part6 / bridge mouth
+    const gV2 = part7.exterior[2]; // [52.68, -27.57] NW open entrance corner
+    const gV3 = part7.exterior[3]; // [60.27, -25.87] North wall kink
+    const gV4 = part7.exterior[4]; // [62.13, -25.53] NE outer corner
+    const gBaseY = Math.min(...part7.exterior.map(([x, z]) => getElevation(x, z))) - 3.0;
+    const gFloorY = 8.92;
+
+    // 1. Trapezoidal East rear end wall (e4: V4 -> V0, sloping from garageFrontNY up to garageBackY)
+    const e4Len = Math.hypot(gV0[0] - gV4[0], gV0[1] - gV4[1]);
+    const e4Geo = new THREE.BufferGeometry();
+    e4Geo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          gV4[0], gBaseY, gV4[1],
+          gV4[0], garageFrontNY, gV4[1],
+          gV0[0], garageBackY, gV0[1],
+          gV4[0], gBaseY, gV4[1],
+          gV0[0], garageBackY, gV0[1],
+          gV0[0], gBaseY, gV0[1],
+        ],
+        3
+      )
+    );
+    e4Geo.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute(
+        [
+          0, 0,
+          0, (garageFrontNY - gBaseY) / 3.6,
+          e4Len / 3.6, (garageBackY - gBaseY) / 3.6,
+          0, 0,
+          e4Len / 3.6, (garageBackY - gBaseY) / 3.6,
+          e4Len / 3.6, 0,
+        ],
+        2
+      )
+    );
+    e4Geo.computeVertexNormals();
+    const e4Mesh = new THREE.Mesh(e4Geo, stoneMatDouble);
+    e4Mesh.castShadow = true;
+    e4Mesh.receiveShadow = true;
+    group.add(e4Mesh);
+
+    // 2. Solid concrete garage floor slab covering part7 interior (buried down to y = 8.0)
+    const flShape = new THREE.Shape();
+    part7.exterior.forEach(([x, z], idx) => {
+      if (idx === 0) flShape.moveTo(x, -z);
+      else flShape.lineTo(x, -z);
+    });
+    flShape.closePath();
+    const flGeo = new THREE.ExtrudeGeometry(flShape, { depth: 0.92, bevelEnabled: false });
+    flGeo.rotateX(-Math.PI / 2);
+    const flMesh = new THREE.Mesh(flGeo, materials.c14ConcreteRamp);
+    flMesh.position.y = gFloorY - 0.92;
+    flMesh.receiveShadow = true;
+    group.add(flMesh);
+
+    // 3. Sloped shed roof overhanging North (0.22 m) and West opening (0.24 m) + timber soffit & beams
+    const nDirX = 0.22;
+    const nDirZ = -0.98;
+    const wDirX = -0.965;
+    const wDirZ = -0.26;
+    const rV0 = [gV0[0], garageBackY, gV0[1]];
+    const rV1 = [gV1[0] + wDirX * 0.24, garageBackY, gV1[1] + wDirZ * 0.24];
+    const rV2 = [gV2[0] + wDirX * 0.24 + nDirX * 0.22, garageFrontNY - 0.04, gV2[1] + wDirZ * 0.24 + nDirZ * 0.22];
+    const rV3 = [gV3[0] + nDirX * 0.22, garageFrontNY - 0.04, gV3[1] + nDirZ * 0.22];
+    const rV4 = [gV4[0] + nDirX * 0.22, garageFrontNY - 0.04, gV4[1] + nDirZ * 0.22];
+
+    const addRoofTri = (a, bPt, c) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...bPt, ...c], 3));
+      geo.setAttribute(
+        'uv',
+        new THREE.Float32BufferAttribute([a[0] / 3.2, a[2] / 3.2, bPt[0] / 3.2, bPt[2] / 3.2, c[0] / 3.2, c[2] / 3.2], 2)
+      );
+      geo.computeVertexNormals();
+      const mat = darkRoofMat.clone();
+      mat.side = THREE.DoubleSide;
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    };
+    addRoofTri(rV0, rV2, rV1);
+    addRoofTri(rV0, rV3, rV2);
+    addRoofTri(rV0, rV4, rV3);
+
+    // Dark timber ceiling underside soffit just below shed roof
+    const addSoffitTri = (a, bPt, c) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(
+          [a[0], a[1] - 0.14, a[2], c[0], c[1] - 0.14, c[2], bPt[0], bPt[1] - 0.14, bPt[2]],
+          3
+        )
+      );
+      geo.computeVertexNormals();
+      const soffitMat = materials.darkTimber.clone();
+      soffitMat.side = THREE.DoubleSide;
+      const m = new THREE.Mesh(geo, soffitMat);
+      m.receiveShadow = true;
+      group.add(m);
+    };
+    addSoffitTri(rV0, rV2, rV1);
+    addSoffitTri(rV0, rV3, rV2);
+    addSoffitTri(rV0, rV4, rV3);
+
+    // 4 transverse interior timber ceiling beams spanning from back wall toward North wall
+    for (const t of [0.2, 0.42, 0.64, 0.86]) {
+      const bx0 = gV1[0] + (gV0[0] - gV1[0]) * t;
+      const bz0 = gV1[1] + (gV0[1] - gV1[1]) * t;
+      const bx1 = gV2[0] + (gV3[0] - gV2[0]) * t;
+      const bz1 = gV2[1] + (gV3[1] - gV2[1]) * t;
+      const bLen = Math.hypot(bx1 - bx0, bz1 - bz0);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, bLen), materials.c14TimberLintel);
+      beam.position.set((bx0 + bx1) * 0.5, (garageBackY + garageFrontNY) * 0.5 - 0.22, (bz0 + bz1) * 0.5);
+      beam.lookAt(bx1, garageFrontNY - 0.22, bz1);
+      group.add(beam);
+    }
+
+    // 4. Open West-Northwest garage portal (e1: V1 -> V2): stone piers + sloped concrete lintel + subtle rail
+    const e1Dx = gV2[0] - gV1[0];
+    const e1Dz = gV2[1] - gV1[1];
+    const e1Len = Math.hypot(e1Dx, e1Dz);
+    const e1Yaw = Math.atan2(-(gV1[1] - gV2[1]), gV1[0] - gV2[0]); // local +X -> V1, -X -> V2
+
+    // Left outer stone corner pier at V2 (width 0.52, depth 0.55)
+    const pierLeft = new THREE.Group();
+    pierLeft.position.set(gV2[0] - (e1Dx / e1Len) * 0.26, gFloorY, gV2[1] - (e1Dz / e1Len) * 0.26);
+    pierLeft.rotation.y = e1Yaw;
+    const pLH = garageFrontNY - gFloorY + 0.02;
+    addBox(pierLeft, 0.52, pLH, 0.55, stoneMat, 0, pLH * 0.5, 0, true, true);
+    group.add(pierLeft);
+
+    // Right inner stone jamb pier at V1 (width 0.38, depth 0.48)
+    const pierRight = new THREE.Group();
+    pierRight.position.set(gV1[0] + (e1Dx / e1Len) * 0.19, gFloorY, gV1[1] + (e1Dz / e1Len) * 0.19);
+    pierRight.rotation.y = e1Yaw;
+    const pRH = garageBackY - gFloorY + 0.02;
+    addBox(pierRight, 0.38, pRH, 0.48, stoneMat, 0, pRH * 0.5, 0, true, true);
+    group.add(pierRight);
+
+    // Sloped pale grey-beige concrete/stone lintel fascia beam spanning V1 -> V2
+    const beamGrp = new THREE.Group();
+    beamGrp.position.set((gV1[0] + gV2[0]) * 0.5, 0, (gV1[1] + gV2[1]) * 0.5);
+    beamGrp.rotation.y = e1Yaw;
+    const bShape = new THREE.Shape();
+    bShape.moveTo(-e1Len * 0.5 - 0.14, garageFrontNY - 0.43);
+    bShape.lineTo(e1Len * 0.5 + 0.06, garageBackY - 0.43);
+    bShape.lineTo(e1Len * 0.5 + 0.06, garageBackY);
+    bShape.lineTo(-e1Len * 0.5 - 0.14, garageFrontNY);
+    bShape.closePath();
+    const bGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.30, bevelEnabled: false });
+    const bMesh = new THREE.Mesh(bGeo, materials.c14CutStone);
+    bMesh.position.z = -0.15;
+    bMesh.castShadow = true;
+    bMesh.receiveShadow = true;
+    beamGrp.add(bMesh);
+    group.add(beamGrp);
+
+    // Subtle low dark wrought-iron partition rail beside V1 / under-bridge passage
+    const railGrp = new THREE.Group();
+    railGrp.position.set(gV1[0] + (e1Dx / e1Len) * 0.46, gFloorY, gV1[1] + (e1Dz / e1Len) * 0.46);
+    railGrp.rotation.y = e1Yaw;
+    addBox(railGrp, 0.05, 0.04, 1.08, materials.iron, 0, 0.06, 0.52);
+    addBox(railGrp, 0.05, 0.05, 1.08, materials.iron, 0, 0.96, 0.52);
+    for (let k = 0; k < 5; k++) {
+      addBox(railGrp, 0.024, 0.96, 0.024, materials.iron, 0, 0.48, 0.12 + k * 0.2);
+    }
+    group.add(railGrp);
+
+    // 5. Parked white compact SUV facing nose-in toward East wall (rear visible through e1!)
+    const inX = 0.965;
+    const inZ = 0.260;
+    const carYaw = Math.atan2(inX, inZ);
+    addC14ParkedCar(group, 55.2, gFloorY + 0.02, -23.95, carYaw);
+
+    // 6. Targeted collision polygons for solid garage walls (e2+e3, e4) & parked car
+    const thickWall = (pA, pB, thick = 0.45) => {
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const l = Math.hypot(dx, dz) || 1;
+      const nx = (dz / l) * thick;
+      const nz = (-dx / l) * thick;
+      registerCollisionPoly(collisionPolys, b.id, {
+        exterior: [pA, pB, [pB[0] - nx, pB[1] - nz], [pA[0] - nx, pA[1] - nz]],
+        holes: [],
+      });
+    };
+    thickWall(gV2, gV3);
+    thickWall(gV3, gV4);
+    thickWall(gV4, gV0);
+    // Car footprint box
+    const cRightX = inZ;
+    const cRightZ = -inX;
+    const cCx = 55.2;
+    const cCz = -23.95;
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        [cCx - inX * 2.15 - cRightX * 0.95, cCz - inZ * 2.15 - cRightZ * 0.95],
+        [cCx + inX * 2.15 - cRightX * 0.95, cCz + inZ * 2.15 - cRightZ * 0.95],
+        [cCx + inX * 2.15 + cRightX * 0.95, cCz + inZ * 2.15 + cRightZ * 0.95],
+        [cCx - inX * 2.15 + cRightX * 0.95, cCz - inZ * 2.15 + cRightZ * 0.95],
+      ],
+      holes: [],
+    });
   }
 
   return {
@@ -1944,6 +2427,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     buildingMaxY,
     lanternRefs,
     walkSurfaces,
-    customStyleLabel: 'Arquitectura real modelada en 3D (portada espantabrujas, balcón con rampa, puente de madera, apartamentos, jardín con muro de hiedra y gran árbol)',
+    customStyleLabel:
+      'Arquitectura real modelada en 3D (portada espantabrujas, lado Norte sin cables con garaje abierto y coche, puente de madera, apartamentos y jardín)',
   };
 }
