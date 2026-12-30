@@ -45,9 +45,10 @@ function buildElevGrid(json) {
       const v10 = heights[z0 * cols + x1];
       const v01 = heights[z1 * cols + x0];
       const v11 = heights[z1 * cols + x1];
-      const v0 = v00 + (v10 - v00) * tx;
-      const v1 = v01 + (v11 - v01) * tx;
-      return v0 + (v1 - v0) * tz;
+      if (tx + tz <= 1) {
+        return v00 + (v10 - v00) * tx + (v01 - v00) * tz;
+      }
+      return v11 + (v01 - v11) * (1 - tx) + (v10 - v11) * (1 - tz);
     },
   };
 }

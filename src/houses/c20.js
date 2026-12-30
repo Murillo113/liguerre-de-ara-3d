@@ -726,10 +726,10 @@ export function buildHouseC20(group, b, getElevation, materials, clickableMeshes
       [[61.5, -60.5], [60.79, -52.68], [54.22, -49.05], [53.39, -46.14], [52.88, -43.64]],
       14,
       12,
-      0.06,
+      0.054,
       getElevation,
-      materials.c20PlazaCobble,
-      3.2
+      materials.villageStonePlaza,
+      3.8
     )
   );
   group.add(
@@ -740,10 +740,10 @@ export function buildHouseC20(group, b, getElevation, materials, clickableMeshes
       [[68.5, -50.2], [70.2, -47.1]],
       10,
       4,
-      0.055,
+      0.054,
       getElevation,
-      materials.c20PlazaCobble,
-      3.2
+      materials.villageStonePlaza,
+      3.8
     )
   );
 

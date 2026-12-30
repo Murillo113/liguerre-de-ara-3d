@@ -369,6 +369,7 @@ export function createMaterialLibrary() {
     ...createC26Materials(),
     ...createC27Materials(),
     ...createC10Materials(),
+    ...createVillageGroundMaterials(),
   };
 }
 
@@ -5071,6 +5072,316 @@ function createC10Materials() {
       color: 0xd9cdb8,
       roughness: 0.9,
       metalness: 0.01,
+    }),
+  };
+}
+
+/**
+ * Generates village-wide ground & entrance-plot materials:
+ * - villageStonePlaza: seamless irregular polygonal pale warm-grey limestone flagstones in lime mortar
+ * - villageStoneStreet: matching limestone flagstones with signature central double-row cobble rigola & dusty edges
+ * - entranceShortGrass: fresh mowed short Pyrenean spring pasture grass
+ * - entranceDryStone: mossy rustic Sobrarbe dry-stone wall masonry
+ * - fenceIronMat: dark oxidized charcoal-bronze wrought iron
+ */
+function createVillageGroundMaterials() {
+  const rng = mulberry32(42073);
+  const sz = 512;
+
+  const flagPal = [
+    [188, 184, 174],
+    [202, 197, 186],
+    [176, 173, 164],
+    [195, 188, 175],
+    [168, 167, 161],
+  ];
+
+  // Seamless toroidal jittered-Voronoi polygonal flagstone generator
+  const gridN = 10;
+  const cellW = sz / gridN;
+  const pts = [];
+  for (let gy = 0; gy < gridN; gy++) {
+    for (let gx = 0; gx < gridN; gx++) {
+      const col = flagPal[Math.floor(rng() * flagPal.length)];
+      const sh = 0.94 + rng() * 0.11;
+      pts.push({
+        x: (gx + 0.18 + rng() * 0.64) * cellW,
+        y: (gy + 0.18 + rng() * 0.64) * cellW,
+        r: Math.min(255, Math.round(col[0] * sh)),
+        g: Math.min(255, Math.round(col[1] * sh)),
+        b: Math.min(255, Math.round(col[2] * sh)),
+        bump: Math.round(168 + rng() * 54),
+      });
+    }
+  }
+
+  const plc = makeCanvas(sz, sz);
+  const plb = makeCanvas(sz, sz);
+  const plctx = plc.getContext('2d');
+  const plbctx = plb.getContext('2d');
+  const imgD = plctx.createImageData(sz, sz);
+  const imgB = plbctx.createImageData(sz, sz);
+  const mortarR = 200;
+  const mortarG = 194;
+  const mortarB = 182;
+
+  for (let y = 0; y < sz; y++) {
+    const gy0 = Math.floor(y / cellW);
+    for (let x = 0; x < sz; x++) {
+      const gx0 = Math.floor(x / cellW);
+      let d1 = 1e9;
+      let d2 = 1e9;
+      let best = pts[0];
+      for (let oy = -1; oy <= 1; oy++) {
+        const ny = (gy0 + oy + gridN) % gridN;
+        for (let ox = -1; ox <= 1; ox++) {
+          const nx = (gx0 + ox + gridN) % gridN;
+          const p = pts[ny * gridN + nx];
+          let dx = x - p.x;
+          let dy = y - p.y;
+          if (dx > sz * 0.5) dx -= sz;
+          else if (dx < -sz * 0.5) dx += sz;
+          if (dy > sz * 0.5) dy -= sz;
+          else if (dy < -sz * 0.5) dy += sz;
+          const d = Math.hypot(dx, dy);
+          if (d < d1) {
+            d2 = d1;
+            d1 = d;
+            best = p;
+          } else if (d < d2) {
+            d2 = d;
+          }
+        }
+      }
+      const edge = d2 - d1;
+      const grain = (((x * 374761393 + y * 668265263) ^ (x * y)) & 255) / 255 - 0.5;
+      let r, g, b, bv;
+      if (edge < 2.9) {
+        const mg = grain * 14;
+        r = mortarR + mg;
+        g = mortarG + mg;
+        b = mortarB + mg;
+        bv = 68 + grain * 18;
+      } else {
+        const bev = edge < 7.5 ? 0.9 + ((edge - 2.9) / 4.6) * 0.1 : 1.0;
+        const sg = grain * 16;
+        r = best.r * bev + sg;
+        g = best.g * bev + sg;
+        b = best.b * bev + sg;
+        bv = best.bump * bev + grain * 20;
+      }
+      const idx = (y * sz + x) * 4;
+      imgD.data[idx] = Math.min(255, Math.max(0, Math.round(r)));
+      imgD.data[idx + 1] = Math.min(255, Math.max(0, Math.round(g)));
+      imgD.data[idx + 2] = Math.min(255, Math.max(0, Math.round(b)));
+      imgD.data[idx + 3] = 255;
+      const bi = Math.min(255, Math.max(0, Math.round(bv)));
+      imgB.data[idx] = bi;
+      imgB.data[idx + 1] = bi;
+      imgB.data[idx + 2] = bi;
+      imgB.data[idx + 3] = 255;
+    }
+  }
+  plctx.putImageData(imgD, 0, 0);
+  plbctx.putImageData(imgB, 0, 0);
+
+  // Occasional subtle pale dust / faint moss specks in mortar joints
+  for (let i = 0; i < 45; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const cr = 18 + rng() * 44;
+    const grad = plctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
+    grad.addColorStop(
+      0,
+      rng() > 0.4 ? 'rgba(202,196,184,0.12)' : 'rgba(116,120,96,0.08)'
+    );
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    plctx.fillStyle = grad;
+    plctx.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
+  }
+
+  const plazaMap = configureRepeat(new THREE.CanvasTexture(plc), true);
+  const plazaBump = configureRepeat(new THREE.CanvasTexture(plb), false);
+
+  // 2. Street texture: clone plaza flagstones + central double-row cobble drainage channel (rigola)
+  const stc = makeCanvas(sz, sz);
+  const stb = makeCanvas(sz, sz);
+  const stctx = stc.getContext('2d');
+  const stbctx = stb.getContext('2d');
+  stctx.drawImage(plc, 0, 0);
+  stbctx.drawImage(plb, 0, 0);
+
+  // Central recessed mortar channel bed across u in [0.44, 0.56]
+  const chX0 = Math.round(sz * 0.44);
+  const chW = Math.round(sz * 0.12);
+  stctx.fillStyle = '#aba496';
+  stctx.fillRect(chX0, 0, chW, sz);
+  stbctx.fillStyle = '#585858';
+  stbctx.fillRect(chX0, 0, chW, sz);
+
+  // Double-row rectangular limestone sett cobbles flanking center crease u = 0.50
+  const settRows = 16;
+  const settH = sz / settRows;
+  const colW = (chW - 10) * 0.5;
+  for (let row = 0; row < settRows; row++) {
+    const sy = row * settH + 2;
+    for (let side = 0; side < 2; side++) {
+      const sx = chX0 + 3 + side * (colW + 4) + (rng() - 0.5) * 2.4;
+      const col = flagPal[Math.floor(rng() * flagPal.length)];
+      const sh = 0.92 + rng() * 0.14;
+      const rr = Math.round(col[0] * sh);
+      const gg = Math.round(col[1] * sh);
+      const bb = Math.round(col[2] * sh);
+      stctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+      stctx.beginPath();
+      stctx.roundRect(sx, sy, colW, settH - 4, 4);
+      stctx.fill();
+      const bv = Math.round(160 + rng() * 45);
+      stbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      stbctx.beginPath();
+      stbctx.roundRect(sx, sy, colW, settH - 4, 4);
+      stbctx.fill();
+    }
+  }
+  // Subtle recessed center gutter crease & outer edge kerb shadow
+  stctx.fillStyle = 'rgba(92,86,76,0.28)';
+  stctx.fillRect(Math.round(sz * 0.5) - 1, 0, 3, sz);
+  stctx.fillStyle = 'rgba(96,90,80,0.18)';
+  stctx.fillRect(chX0 - 1, 0, 2, sz);
+  stctx.fillRect(chX0 + chW - 1, 0, 2, sz);
+
+  // Subtle dusty edge feather shading at u < 0.05 & u > 0.95
+  const edgeL = stctx.createLinearGradient(0, 0, sz * 0.065, 0);
+  edgeL.addColorStop(0, 'rgba(132,126,112,0.42)');
+  edgeL.addColorStop(1, 'rgba(132,126,112,0)');
+  stctx.fillStyle = edgeL;
+  stctx.fillRect(0, 0, sz * 0.065, sz);
+  const edgeR = stctx.createLinearGradient(sz, 0, sz * 0.935, 0);
+  edgeR.addColorStop(0, 'rgba(132,126,112,0.42)');
+  edgeR.addColorStop(1, 'rgba(132,126,112,0)');
+  stctx.fillStyle = edgeR;
+  stctx.fillRect(sz * 0.935, 0, sz * 0.065, sz);
+
+  const streetMap = configureRepeat(new THREE.CanvasTexture(stc), true);
+  streetMap.wrapS = THREE.ClampToEdgeWrapping;
+  streetMap.wrapT = THREE.RepeatWrapping;
+  const streetBump = configureRepeat(new THREE.CanvasTexture(stb), false);
+  streetBump.wrapS = THREE.ClampToEdgeWrapping;
+  streetBump.wrapT = THREE.RepeatWrapping;
+
+  // 3. Fresh mowed short Pyrenean spring pasture grass for entrance meadow
+  const sgc = makeCanvas(sz, sz);
+  const sgb = makeCanvas(sz, sz);
+  const sgctx = sgc.getContext('2d');
+  const sgbctx = sgb.getContext('2d');
+  sgctx.fillStyle = '#5e8e30';
+  sgctx.fillRect(0, 0, sz, sz);
+  sgbctx.fillStyle = '#808080';
+  sgbctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const cr = 32 + rng() * 88;
+    const g = sgctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
+    g.addColorStop(
+      0,
+      rng() > 0.45 ? 'rgba(116,162,56,0.22)' : 'rgba(72,112,34,0.20)'
+    );
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    sgctx.fillStyle = g;
+    sgctx.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
+  }
+  for (let i = 0; i < 9000; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const t = rng();
+    sgctx.fillStyle =
+      t > 0.56
+        ? 'rgba(136,178,66,0.34)'
+        : t > 0.16
+        ? 'rgba(74,116,36,0.34)'
+        : 'rgba(154,166,80,0.22)';
+    sgctx.fillRect(gx, gy, 1.4, 2.2 + rng() * 2.4);
+    const bv = Math.round(108 + rng() * 44);
+    sgbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    sgbctx.fillRect(gx, gy, 1.5, 2.5);
+  }
+  for (let i = 0; i < 36; i++) {
+    sgctx.fillStyle = rng() > 0.25 ? 'rgba(238,214,82,0.75)' : 'rgba(244,242,232,0.7)';
+    sgctx.beginPath();
+    sgctx.arc(rng() * sz, rng() * sz, 1.4 + rng() * 1.1, 0, Math.PI * 2);
+    sgctx.fill();
+  }
+  const shortGrassMap = configureRepeat(new THREE.CanvasTexture(sgc), true);
+  const shortGrassBump = configureRepeat(new THREE.CanvasTexture(sgb), false);
+
+  // 4. Rustic mossy Sobrarbe dry-stone rubble for West entrance meadow boundary wall
+  const entranceDryStone = generateStonePair(
+    42099,
+    {
+      mortar: '#6e685c',
+      stones: [
+        [162, 156, 144],
+        [148, 143, 132],
+        [174, 166, 150],
+        [136, 132, 122],
+        [156, 148, 134],
+      ],
+    },
+    { rows: 11, gap: 2.8, ashlar: false }
+  );
+  {
+    const ec = entranceDryStone.map.image;
+    const ectx = ec.getContext('2d');
+    for (let i = 0; i < 170; i++) {
+      ectx.fillStyle =
+        rng() > 0.35 ? 'rgba(104,132,62,0.26)' : 'rgba(154,148,118,0.16)';
+      ectx.beginPath();
+      ectx.arc(rng() * sz, rng() * sz, 3 + rng() * 9, 0, Math.PI * 2);
+      ectx.fill();
+    }
+    entranceDryStone.map.needsUpdate = true;
+  }
+
+  return {
+    villageStoneStreet: new THREE.MeshStandardMaterial({
+      map: streetMap,
+      bumpMap: streetBump,
+      bumpScale: 0.055,
+      roughness: 0.92,
+      metalness: 0.01,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      side: THREE.DoubleSide,
+    }),
+    villageStonePlaza: new THREE.MeshStandardMaterial({
+      map: plazaMap,
+      bumpMap: plazaBump,
+      bumpScale: 0.05,
+      roughness: 0.93,
+      metalness: 0.01,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      side: THREE.DoubleSide,
+    }),
+    entranceShortGrass: new THREE.MeshStandardMaterial({
+      map: shortGrassMap,
+      bumpMap: shortGrassBump,
+      bumpScale: 0.04,
+      roughness: 0.96,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    }),
+    entranceDryStone,
+    fenceIronMat: new THREE.MeshStandardMaterial({
+      color: 0x56524b,
+      roughness: 0.62,
+      metalness: 0.25,
     }),
   };
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createMaterialLibrary, createPhotoFacadeMaterial } from './textures.js';
 import { createTerrain } from './terrain.js';
 import { buildVillageBuildings } from './buildings.js';
+import { buildVillageStreetsAndEntrancePlot } from './streets.js';
 import { buildVegetationAndProps } from './vegetation.js';
 import { createExplorerController } from './controls.js';
 import { createPyreneanHiker } from './character.js';
@@ -249,6 +250,8 @@ async function init() {
   ui.setProgress(82, 'Levantando casas tradicionales e Iglesia de la Asunción…');
   buildingsApi = buildVillageBuildings(scene, villageData, terrain.getElevation, materials);
 
+  buildVillageStreetsAndEntrancePlot(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
+
   ui.setProgress(92, 'Plantando pinares y quejigales reales…');
   vegApi = buildVegetationAndProps(scene, villageData, terrain.getElevation, buildingsApi.isBlocked);
   applyTimePreset('morning');
@@ -419,6 +422,9 @@ async function init() {
     setMode(mode) {
       explorer.setMode(mode);
       ui.setModeActive(explorer.state.mode);
+    },
+    teleport(x, z, yaw = null, pitch = null, forceWalk = false) {
+      explorer.teleport(x, z, yaw, pitch, forceWalk);
     },
     getState() {
       return {

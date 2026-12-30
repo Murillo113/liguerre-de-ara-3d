@@ -34,7 +34,9 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
   scene.add(group);
 
   const trees = (villageData.trees || []).filter(
-    (t) => Math.hypot(t.x - 71.5, t.z - 3.5) >= 10.5
+    (t) =>
+      Math.hypot(t.x - 71.5, t.z - 3.5) >= 10.5 &&
+      !(t.x >= -55 && t.x <= -24 && t.z >= -10 && t.z <= 16)
   );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);
@@ -212,18 +214,13 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
     placedLamps.push([lx, lz]);
   }
 
-  // 4. Charming wooden entrance signpost near spawn
-  const sp = villageData.spawn;
-  const signOffsets = [
-    [3.0, -4.5],
-    [-3.2, -4.0],
-    [3.8, 3.0],
-    [-3.8, 3.0],
+  // 4. Charming wooden entrance signpost at outer village approach (West of C-15, outside meadow)
+  const signCandidates = [
+    [-64.5, 16.8],
+    [-61.5, 18.2],
   ];
   let signPos = null;
-  for (const [ox, oz] of signOffsets) {
-    const tx = sp.x + ox;
-    const tz = sp.z + oz;
+  for (const [tx, tz] of signCandidates) {
     if (!isBlocked(tx, tz, 1.2)) {
       signPos = [tx, tz];
       break;
@@ -234,7 +231,7 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
     const sy = getElevation(sx, sz);
     const sGroup = new THREE.Group();
     sGroup.position.set(sx, sy, sz);
-    sGroup.rotation.y = sp.yaw + Math.PI * 0.12;
+    sGroup.rotation.y = -Math.PI * 0.42;
 
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x4b3524, roughness: 0.9 });
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.0, 8), woodMat);

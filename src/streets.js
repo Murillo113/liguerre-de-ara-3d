@@ -1,0 +1,867 @@
+import * as THREE from 'three';
+import { registerCollisionPoly } from './houses/helpers.js';
+
+function samplePolyline(pts, t) {
+  const ct = Math.max(0, Math.min(1, t));
+  if (pts.length === 1) return [pts[0][0], pts[0][1]];
+  const segLens = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    segLens.push(l);
+    total += l;
+  }
+  const target = ct * total;
+  let acc = 0;
+  for (let i = 0; i < segLens.length; i++) {
+    if (acc + segLens[i] >= target || i === segLens.length - 1) {
+      const f = segLens[i] > 1e-6 ? (target - acc) / segLens[i] : 0;
+      return [
+        pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f,
+        pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f,
+      ];
+    }
+    acc += segLens[i];
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
+}
+
+/**
+ * Densifies a polyline of waypoints `[x, z, ...extra]` using a Catmull-Rom spline
+ * resampled at approximately `spacing` world meters by arc length.
+ */
+function sampleCatmullRom(waypoints, spacing = 1.1) {
+  if (waypoints.length < 2) return waypoints.slice();
+  const dims = waypoints[0].length;
+  const dense = [];
+  const subPerSeg = 12;
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const p0 = waypoints[Math.max(0, i - 1)];
+    const p1 = waypoints[i];
+    const p2 = waypoints[i + 1];
+    const p3 = waypoints[Math.min(waypoints.length - 1, i + 2)];
+    for (let s = 0; s < subPerSeg; s++) {
+      const t = s / subPerSeg;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const out = new Array(dims);
+      for (let d = 0; d < dims; d++) {
+        out[d] =
+          0.5 *
+          (2 * p1[d] +
+            (-p0[d] + p2[d]) * t +
+            (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 +
+            (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3);
+      }
+      dense.push(out);
+    }
+  }
+  dense.push(waypoints[waypoints.length - 1].slice());
+
+  // Compute cumulative arc length in (x, z)
+  const arc = [0];
+  for (let i = 1; i < dense.length; i++) {
+    arc.push(arc[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
+  }
+  const totalLen = arc[arc.length - 1];
+  const count = Math.max(2, Math.round(totalLen / spacing));
+  const result = [];
+  let cursor = 0;
+  for (let k = 0; k <= count; k++) {
+    const target = (k / count) * totalLen;
+    while (cursor < arc.length - 2 && arc[cursor + 1] < target) cursor++;
+    const segL = Math.max(1e-6, arc[cursor + 1] - arc[cursor]);
+    const f = Math.max(0, Math.min(1, (target - arc[cursor]) / segL));
+    const out = new Array(dims);
+    for (let d = 0; d < dims; d++) {
+      out[d] = dense[cursor][d] + (dense[cursor + 1][d] - dense[cursor][d]) * f;
+    }
+    result.push({ vals: out, arcLen: target });
+  }
+  return result;
+}
+
+/**
+ * Terrain-conforming stone street ribbon following `[x, z, hwL, hwR]` waypoints.
+ * Left normal (-dz, +dx) is CCW +90deg? Check in XZ (East=+X, South=+Z):
+ * For tangent (+1, 0) pointing East: North (LEFT) is (0, -1) = (dz, -dx).
+ */
+function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
+  const spacing = options.spacing ?? 1.1;
+  const crossSegs = options.crossSegs ?? 6;
+  const yOffset = options.yOffset ?? 0.068;
+  const edgeDrop = options.edgeDrop ?? 0.026;
+  const vTile = options.vTile ?? 4.6;
+
+  const samples = sampleCatmullRom(waypoints, spacing);
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let j = 0; j < samples.length; j++) {
+    const prev = samples[Math.max(0, j - 1)].vals;
+    const next = samples[Math.min(samples.length - 1, j + 1)].vals;
+    const tx = next[0] - prev[0];
+    const tz = next[1] - prev[1];
+    const tl = Math.hypot(tx, tz) || 1;
+    // Left perpendicular when walking along tangent (tx, tz) in screen XZ (+X East, +Z South)
+    const lx = tz / tl;
+    const lz = -tx / tl;
+    const cur = samples[j].vals;
+    const hwL = Math.max(0.5, cur[2]);
+    const hwR = Math.max(0.5, cur[3]);
+    const vCoord = samples[j].arcLen / vTile;
+
+    for (let i = 0; i <= crossSegs; i++) {
+      const u = i / crossSegs; // 0 = left edge, 1 = right edge
+      const off = u <= 0.5 ? -hwL * (1 - u * 2) : hwR * ((u - 0.5) * 2);
+      const wx = cur[0] - lx * off;
+      const wz = cur[1] - lz * off;
+      // u=0 -> -hwL -> +lx*hwL (LEFT edge), wait: check off sign!
+      // When u=0, off = -hwL, so wx = cur[0] + lx*hwL (LEFT). When u=1, off = +hwR, wx = cur[0] - lx*hwR (RIGHT).
+      const edgeT = Math.min(u, 1 - u) * 2; // 0 at outer edges, 1 at center
+      const feather = edgeDrop * (1 - Math.min(1, edgeT * 2.2));
+      const wy = getElevation(wx, wz) + yOffset - feather;
+      verts.push(wx, wy, wz);
+      uvs.push(u, vCoord);
+    }
+  }
+
+  const stride = crossSegs + 1;
+  for (let j = 0; j < samples.length - 1; j++) {
+    for (let i = 0; i < crossSegs; i++) {
+      const i00 = j * stride + i;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      // Ensure upward +Y normal winding per quad
+      const ax = verts[i10 * 3] - verts[i00 * 3];
+      const az = verts[i10 * 3 + 2] - verts[i00 * 3 + 2];
+      const bx = verts[i01 * 3] - verts[i00 * 3];
+      const bz = verts[i01 * 3 + 2] - verts[i00 * 3 + 2];
+      const crossY = bz * ax - bx * az;
+      if (crossY >= 0) {
+        indices.push(i00, i01, i11, i00, i11, i10);
+      } else {
+        indices.push(i00, i11, i01, i00, i10, i11);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+/**
+ * Terrain-conforming Coons patch across four boundary polylines with guaranteed +Y normals.
+ */
+function buildCoonsTerrainSheet(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOffsetFn, getElevation, mat, uvScale) {
+  const c00 = topPoly[0];
+  const c10 = topPoly[topPoly.length - 1];
+  const c01 = botPoly[0];
+  const c11 = botPoly[botPoly.length - 1];
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let j = 0; j <= nz; j++) {
+    const v = j / nz;
+    const lv = samplePolyline(leftPoly, v);
+    const rv = samplePolyline(rightPoly, v);
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const tu = samplePolyline(topPoly, u);
+      const bu = samplePolyline(botPoly, u);
+      const x =
+        (1 - v) * tu[0] +
+        v * bu[0] +
+        (1 - u) * lv[0] +
+        u * rv[0] -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+      const z =
+        (1 - v) * tu[1] +
+        v * bu[1] +
+        (1 - u) * lv[1] +
+        u * rv[1] -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
+      const off = typeof yOffsetFn === 'function' ? yOffsetFn(u, v, x, z) : yOffsetFn;
+      verts.push(x, getElevation(x, z) + off, z);
+      uvs.push(x / uvScale, z / uvScale);
+    }
+  }
+
+  const stride = nx + 1;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const i00 = j * stride + i;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      const ax = verts[i10 * 3] - verts[i00 * 3];
+      const az = verts[i10 * 3 + 2] - verts[i00 * 3 + 2];
+      const bx = verts[i01 * 3] - verts[i00 * 3];
+      const bz = verts[i01 * 3 + 2] - verts[i00 * 3 + 2];
+      const crossY = bz * ax - bx * az;
+      if (crossY >= 0) {
+        indices.push(i00, i01, i11, i00, i11, i10);
+      } else {
+        indices.push(i00, i11, i01, i00, i10, i11);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+/**
+ * Adds a terrain-following rustic dry-stone boundary wall (murete de piedra seca)
+ * with subtle mossy stone cap and solid collision strips.
+ */
+function addDryStoneWall(group, pts, hStart, hEnd, thickness, buryDepth, wallMat, capMat, getElevation, collisionPolys, buildingId = 'ENT-WALL') {
+  const halfT = thickness * 0.5;
+  const tileM = 2.2;
+  const verts = [];
+  const uvs = [];
+  const capVerts = [];
+  const capUvs = [];
+
+  const pushQuad = (vArr, uArr, a, b, c, d, u0, v0, u1, v1) => {
+    vArr.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uArr.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
+  let totalLen = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    totalLen += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  }
+  let acc = 0;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const pA = pts[i];
+    const pB = pts[i + 1];
+    const dx = pB[0] - pA[0];
+    const dz = pB[1] - pA[1];
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.05) continue;
+    const nx = -dz / segLen;
+    const nz = dx / segLen;
+    const steps = Math.max(2, Math.ceil(segLen / 1.4));
+
+    for (let s = 0; s < steps; s++) {
+      const f0 = s / steps;
+      const f1 = (s + 1) / steps;
+      const d0 = acc + f0 * segLen;
+      const d1 = acc + f1 * segLen;
+      const h0 = hStart + (hEnd - hStart) * (d0 / totalLen);
+      const h1 = hStart + (hEnd - hStart) * (d1 / totalLen);
+      const x0 = pA[0] + dx * f0;
+      const z0 = pA[1] + dz * f0;
+      const x1 = pA[0] + dx * f1;
+      const z1 = pA[1] + dz * f1;
+      const g0 = getElevation(x0, z0);
+      const g1 = getElevation(x1, z1);
+      const t0 = g0 + h0;
+      const t1 = g1 + h1;
+      const b0 = g0 - buryDepth;
+      const b1 = g1 - buryDepth;
+      const u0 = d0 / tileM;
+      const u1 = d1 / tileM;
+      const vt0 = (t0 - b0) / tileM;
+      const vt1 = (t1 - b1) / tileM;
+
+      const f0x = x0 + nx * halfT, f0z = z0 + nz * halfT;
+      const f1x = x1 + nx * halfT, f1z = z1 + nz * halfT;
+      const b0x = x0 - nx * halfT, b0z = z0 - nz * halfT;
+      const b1x = x1 - nx * halfT, b1z = z1 - nz * halfT;
+
+      pushQuad(verts, uvs, [f0x, b0, f0z], [f1x, b1, f1z], [f1x, t1, f1z], [f0x, t0, f0z], u0, 0, u1, vt1);
+      pushQuad(verts, uvs, [b1x, b1, b1z], [b0x, b0, b0z], [b0x, t0, b0z], [b1x, t1, b1z], u1, 0, u0, vt0);
+
+      // Irregular rustic flat stone cap
+      const ct = 0.06;
+      const cf0x = x0 + nx * (halfT + 0.015), cf0z = z0 + nz * (halfT + 0.015);
+      const cf1x = x1 + nx * (halfT + 0.015), cf1z = z1 + nz * (halfT + 0.015);
+      const cb0x = x0 - nx * (halfT + 0.015), cb0z = z0 - nz * (halfT + 0.015);
+      const cb1x = x1 - nx * (halfT + 0.015), cb1z = z1 - nz * (halfT + 0.015);
+      pushQuad(capVerts, capUvs, [cf0x, t0 + ct, cf0z], [cf1x, t1 + ct, cf1z], [cb1x, t1 + ct, cb1z], [cb0x, t0 + ct, cb0z], u0, 0, u1, 0.35);
+      pushQuad(capVerts, capUvs, [cf0x, t0, cf0z], [cf1x, t1, cf1z], [cf1x, t1 + ct, cf1z], [cf0x, t0 + ct, cf0z], u0, 0, u1, 0.12);
+      pushQuad(capVerts, capUvs, [cb1x, t1, cb1z], [cb0x, t0, cb0z], [cb0x, t0 + ct, cb0z], [cb1x, t1 + ct, cb1z], u0, 0, u1, 0.12);
+    }
+
+    const cHalf = halfT + 0.06;
+    registerCollisionPoly(collisionPolys, buildingId, {
+      exterior: [
+        [pA[0] + nx * cHalf, pA[1] + nz * cHalf],
+        [pB[0] + nx * cHalf, pB[1] + nz * cHalf],
+        [pB[0] - nx * cHalf, pB[1] - nz * cHalf],
+        [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
+      ],
+      holes: [],
+    });
+    acc += segLen;
+  }
+
+  // End caps
+  for (const [endPt, nextPt, sign] of [[pts[0], pts[1], -1], [pts[pts.length - 1], pts[pts.length - 2], 1]]) {
+    const dx = nextPt[0] - endPt[0];
+    const dz = nextPt[1] - endPt[1];
+    const l = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / l) * halfT * sign;
+    const nz = (dx / l) * halfT * sign;
+    const gy = getElevation(endPt[0], endPt[1]);
+    const h = sign < 0 ? hStart : hEnd;
+    pushQuad(
+      verts,
+      uvs,
+      [endPt[0] - nx, gy - buryDepth, endPt[1] - nz],
+      [endPt[0] + nx, gy - buryDepth, endPt[1] + nz],
+      [endPt[0] + nx, gy + h, endPt[1] + nz],
+      [endPt[0] - nx, gy + h, endPt[1] - nz],
+      0, 0, 0.3, 0.8
+    );
+  }
+
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  wGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  wGeo.computeVertexNormals();
+  const wMesh = new THREE.Mesh(wGeo, wallMat);
+  wMesh.castShadow = true;
+  wMesh.receiveShadow = true;
+  group.add(wMesh);
+
+  const cGeo = new THREE.BufferGeometry();
+  cGeo.setAttribute('position', new THREE.Float32BufferAttribute(capVerts, 3));
+  cGeo.setAttribute('uv', new THREE.Float32BufferAttribute(capUvs, 2));
+  cGeo.computeVertexNormals();
+  const cMesh = new THREE.Mesh(cGeo, capMat);
+  cMesh.castShadow = true;
+  cMesh.receiveShadow = true;
+  group.add(cMesh);
+}
+
+/**
+ * Adds a curved dark wrought-iron vertical-bar fence (vallado metálico) along the entrance meadow,
+ * matching image_2.png, image_3.png, and image_4.png:
+ * - ~2.3 m Catmull-Rom bays with sloped top/bottom rails & buried square steel posts
+ * - Instanced closely spaced vertical pickets (~0.13 m spacing)
+ * - Instanced decorative mid-bay double-C/S-scroll rings
+ * - Subtle low concrete/stone ground footing ribbon & collision strips
+ */
+function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat, collisionPolys) {
+  const bayNodes = sampleCatmullRom(fencePts, 2.3);
+  const railTopH = 1.06;
+  const railBotH = 0.14;
+  const postGeo = new THREE.BoxGeometry(0.046, 1.28, 0.046);
+  const picketMatrices = [];
+  const scrollMatrices = [];
+  const dummy = new THREE.Object3D();
+
+  const footVerts = [];
+  const footUvs = [];
+  const pushQuad = (a, b, c, d, u0, v0, u1, v1) => {
+    footVerts.push(...a, ...b, ...c, ...a, ...c, ...d);
+    footUvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
+  for (let i = 0; i < bayNodes.length; i++) {
+    const [px, pz] = bayNodes[i].vals;
+    const py = getElevation(px, pz);
+    const post = new THREE.Mesh(postGeo, fenceMat);
+    post.position.set(px, py + 0.44, pz); // bottom at py - 0.20, top at py + 1.08
+    post.castShadow = true;
+    group.add(post);
+
+    if (i === bayNodes.length - 1) break;
+
+    const [qx, qz] = bayNodes[i + 1].vals;
+    const qy = getElevation(qx, qz);
+    const dx = qx - px;
+    const dz = qz - pz;
+    const dy = qy - py;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.15) continue;
+    const yaw = Math.atan2(-dz, dx);
+    const slopeLen = Math.hypot(segLen, dy);
+    const slopeAng = Math.atan2(dy, segLen);
+
+    // Sloped top & bottom horizontal iron rails
+    for (const rH of [railTopH, railBotH]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.04, 0.032, 0.038), fenceMat);
+      rail.position.set((px + qx) * 0.5, (py + qy) * 0.5 + rH, (pz + qz) * 0.5);
+      rail.rotation.order = 'YXZ';
+      rail.rotation.y = yaw;
+      rail.rotation.z = slopeAng;
+      rail.castShadow = true;
+      group.add(rail);
+    }
+
+    // Subtle narrow stone/concrete base curb along ground footing
+    const nx = (-dz / segLen) * 0.08;
+    const nz = (dx / segLen) * 0.08;
+    const fTopA = py + 0.085;
+    const fTopB = qy + 0.085;
+    const fBotA = py - 0.14;
+    const fBotB = qy - 0.14;
+    pushQuad([px + nx, fBotA, pz + nz], [qx + nx, fBotB, qz + nz], [qx + nx, fTopB, qz + nz], [px + nx, fTopA, pz + nz], 0, 0, segLen / 2, 0.18);
+    pushQuad([qx - nx, fBotB, qz - nz], [px - nx, fBotA, pz - nz], [px - nx, fTopA, pz - nz], [qx - nx, fTopB, qz - nz], 0, 0, segLen / 2, 0.18);
+    pushQuad([px + nx, fTopA, pz + nz], [qx + nx, fTopB, qz + nz], [qx - nx, fTopB, qz - nz], [px - nx, fTopA, pz - nz], 0, 0, segLen / 2, 0.12);
+
+    // Vertical slender iron pickets spaced ~0.13 m (batched in one InstancedMesh)
+    const picketCount = Math.max(2, Math.floor(segLen / 0.13));
+    for (let p = 1; p < picketCount; p++) {
+      const f = p / picketCount;
+      const vx = px + dx * f;
+      const vz = pz + dz * f;
+      const vy = py + dy * f;
+      dummy.position.set(vx, vy + (railBotH + railTopH) * 0.5, vz);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      picketMatrices.push(dummy.matrix.clone());
+    }
+
+    // Double-C / S-scroll wrought-iron filigree ornament centered in each bay
+    const midX = (px + qx) * 0.5;
+    const midZ = (pz + qz) * 0.5;
+    const midY = (py + qy) * 0.5 + 0.56;
+    for (const sOff of [-0.052, 0.052]) {
+      const rx = midX + (dx / segLen) * sOff;
+      const rz = midZ + (dz / segLen) * sOff;
+      dummy.position.set(rx, midY + (sOff > 0 ? 0.04 : -0.04), rz);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      scrollMatrices.push(dummy.matrix.clone());
+    }
+
+    // Thin collision strip (0.30 m wide)
+    const cNx = (-dz / segLen) * 0.15;
+    const cNz = (dx / segLen) * 0.15;
+    registerCollisionPoly(collisionPolys, 'ENT-FENCE', {
+      exterior: [
+        [px + cNx, pz + cNz],
+        [qx + cNx, qz + cNz],
+        [qx - cNx, qz - cNz],
+        [px - cNx, pz - cNz],
+      ],
+      holes: [],
+    });
+  }
+
+  // Footing curb mesh
+  const fGeo = new THREE.BufferGeometry();
+  fGeo.setAttribute('position', new THREE.Float32BufferAttribute(footVerts, 3));
+  fGeo.setAttribute('uv', new THREE.Float32BufferAttribute(footUvs, 2));
+  fGeo.computeVertexNormals();
+  const fMesh = new THREE.Mesh(fGeo, footingMat);
+  fMesh.receiveShadow = true;
+  group.add(fMesh);
+
+  // One InstancedMesh for all vertical pickets
+  const picketGeo = new THREE.BoxGeometry(0.016, 0.94, 0.016);
+  const picketInst = new THREE.InstancedMesh(picketGeo, fenceMat, picketMatrices.length);
+  picketInst.castShadow = true;
+  picketMatrices.forEach((m, idx) => picketInst.setMatrixAt(idx, m));
+  picketInst.instanceMatrix.needsUpdate = true;
+  group.add(picketInst);
+
+  // One InstancedMesh for all decorative bay scroll rings
+  const scrollGeo = new THREE.TorusGeometry(0.055, 0.009, 6, 12);
+  const scrollInst = new THREE.InstancedMesh(scrollGeo, fenceMat, scrollMatrices.length);
+  scrollMatrices.forEach((m, idx) => scrollInst.setMatrixAt(idx, m));
+  scrollInst.instanceMatrix.needsUpdate = true;
+  group.add(scrollInst);
+}
+
+/**
+ * Builds the fenced short-grass entrance meadow (finca de la entrada) and the
+ * village-wide Pyrenean limestone flagstone streets (with central cobble rigola) and plazas.
+ */
+export function buildVillageStreetsAndEntrancePlot(scene, getElevation, materials, collisionPolys) {
+  const group = new THREE.Group();
+  group.name = 'village_streets_and_entrance';
+  scene.add(group);
+
+  // =========================================================================
+  // 1. ENTRANCE SHORT-GRASS MEADOW PLOT, WROUGHT-IRON FENCE & WEST DRY-STONE WALL
+  // =========================================================================
+  const fenceBorder = [
+    [-53.2, 12.6],
+    [-45.0, 13.4],
+    [-36.5, 14.0],
+    [-29.0, 14.2],
+    [-23.5, 13.1],
+    [-18.5, 10.5],
+    [-13.5, 7.0],
+    [-8.5, 3.3],
+    [-4.0, -1.8],
+  ];
+  const westWallBorder = [
+    [-53.2, 12.6],
+    [-51.8, 7.2],
+    [-49.8, 0.5],
+    [-47.8, -6.2],
+    [-45.8, -13.0],
+  ];
+  const northBarnBorder = [
+    [-45.8, -13.0],
+    [-36.0, -14.5],
+    [-26.5, -15.2],
+    [-21.2, -7.6],
+    [-11.8, -4.8],
+    [-3.6, -2.5],
+  ];
+  const eastCornerBorder = [
+    [-3.6, -2.5],
+    [-4.0, -1.8],
+  ];
+
+  // Short-grass mowed meadow Coons patch (40 x 28, no tall grass tufts!)
+  const meadowMesh = buildCoonsTerrainSheet(
+    northBarnBorder,
+    fenceBorder,
+    westWallBorder.slice().reverse(),
+    eastCornerBorder,
+    40,
+    28,
+    (u, v) => {
+      const wFade = Math.min(1, u * 5.0);
+      const nFade = Math.min(1, v * 5.0);
+      const sFade = 1 - Math.max(0, (v - 0.86) / 0.14) * 0.42;
+      return (0.026 + 0.032 * Math.min(wFade, nFade)) * sFade;
+    },
+    getElevation,
+    materials.entranceShortGrass,
+    4.5
+  );
+  meadowMesh.name = 'entrance_short_grass';
+  group.add(meadowMesh);
+
+  // Low rustic mossy dry-stone wall along West border (foreground-left of image_3.png)
+  const dryStoneMat = new THREE.MeshStandardMaterial({
+    map: materials.entranceDryStone.map,
+    bumpMap: materials.entranceDryStone.bumpMap,
+    bumpScale: 0.14,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  const footingMat = new THREE.MeshStandardMaterial({
+    color: 0x9b9588,
+    roughness: 0.95,
+    metalness: 0.01,
+  });
+  addDryStoneWall(
+    group,
+    westWallBorder,
+    0.78,
+    0.68,
+    0.5,
+    1.8,
+    dryStoneMat,
+    dryStoneMat,
+    getElevation,
+    collisionPolys,
+    'ENT-WALL'
+  );
+
+  // Wrought-iron vertical-bar fence with bay scroll ornaments along South/East road border
+  addWroughtIronFence(group, fenceBorder, getElevation, materials.fenceIronMat, footingMat, collisionPolys);
+
+  // =========================================================================
+  // 2. STONE PLAZAS (borderless pale limestone flagstones, yOffset = +0.054)
+  // =========================================================================
+  const plazaMat = materials.villageStonePlaza;
+
+  // Plaza Central (between C-02 SE, C-01 North, C-03 North & C-08 West)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-4.5, -2.5], [15.5, -3.5]],
+      [[-6.0, 9.8], [17.0, 8.2]],
+      [[-4.5, -2.5], [-6.0, 9.8]],
+      [[15.5, -3.5], [17.0, 8.2]],
+      12,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Plaza Central NW (courtyard in front of C-02's double-arch gallery, between C-02 part3 & C-06)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[2.2, -11.0], [14.2, -10.5]],
+      [[2.2, -2.2], [15.0, -2.8]],
+      [[2.2, -11.0], [2.2, -2.2]],
+      [[14.2, -10.5], [15.0, -2.8]],
+      10,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Placeta de C-12 (paves C-12 South doorway 11A, clear of C-06)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[15.4, -31.8], [32.2, -27.4]],
+      [[15.8, -23.2], [31.5, -22.8]],
+      [[15.4, -31.8], [15.8, -23.2]],
+      [[32.2, -27.4], [31.5, -22.8]],
+      12,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Placeta de C-13 (open stone yard in front of C-13 double staircase)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-18.5, 28.5], [6.5, 28.5]],
+      [[-18.0, 41.0], [5.5, 41.0]],
+      [[-18.5, 28.5], [-18.0, 41.0]],
+      [[6.5, 28.5], [5.5, 41.0]],
+      12,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Plaza Norte West connector (joins Segment 1B into C-20's North Plaza sheets, trimmed clear of field)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[40.5, -52.5], [47.5, -58.0]],
+      [[38.5, -43.8], [45.0, -45.2]],
+      [[40.5, -52.5], [38.5, -43.8]],
+      [[47.5, -58.0], [45.0, -45.2]],
+      10,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Plaza Norte -> C-24/C-26 forecourt
+  group.add(
+    buildCoonsTerrainSheet(
+      [[46.5, -65.5], [59.5, -68.2]],
+      [[45.5, -58.0], [60.8, -60.5]],
+      [[46.5, -65.5], [45.5, -58.0]],
+      [[59.5, -68.2], [60.8, -60.5]],
+      10,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Churchyard SE/East approach forecourt (South of wallChurchApproach, meeting C-27 East porch & crossroads)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[13.2, -101.8], [21.2, -104.8]],
+      [[13.5, -94.0], [24.5, -96.0]],
+      [[13.2, -101.8], [13.5, -94.0]],
+      [[21.2, -104.8], [24.5, -96.0]],
+      10,
+      8,
+      0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // =========================================================================
+  // 3. VILLAGE-WIDE STONE STREETS WITH CENTRAL COBBLE RIGOLA (yOffset = +0.068)
+  // =========================================================================
+  const streetMat = materials.villageStoneStreet;
+
+  // 1A: Entrance -> Plaza Central (curves NW onto real entry road; exact hwL to fence footing)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-84.0, 3.5, 3.0, 3.0],
+        [-77.0, 8.5, 3.0, 3.0],
+        [-70.0, 12.2, 3.0, 3.0],
+        [-61.5, 14.3, 3.1, 3.0],
+        [-53.5, 15.1, 2.7, 3.1],
+        [-45.0, 15.8, 2.55, 3.1],
+        [-36.5, 16.5, 2.65, 3.0],
+        [-29.0, 16.9, 2.85, 3.0],
+        [-23.5, 16.3, 3.25, 3.1],
+        [-18.5, 14.0, 3.22, 3.2],
+        [-14.5, 10.6, 2.52, 2.9],
+        [-9.0, 7.1, 2.88, 3.2],
+        [-2.5, 3.5, 3.85, 3.8],
+        [5.5, 2.0, 4.2, 4.2],
+        [12.0, 1.5, 4.2, 4.2],
+      ],
+      getElevation,
+      streetMat
+    )
+  );
+
+  // 1B: Plaza Central -> C-06 / C-14 / C-12 / C-17 -> Plaza Norte (strictly West of C-17 retaining wall)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [11.5, 1.5, 3.4, 3.4],
+        [14.5, -5.0, 3.2, 3.0],
+        [20.0, -7.8, 2.6, 2.6],
+        [26.2, -10.2, 2.5, 2.5],
+        [29.0, -17.5, 3.1, 3.1],
+        [31.2, -23.5, 3.0, 2.9],
+        [34.5, -30.5, 3.2, 3.6],
+        [37.4, -37.5, 3.0, 3.6],
+        [40.0, -44.2, 3.4, 3.4],
+        [44.5, -49.5, 3.8, 3.8],
+      ],
+      getElevation,
+      streetMat
+    )
+  );
+
+  // 1B-West Branch: alley between C-02 East & C-06 West up to C-12 South gallery
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [13.0, -8.0, 2.2, 2.2],
+        [13.2, -16.0, 2.1, 2.1],
+        [14.2, -24.5, 2.4, 2.4],
+        [13.0, -29.0, 2.5, 2.5],
+      ],
+      getElevation,
+      streetMat,
+      { vTile: 4.2 }
+    )
+  );
+
+  // 1C: Plaza Norte -> C-24 -> C-26 -> C-31 -> crossroads North of Iglesia (hugging SW side of C-26 walls)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [49.5, -54.0, 4.2, 4.2],
+        [54.0, -60.5, 4.2, 4.0],
+        [54.0, -66.0, 3.8, 3.8],
+        [49.0, -71.5, 3.5, 3.5],
+        [44.0, -77.0, 3.2, 3.2],
+        [38.5, -82.8, 3.1, 3.1],
+        [33.5, -88.2, 3.0, 3.0],
+        [29.2, -94.5, 2.9, 2.9],
+        [25.5, -101.5, 2.9, 2.9],
+        [22.5, -108.0, 3.2, 3.2],
+        [21.0, -114.5, 2.8, 2.8],
+      ],
+      getElevation,
+      streetMat
+    )
+  );
+
+  // 1C-Church Branch: crossroads past Iglesia East porch & crucero around South of C-27 murete to C-29/C-30
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [22.5, -106.0, 2.8, 2.8],
+        [17.5, -101.0, 3.0, 3.0],
+        [15.2, -95.2, 3.0, 2.8],
+        [11.8, -87.8, 2.6, 2.6],
+        [2.0, -85.6, 2.4, 2.4],
+        [-6.5, -92.5, 2.4, 2.4],
+        [-10.5, -99.5, 2.4, 2.4],
+      ],
+      getElevation,
+      streetMat
+    )
+  );
+
+  // 2A: Southern Village Street (South of C-10 -> Placeta C-13 -> C-07)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-35.5, 39.2, 2.6, 2.6],
+        [-25.0, 38.8, 2.8, 2.8],
+        [-15.5, 36.8, 3.0, 3.0],
+        [-8.5, 34.0, 3.4, 3.4],
+        [1.5, 33.5, 3.2, 3.2],
+        [12.5, 34.5, 3.0, 3.0],
+        [22.5, 34.5, 2.8, 2.8],
+      ],
+      getElevation,
+      streetMat
+    )
+  );
+
+  // 2A-Stub: short alley between C-15 & C-10 (stops cleanly before C-15 part6 at z=26.9)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-42.0, 18.0, 2.3, 2.3],
+        [-42.4, 24.8, 2.2, 2.2],
+      ],
+      getElevation,
+      streetMat,
+      { vTile: 4.2 }
+    )
+  );
+
+  // 2B: Cross-alley between C-10 East & C-03/C-05 West
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-15.2, 12.0, 1.9, 1.9],
+        [-16.0, 17.8, 1.7, 1.7],
+        [-12.4, 25.0, 1.9, 1.9],
+        [-9.5, 32.5, 2.4, 2.4],
+      ],
+      getElevation,
+      streetMat,
+      { vTile: 4.2 }
+    )
+  );
+
+  // 2C: Eastern alley along C-01 / C-07 / C-04
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [12.5, 3.0, 2.6, 2.6],
+        [15.0, 9.5, 2.1, 2.1],
+        [14.2, 13.5, 1.9, 1.9],
+      ],
+      getElevation,
+      streetMat,
+      { vTile: 4.2 }
+    )
+  );
+
+  return { group };
+}

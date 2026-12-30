@@ -67,6 +67,7 @@ src/
     c26.js         # Casa C-26 (La Cabañera y muro hasta la iglesia)
     c27.js         # Iglesia de la Asunción (C-27)
   buildings.js     # Generador general del Catastro y raycast por pared
+  streets.js       # Calles empedradas, plazas y finca vallada de la entrada
   terrain.js       # Terreno real IGN (1 km detalle + 12 km Pirineo)
   textures.js      # Texturas procedurales de piedra, revoco, madera y teja
   vegetation.js    # Pinares, quejigales, farolas y cartel de entrada
