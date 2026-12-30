@@ -154,7 +154,6 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
     [-25, 22],
     [12, -14],
     [20, -34],
-    [40, -49],
     [8, -76],
     [-16, 40],
   ];
