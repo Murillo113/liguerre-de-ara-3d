@@ -364,6 +364,7 @@ export function createMaterialLibrary() {
     ...createC02Materials(),
     ...createC13Materials(),
     ...createC06Materials(),
+    ...createC03Materials(),
   };
 }
 
@@ -2661,6 +2662,304 @@ function createC06Materials() {
       color: 0xb8a88d,
       roughness: 0.5,
       metalness: 0.45,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural & signage textures for Borda C-03 (C/ Única, nº 20):
+ * bright weathered Sobrarbe rubble limestone/slate stone masonry, aged clay barrel tiles,
+ * pale blue-grey ribbed double metal barn gate, weathered dark-wood "LIGÜERRE de ARA" plaque,
+ * and official blue-yellow "Camino de Santiago" sign pointing West.
+ */
+function createC03Materials() {
+  const rng = mulberry32(300020);
+
+  // 1. Weathered Sobrarbe irregular limestone/slate rubble masonry (brighter & natural)
+  const c03Stone = generateStonePair(
+    303,
+    {
+      mortar: '#b2aa9c',
+      stones: [
+        [168, 163, 152],
+        [150, 147, 140],
+        [182, 172, 154],
+        [136, 138, 136],
+        [192, 184, 169],
+        [158, 148, 132],
+      ],
+    },
+    { rows: 16, gap: 3.2, ashlar: false }
+  );
+
+  // 2. Aged rustic Pyrenean curved clay tiles (teja árabe vieja)
+  const rc = makeCanvas(512, 512);
+  const rb = makeCanvas(512, 512);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#5a4434';
+  rctx.fillRect(0, 0, 512, 512);
+  rbctx.fillStyle = '#404040';
+  rbctx.fillRect(0, 0, 512, 512);
+  const tileCols = 14;
+  const tileRows = 16;
+  const tw = 512 / tileCols;
+  const th = 512 / tileRows;
+  for (let r = 0; r < tileRows; r++) {
+    const ry = r * th;
+    for (let c = 0; c < tileCols; c++) {
+      const rx = c * tw + ((r % 2) * tw * 0.14);
+      const tone = 0.8 + rng() * 0.36;
+      const rr = Math.min(255, Math.round(138 * tone));
+      const gg = Math.min(255, Math.round(98 * tone));
+      const bb = Math.min(255, Math.round(72 * tone));
+      const grad = rctx.createLinearGradient(rx, 0, rx + tw, 0);
+      grad.addColorStop(0, `rgb(${Math.round(rr * 0.65)},${Math.round(gg * 0.65)},${Math.round(bb * 0.65)})`);
+      grad.addColorStop(0.45, `rgb(${rr},${gg},${bb})`);
+      grad.addColorStop(0.85, `rgb(${Math.round(rr * 0.82)},${Math.round(gg * 0.82)},${Math.round(bb * 0.82)})`);
+      grad.addColorStop(1, `rgb(${Math.round(rr * 0.55)},${Math.round(gg * 0.55)},${Math.round(bb * 0.55)})`);
+      rctx.fillStyle = grad;
+      rctx.fillRect(rx, ry, tw - 1.5, th - 2);
+      if (rng() > 0.72) {
+        rctx.fillStyle = `rgba(98, 108, 72, ${0.14 + rng() * 0.18})`;
+        rctx.fillRect(rx + 2, ry + 2, tw * 0.6, th * 0.55);
+      }
+      if (rng() > 0.78) {
+        rctx.fillStyle = `rgba(76, 78, 80, ${0.18 + rng() * 0.22})`;
+        rctx.fillRect(rx + tw * 0.25, ry + 1, tw * 0.5, th * 0.75);
+      }
+      rctx.fillStyle = 'rgba(28, 18, 12, 0.45)';
+      rctx.fillRect(rx, ry + th - 2.5, tw, 2.5);
+
+      const bgrad = rbctx.createLinearGradient(rx, 0, rx + tw, 0);
+      bgrad.addColorStop(0, '#383838');
+      bgrad.addColorStop(0.5, '#d8d8d8');
+      bgrad.addColorStop(1, '#303030');
+      rbctx.fillStyle = bgrad;
+      rbctx.fillRect(rx, ry, tw - 1.5, th - 2);
+    }
+  }
+  const c03RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c03RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 3. Pale blue-grey painted steel double-leaf barn gate (portón grande metálico)
+  const gc = makeCanvas(512, 512);
+  const gctx = gc.getContext('2d');
+  const gateGrad = gctx.createLinearGradient(0, 0, 0, 512);
+  gateGrad.addColorStop(0, '#96a7b0');
+  gateGrad.addColorStop(0.6, '#8798a1');
+  gateGrad.addColorStop(1, '#75858e');
+  gctx.fillStyle = gateGrad;
+  gctx.fillRect(0, 0, 512, 512);
+  // Subtle vertical ribbed sheet seams
+  const ribs = 16;
+  const ribW = 512 / ribs;
+  for (let i = 0; i < ribs; i++) {
+    const rx = i * ribW;
+    gctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    gctx.fillRect(rx + 2, 0, 3, 512);
+    gctx.fillStyle = 'rgba(32, 42, 48, 0.14)';
+    gctx.fillRect(rx + ribW - 3, 0, 3, 512);
+  }
+  // Subtle horizontal mid-rail panel seam & top/bottom weather scuffs
+  gctx.fillStyle = 'rgba(34, 44, 50, 0.28)';
+  gctx.fillRect(0, 248, 512, 6);
+  gctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+  gctx.fillRect(0, 254, 512, 3);
+  for (let i = 0; i < 42; i++) {
+    const sx = rng() * 512;
+    const sy = 380 + rng() * 132;
+    const sr = 6 + rng() * 24;
+    gctx.fillStyle = rng() > 0.45 ? `rgba(116, 78, 50, ${0.08 + rng() * 0.16})` : `rgba(54, 62, 66, ${0.08 + rng() * 0.16})`;
+    gctx.fillRect(sx, sy, sr, 4 + rng() * 18);
+  }
+  // Dark center vertical double-leaf division seam
+  gctx.fillStyle = 'rgba(24, 30, 34, 0.72)';
+  gctx.fillRect(253, 0, 6, 512);
+  const c03GateTex = new THREE.CanvasTexture(gc);
+  c03GateTex.colorSpace = THREE.SRGBColorSpace;
+  c03GateTex.anisotropy = 8;
+
+  // 4. Weathered dark-wood "LIGÜERRE de ARA" village plaque (matching photo)
+  const vc = makeCanvas(512, 256);
+  const vctx = vc.getContext('2d');
+  vctx.fillStyle = '#4d3324';
+  vctx.fillRect(0, 0, 512, 256);
+  // Subtle horizontal wood plank grain
+  for (let i = 0; i < 60; i++) {
+    const gy = rng() * 256;
+    vctx.fillStyle = rng() > 0.5 ? `rgba(112, 76, 50, ${0.08 + rng() * 0.14})` : `rgba(26, 16, 10, ${0.08 + rng() * 0.18})`;
+    vctx.fillRect(0, gy, 512, 1.5 + rng() * 3.5);
+  }
+  // Darker carved horizontal plank seam & beveled border
+  vctx.fillStyle = 'rgba(24, 14, 8, 0.35)';
+  vctx.fillRect(0, 126, 512, 3);
+  vctx.strokeStyle = '#332015';
+  vctx.lineWidth = 14;
+  vctx.strokeRect(7, 7, 498, 242);
+  vctx.strokeStyle = 'rgba(182, 134, 82, 0.28)';
+  vctx.lineWidth = 2;
+  vctx.strokeRect(18, 18, 476, 220);
+
+  // Stylized dark village-houses & church tower silhouette in lower-left corner
+  vctx.fillStyle = 'rgba(24, 17, 13, 0.72)';
+  vctx.beginPath();
+  vctx.moveTo(22, 232);
+  vctx.lineTo(22, 178);
+  vctx.lineTo(42, 160);
+  vctx.lineTo(62, 178);
+  vctx.lineTo(62, 152);
+  vctx.lineTo(74, 128);
+  vctx.lineTo(86, 152);
+  vctx.lineTo(86, 184);
+  vctx.lineTo(106, 170);
+  vctx.lineTo(126, 184);
+  vctx.lineTo(126, 198);
+  vctx.lineTo(154, 198);
+  vctx.lineTo(154, 232);
+  vctx.closePath();
+  vctx.fill();
+  // Tiny dark-ochre roof accents
+  vctx.fillStyle = 'rgba(140, 96, 58, 0.28)';
+  vctx.fillRect(68, 158, 12, 16);
+  vctx.fillRect(36, 186, 14, 14);
+
+  // Small carved 8-petal Pyrenean circular rosette in top-right corner
+  vctx.save();
+  vctx.translate(454, 58);
+  vctx.strokeStyle = 'rgba(196, 148, 86, 0.72)';
+  vctx.lineWidth = 3;
+  vctx.beginPath();
+  vctx.arc(0, 0, 26, 0, Math.PI * 2);
+  vctx.stroke();
+  vctx.fillStyle = 'rgba(30, 18, 12, 0.55)';
+  vctx.beginPath();
+  vctx.arc(0, 0, 22, 0, Math.PI * 2);
+  vctx.fill();
+  vctx.fillStyle = 'rgba(202, 154, 88, 0.78)';
+  for (let p = 0; p < 8; p++) {
+    vctx.save();
+    vctx.rotate((p * Math.PI) / 4);
+    vctx.beginPath();
+    vctx.ellipse(0, -12, 3.6, 8.5, 0, 0, Math.PI * 2);
+    vctx.fill();
+    vctx.restore();
+  }
+  vctx.restore();
+
+  // Warm golden-ochre rustic serif text: "LIGÜERRE" / "de ARA"
+  vctx.textAlign = 'center';
+  vctx.textBaseline = 'middle';
+  vctx.fillStyle = 'rgba(20, 12, 8, 0.65)';
+  vctx.font = 'bold 58px "Newsreader", Georgia, serif';
+  vctx.fillText('LIGÜERRE', 260, 90);
+  vctx.font = 'italic bold 54px "Newsreader", Georgia, serif';
+  vctx.fillText('de ARA', 268, 158);
+  vctx.fillStyle = '#c89b5d';
+  vctx.font = 'bold 58px "Newsreader", Georgia, serif';
+  vctx.fillText('LIGÜERRE', 258, 88);
+  vctx.font = 'italic bold 54px "Newsreader", Georgia, serif';
+  vctx.fillText('de ARA', 266, 156);
+
+  // 4 subtle corner fastener dots
+  vctx.fillStyle = '#1f1814';
+  for (const [fx, fy] of [
+    [28, 28],
+    [484, 28],
+    [28, 228],
+    [484, 228],
+  ]) {
+    vctx.beginPath();
+    vctx.arc(fx, fy, 5, 0, Math.PI * 2);
+    vctx.fill();
+  }
+  const c03VillageSignTex = new THREE.CanvasTexture(vc);
+  c03VillageSignTex.colorSpace = THREE.SRGBColorSpace;
+  c03VillageSignTex.anisotropy = 8;
+
+  // 5. Official Camino de Santiago blue-and-yellow sign (9-ray scallop pointing West/left)
+  const cc = makeCanvas(384, 576);
+  const cctx = cc.getContext('2d');
+  // Top half: deep European blue
+  cctx.fillStyle = '#0c4c8e';
+  cctx.fillRect(0, 0, 384, 288);
+  // Bottom half: bright golden-yellow
+  cctx.fillStyle = '#e9c726';
+  cctx.fillRect(0, 288, 384, 288);
+
+  // Crisp stylized 9-ray scallop shell converging to the LEFT (pointing West)
+  cctx.fillStyle = '#e9c726';
+  cctx.strokeStyle = '#e9c726';
+  cctx.lineCap = 'round';
+  const vx = 58;
+  const vy = 144;
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    const ang = -0.82 + t * 1.64;
+    const rayLen = 205 + Math.cos((t - 0.5) * Math.PI * 0.92) * 62;
+    const ex = vx + Math.cos(ang) * rayLen;
+    const ey = vy + Math.sin(ang) * rayLen;
+    const perpX = -Math.sin(ang);
+    const perpY = Math.cos(ang);
+    const tipHalf = 8.5;
+    const baseHalf = 2.8;
+    cctx.beginPath();
+    cctx.moveTo(vx + perpX * baseHalf, vy + perpY * baseHalf);
+    cctx.lineTo(ex + perpX * tipHalf, ey + perpY * tipHalf);
+    cctx.arc(ex, ey, tipHalf, ang - Math.PI * 0.5, ang + Math.PI * 0.5, false);
+    cctx.lineTo(vx - perpX * baseHalf, vy - perpY * baseHalf);
+    cctx.closePath();
+    cctx.fill();
+  }
+  // Small rounding knot where the 9 rays converge
+  cctx.beginPath();
+  cctx.arc(vx + 6, vy, 12, 0, Math.PI * 2);
+  cctx.fill();
+
+  // Official stacked blue sans-serif lettering on yellow lower half
+  cctx.fillStyle = '#0c4c8e';
+  cctx.textAlign = 'left';
+  cctx.textBaseline = 'middle';
+  cctx.font = 'bold 74px "Instrument Sans", Arial, sans-serif';
+  cctx.fillText('Camino', 28, 356);
+  cctx.font = 'bold 68px "Instrument Sans", Arial, sans-serif';
+  cctx.fillText('de', 28, 420);
+  cctx.font = 'bold 74px "Instrument Sans", Arial, sans-serif';
+  cctx.fillText('Santiago', 28, 488);
+  cctx.font = 'bold 21px "Instrument Sans", Arial, sans-serif';
+  cctx.fillText('Itinerario Cultural Europeo', 28, 544);
+
+  const c03CaminoSignTex = new THREE.CanvasTexture(cc);
+  c03CaminoSignTex.colorSpace = THREE.SRGBColorSpace;
+  c03CaminoSignTex.anisotropy = 8;
+
+  return {
+    c03Stone,
+    c03ClayRoof: { map: c03RoofMap, bumpMap: c03RoofBump },
+    c03CutStone: new THREE.MeshStandardMaterial({
+      color: 0xa9a295,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c03MetalGate: new THREE.MeshStandardMaterial({
+      map: c03GateTex,
+      roughness: 0.56,
+      metalness: 0.36,
+    }),
+    c03GateTrim: new THREE.MeshStandardMaterial({
+      color: 0x343a3f,
+      roughness: 0.55,
+      metalness: 0.55,
+    }),
+    c03VillageSign: new THREE.MeshStandardMaterial({
+      map: c03VillageSignTex,
+      roughness: 0.82,
+      metalness: 0.02,
+    }),
+    c03CaminoSign: new THREE.MeshStandardMaterial({
+      map: c03CaminoSignTex,
+      roughness: 0.42,
+      metalness: 0.18,
     }),
   };
 }

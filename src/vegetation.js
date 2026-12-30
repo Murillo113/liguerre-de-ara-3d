@@ -148,7 +148,6 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
 
   const candidateLamps = [
     [-25, 22],
-    [-12, 12],
     [2, 2],
     [12, -14],
     [20, -34],
