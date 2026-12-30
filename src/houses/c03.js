@@ -364,16 +364,29 @@ export function buildHouseC03(group, b, getElevation, materials, clickableMeshes
   addBox(gateH, 0.08, 0.12, 0.036, materials.c03GateTrim, 0.14, 1.18, 0.072);
   northInfo.decGroup.add(gateH);
 
-  // --- SOUTH GABLE WALL (Edge 2: rustic stone + small high hayloft timber shutter) ---
+  // --- SOUTH GABLE WALL (Edge 2: two asymmetric recessed weathered-plank boarded windows) ---
   const southInfo = wallsMap.get(`${part1.id}_e${southIdx}`);
-  const sp1 = ext[southIdx]; // V2 (SE)
-  const sp2 = ext[(southIdx + 1) % ext.length]; // V3 (SW)
+  const sp1 = ext[southIdx]; // V2 (SE, viewer's RIGHT, s=1)
+  const sp2 = ext[(southIdx + 1) % ext.length]; // V3 (SW, viewer's LEFT, s=0)
   const sPlacer = createFacadePlacer(sp1, sp2, southInfo.nx, southInfo.nz, getElevation);
-  const loftH = sPlacer.placeOnFacade(0.5, eaveY + ridgeH * 0.34, 0.03);
-  addBox(loftH, 0.72, 0.12, 0.10, materials.c03CutStone, 0, 0.34, 0.03, true);
-  addBox(loftH, 0.72, 0.10, 0.12, materials.c03CutStone, 0, -0.34, 0.04, true);
-  addBox(loftH, 0.54, 0.58, 0.06, materials.darkTimber, 0, 0, 0.025, true);
-  southInfo.decGroup.add(loftH);
+  const addBoardedSouthWindow = (s, centerY, w, h, lintelW, lintelH, lintelD, lintelMat, sillExtraW, sillD) => {
+    const wh = sPlacer.placeOnFacade(s, centerY, 0.02);
+    // Recessed weathered vertical-plank wood panel
+    addBox(wh, w, h, 0.04, materials.c03WeatheredWood, 0, 0, 0.02, false, true);
+    // Inner top shadow lip beneath lintel + stone side reveal cheeks for recessed depth
+    addBox(wh, w + 0.04, 0.05, 0.08, materials.belfryDark, 0, h * 0.5 - 0.025, 0.04);
+    addBox(wh, 0.09, h + 0.02, 0.11, materials.c03CutStone, -(w * 0.5 + 0.045), 0, 0.05, true, true);
+    addBox(wh, 0.09, h + 0.02, 0.11, materials.c03CutStone, w * 0.5 + 0.045, 0, 0.05, true, true);
+    // Overhanging lintel slab
+    addBox(wh, lintelW, lintelH, lintelD, lintelMat, 0, h * 0.5 + lintelH * 0.5, lintelD * 0.5, true, true);
+    // Flat stone sill slab
+    addBox(wh, w + sillExtraW, 0.09, sillD, materials.c03CutStone, 0, -h * 0.5 - 0.045, sillD * 0.5, true, true);
+    southInfo.decGroup.add(wh);
+  };
+  // 1) Left tall boarded window with stone lintel
+  addBoardedSouthWindow(0.33, sPlacer.groundAtS(0.33) + 1.92, 0.94, 1.62, 1.38, 0.16, 0.15, materials.c03CutStone, 0.12, 0.13);
+  // 2) Right lower wide boarded window with weathered timber lintel
+  addBoardedSouthWindow(0.72, sPlacer.groundAtS(0.72) + 1.38, 1.02, 0.96, 1.44, 0.17, 0.18, materials.c31SleeperWood, 0.18, 0.18);
 
   // East wall (Edge 1) kept clean solid stone masonry matching a rural borda/nave
 

@@ -3445,6 +3445,30 @@ function createC03Materials() {
   c03CaminoSignTex.colorSpace = THREE.SRGBColorSpace;
   c03CaminoSignTex.anisotropy = 8;
 
+  // Weathered silvery-brown rustic vertical wooden planks for C-03 South boarded windows
+  const wRng = mulberry32(30319);
+  const wc = makeCanvas(256, 256);
+  const wctx = wc.getContext('2d');
+  wctx.fillStyle = '#7c6c5d';
+  wctx.fillRect(0, 0, 256, 256);
+  const numPlanks = 10;
+  const wp = 256 / numPlanks;
+  for (let i = 0; i < numPlanks; i++) {
+    const t = 0.82 + wRng() * 0.34;
+    const px = i * wp;
+    wctx.fillStyle = `rgb(${Math.round(118 * t)},${Math.round(104 * t)},${Math.round(92 * t)})`;
+    wctx.fillRect(px + 1, 0, wp - 2, 256);
+    for (let g = 0; g < 8; g++) {
+      wctx.fillStyle = wRng() > 0.4 ? 'rgba(42, 34, 28, 0.22)' : 'rgba(176, 162, 146, 0.14)';
+      wctx.fillRect(px + 2 + wRng() * (wp - 4), 0, 1.0 + wRng() * 1.2, 256);
+    }
+    wctx.fillStyle = 'rgba(28, 22, 18, 0.62)';
+    wctx.fillRect(px + wp - 2.0, 0, 2.0, 256);
+  }
+  const c03WeatheredWoodTex = new THREE.CanvasTexture(wc);
+  c03WeatheredWoodTex.colorSpace = THREE.SRGBColorSpace;
+  c03WeatheredWoodTex.anisotropy = 4;
+
   return {
     c03Stone,
     c03ClayRoof: { map: c03RoofMap, bumpMap: c03RoofBump },
@@ -3452,6 +3476,11 @@ function createC03Materials() {
       color: 0xa9a295,
       roughness: 0.88,
       metalness: 0.02,
+    }),
+    c03WeatheredWood: new THREE.MeshStandardMaterial({
+      map: c03WeatheredWoodTex,
+      roughness: 0.94,
+      metalness: 0.01,
     }),
     c03MetalGate: new THREE.MeshStandardMaterial({
       map: c03GateTex,
