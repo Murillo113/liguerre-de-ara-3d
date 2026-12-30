@@ -280,9 +280,9 @@ export function buildHouseC01(group, b, getElevation, materials, clickableMeshes
       const midZ = (p1[1] + p2[1]) * 0.5;
       const midGroundY = getElevation(midX, midZ);
 
-      const isWestStone = !isFrontFacade && nx < -0.7;
-      const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, isWestStone ? 3.5 : 3.2, false);
-      const mesh = new THREE.Mesh(wGeo, isWestStone ? stoneMat : stuccoMat);
+      const useStone = !isFrontFacade;
+      const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, useStone ? 3.5 : 3.2, false);
+      const mesh = new THREE.Mesh(wGeo, useStone ? stoneMat : stuccoMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { buildingId: b.id, wallKey, isMainFacade: isFrontFacade };
