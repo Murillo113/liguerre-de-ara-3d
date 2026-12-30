@@ -1194,7 +1194,7 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // 1C: Plaza Norte -> C-24 -> C-26 -> C-31 -> crossroads North of Iglesia (hugging SW side of C-26 walls)
+  // 1C: Plaza Norte -> C-24 -> C-26 -> C-31 -> crossroads North of Iglesia -> C-35/C-34 -> downhill right bend to northern track
   group.add(
     buildStoneStreetRibbon(
       [
@@ -1208,10 +1208,24 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
         [29.2, -94.5, 2.9, 2.9],
         [25.5, -101.5, 2.9, 2.9],
         [22.5, -108.0, 3.2, 3.2],
-        [21.0, -114.5, 2.8, 2.8],
+        [21.0, -114.5, 2.6, 2.6],
+        [21.0, -120.5, 2.4, 2.4],
+        [21.2, -126.5, 2.3, 2.3],
+        [22.2, -132.5, 2.3, 2.3],
+        [21.6, -139.0, 2.2, 2.2],
+        [21.2, -146.0, 2.1, 2.1],
+        [22.4, -153.0, 2.1, 2.1],
+        [26.0, -158.6, 2.1, 2.1],
+        [31.5, -160.2, 2.1, 2.1],
+        [37.2, -160.0, 2.1, 2.1],
+        [40.6, -162.8, 2.0, 2.0],
+        [43.5, -167.2, 2.0, 2.0],
+        [46.5, -172.6, 2.0, 2.0],
+        [48.5, -176.2, 2.0, 2.0],
       ],
       getElevation,
-      streetMat
+      streetMat,
+      { spacing: 0.9, crossSegs: 8 }
     )
   );
 
