@@ -371,6 +371,7 @@ export function createMaterialLibrary() {
     ...createC10Materials(),
     ...createVillageGroundMaterials(),
     ...createC08Materials(),
+    ...createC23Materials(),
   };
 }
 
@@ -6334,6 +6335,354 @@ function createC08Materials() {
       color: 0x8f7a4a,
       roughness: 0.38,
       metalness: 0.72,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-23 (C/ Única, nº 10 — "Borda Diego"):
+ * warm golden Sobrarbe rubble stone, mixed blue-grey & ochre garage stone masonry,
+ * aged beige-grey curved clay tiles (teja), chocolate-brown sectional garage door,
+ * carved hanging wooden "BORDA DIEGO" scroll sign with horseshoes, green wire garden mesh,
+ * and smooth cream stair plaster / white lime surrounds.
+ */
+function createC23Materials() {
+  const rng = mulberry32(230109);
+
+  // 1. Warm golden-ochre Sobrarbe rubble stone (part2 upper body & part3)
+  const c23GoldStone = generateStonePair(
+    23101,
+    {
+      mortar: '#574a38',
+      stones: [
+        [168, 134, 86],
+        [150, 118, 76],
+        [184, 149, 98],
+        [132, 106, 72],
+        [160, 128, 88],
+        [118, 98, 72],
+        [190, 158, 108],
+      ],
+    },
+    { rows: 22, gap: 2.2, ashlar: false }
+  );
+
+  // 2. Mixed cool blue-grey slate & golden-ochre stone masonry (garage front, piers & garden wall)
+  const c23GarageStone = generateStonePair(
+    23102,
+    {
+      mortar: '#b7b3a8',
+      stones: [
+        [92, 101, 108],
+        [114, 120, 124],
+        [74, 84, 92],
+        [176, 150, 96],
+        [158, 136, 88],
+        [134, 138, 136],
+        [102, 108, 112],
+        [188, 162, 106],
+      ],
+    },
+    { rows: 15, gap: 3.4, ashlar: true }
+  );
+
+  // 3. Weathered grey-sand/beige-terracotta curved clay roof tiles (teja)
+  const trc = makeCanvas(512, 512);
+  const trb = makeCanvas(512, 512);
+  const trctx = trc.getContext('2d');
+  const trbctx = trb.getContext('2d');
+  trctx.fillStyle = '#6f6458';
+  trctx.fillRect(0, 0, 512, 512);
+  trbctx.fillStyle = '#2a2a2a';
+  trbctx.fillRect(0, 0, 512, 512);
+  const trCols = 18;
+  const trRows = 10;
+  const trCW = 512 / trCols;
+  const trRH = 512 / trRows;
+  const trPal = ['#9d9082', '#8f8274', '#ab9e8e', '#a58d78', '#83776b', '#b3a594'];
+  for (let r = 0; r < trRows; r++) {
+    const ry = r * trRH;
+    for (let c = 0; c < trCols; c++) {
+      const cx = c * trCW;
+      const col = trPal[Math.floor(rng() * trPal.length)];
+      const grd = trctx.createLinearGradient(cx, 0, cx + trCW, 0);
+      grd.addColorStop(0.0, '#5a5046');
+      grd.addColorStop(0.28, col);
+      grd.addColorStop(0.52, '#c4b6a4');
+      grd.addColorStop(0.80, col);
+      grd.addColorStop(1.0, '#4f463d');
+      trctx.fillStyle = grd;
+      trctx.fillRect(cx + 0.8, ry, trCW - 1.6, trRH - 3);
+      // Horizontal overlap shadow line
+      trctx.fillStyle = 'rgba(38, 30, 24, 0.56)';
+      trctx.fillRect(cx, ry + trRH - 3.2, trCW, 3.2);
+      // Subtle top rim highlight under overlap
+      trctx.fillStyle = 'rgba(218, 206, 188, 0.16)';
+      trctx.fillRect(cx + 2, ry + 1, trCW - 4, 2);
+      if (rng() > 0.72) {
+        trctx.fillStyle = `rgba(92, 86, 68, ${0.12 + rng() * 0.12})`;
+        trctx.fillRect(cx + 3, ry + trRH * 0.35, trCW - 6, trRH * 0.45);
+      }
+      const bgrd = trbctx.createLinearGradient(cx, 0, cx + trCW, 0);
+      bgrd.addColorStop(0.0, '#222222');
+      bgrd.addColorStop(0.5, '#ededed');
+      bgrd.addColorStop(1.0, '#222222');
+      trbctx.fillStyle = bgrd;
+      trbctx.fillRect(cx + 1, ry, trCW - 2, trRH - 3);
+    }
+  }
+  const c23TileRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(trc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(trb), false),
+  };
+
+  // 4. Chocolate-brown horizontal-paneled sectional garage door
+  const gdc = makeCanvas(512, 512);
+  const gdctx = gdc.getContext('2d');
+  gdctx.fillStyle = '#4f3d32';
+  gdctx.fillRect(0, 0, 512, 512);
+  const gdPanels = 5;
+  const gdPH = 512 / gdPanels;
+  for (let p = 0; p < gdPanels; p++) {
+    const py = p * gdPH;
+    const pGrad = gdctx.createLinearGradient(0, py, 0, py + gdPH);
+    pGrad.addColorStop(0.0, '#5a463a');
+    pGrad.addColorStop(0.14, '#524034');
+    pGrad.addColorStop(0.84, '#48382d');
+    pGrad.addColorStop(1.0, '#342720');
+    gdctx.fillStyle = pGrad;
+    gdctx.fillRect(0, py + 2, 512, gdPH - 4);
+    // Horizontal bevel highlight & groove
+    gdctx.fillStyle = 'rgba(130, 102, 84, 0.22)';
+    gdctx.fillRect(0, py + 2, 512, 3);
+    gdctx.fillStyle = '#261c16';
+    gdctx.fillRect(0, py + gdPH - 4, 512, 4);
+  }
+  // Subtle vertical side shadow edges
+  const leftSh = gdctx.createLinearGradient(0, 0, 26, 0);
+  leftSh.addColorStop(0, 'rgba(20, 14, 10, 0.35)');
+  leftSh.addColorStop(1, 'rgba(20, 14, 10, 0)');
+  gdctx.fillStyle = leftSh;
+  gdctx.fillRect(0, 0, 26, 512);
+  const rightSh = gdctx.createLinearGradient(486, 0, 512, 0);
+  rightSh.addColorStop(0, 'rgba(20, 14, 10, 0)');
+  rightSh.addColorStop(1, 'rgba(20, 14, 10, 0.35)');
+  gdctx.fillStyle = rightSh;
+  gdctx.fillRect(486, 0, 26, 512);
+  // Subtle micro grain
+  for (let i = 0; i < 1800; i++) {
+    gdctx.fillStyle = rng() > 0.5 ? 'rgba(255,240,225,0.025)' : 'rgba(18,12,8,0.04)';
+    gdctx.fillRect(rng() * 512, rng() * 512, 4 + rng() * 14, 1.5);
+  }
+  // Centered dark handle recessed in bottom panel
+  gdctx.fillStyle = '#1d1612';
+  gdctx.beginPath();
+  gdctx.roundRect(234, 446, 44, 16, 4);
+  gdctx.fill();
+  gdctx.strokeStyle = '#6f5848';
+  gdctx.lineWidth = 2;
+  gdctx.stroke();
+  const c23GarageDoorTex = new THREE.CanvasTexture(gdc);
+  c23GarageDoorTex.colorSpace = THREE.SRGBColorSpace;
+  c23GarageDoorTex.anisotropy = 8;
+
+  // 5. Carved rustic wooden hanging scroll/yoke sign "BORDA DIEGO" with flanking horseshoes
+  const sgc = makeCanvas(512, 192);
+  const sgctx = sgc.getContext('2d');
+  sgctx.clearRect(0, 0, 512, 192);
+
+  // Curved scroll/yoke board silhouette (dips softly in the middle, rounded ends)
+  const drawBoardPath = (ctx, inset = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(46 + inset, 42 + inset);
+    ctx.quadraticCurveTo(100, 34 + inset, 146, 52 + inset);
+    ctx.quadraticCurveTo(256, 102 + inset * 0.6, 366, 52 + inset);
+    ctx.quadraticCurveTo(412, 34 + inset, 466 - inset, 42 + inset);
+    ctx.quadraticCurveTo(498 - inset, 78, 468 - inset, 118 - inset);
+    ctx.quadraticCurveTo(418, 128 - inset, 372, 108 - inset);
+    ctx.quadraticCurveTo(256, 164 - inset * 0.6, 140, 108 - inset);
+    ctx.quadraticCurveTo(94, 128 - inset, 44 + inset, 118 - inset);
+    ctx.quadraticCurveTo(14 + inset, 78, 46 + inset, 42 + inset);
+    ctx.closePath();
+  };
+
+  drawBoardPath(sgctx, 0);
+  const boardGrad = sgctx.createLinearGradient(0, 38, 0, 156);
+  boardGrad.addColorStop(0, '#c09052');
+  boardGrad.addColorStop(0.45, '#a8783e');
+  boardGrad.addColorStop(1, '#7a5228');
+  sgctx.fillStyle = boardGrad;
+  sgctx.fill();
+
+  sgctx.save();
+  drawBoardPath(sgctx, 0);
+  sgctx.clip();
+  for (let i = 0; i < 48; i++) {
+    const gy = 30 + rng() * 140;
+    sgctx.strokeStyle = rng() > 0.45 ? 'rgba(84, 52, 22, 0.20)' : 'rgba(218, 178, 118, 0.14)';
+    sgctx.lineWidth = 1.5 + rng() * 2;
+    sgctx.beginPath();
+    sgctx.moveTo(0, gy);
+    sgctx.quadraticCurveTo(256, gy + 24 + (rng() - 0.5) * 10, 512, gy + (rng() - 0.5) * 8);
+    sgctx.stroke();
+  }
+  sgctx.restore();
+
+  // Dark carved rim
+  drawBoardPath(sgctx, 0);
+  sgctx.strokeStyle = '#3d2412';
+  sgctx.lineWidth = 6;
+  sgctx.stroke();
+
+  // Two dark forged iron horseshoes (U-shape) flanking the ends
+  const drawHorseshoe = (hx, hy) => {
+    sgctx.save();
+    sgctx.translate(hx, hy);
+    sgctx.strokeStyle = '#26201c';
+    sgctx.lineWidth = 12;
+    sgctx.lineCap = 'round';
+    sgctx.beginPath();
+    sgctx.arc(0, 0, 21, 0.18 * Math.PI, 0.82 * Math.PI, false);
+    sgctx.stroke();
+    sgctx.strokeStyle = '#4f463e';
+    sgctx.lineWidth = 2.5;
+    sgctx.beginPath();
+    sgctx.arc(0, 0, 21, 0.22 * Math.PI, 0.78 * Math.PI, false);
+    sgctx.stroke();
+    sgctx.restore();
+  };
+  drawHorseshoe(64, 76);
+  drawHorseshoe(448, 76);
+
+  // Carved dark "BORDA DIEGO" lettering following the gentle downward arch
+  const label = 'BORDA DIEGO';
+  sgctx.font = 'bold 31px Georgia, serif';
+  sgctx.textAlign = 'center';
+  sgctx.textBaseline = 'middle';
+  for (let i = 0; i < label.length; i++) {
+    const t = i / (label.length - 1); // 0..1
+    const u = (t - 0.5) * 2; // -1..1
+    const cx = 148 + t * 216;
+    const cy = 114 - u * u * 26;
+    const ang = -Math.atan2(2 * u * 26, 108);
+    sgctx.save();
+    sgctx.translate(cx, cy);
+    sgctx.rotate(ang);
+    sgctx.fillStyle = '#e0b77a';
+    sgctx.fillText(label[i], 1, 1.5);
+    sgctx.fillStyle = '#24150a';
+    sgctx.fillText(label[i], 0, 0);
+    sgctx.restore();
+  }
+
+  const c23SignTex = new THREE.CanvasTexture(sgc);
+  c23SignTex.colorSpace = THREE.SRGBColorSpace;
+  c23SignTex.anisotropy = 8;
+
+  // 6. Dark-green diamond wire garden fence mesh (alpha cutout)
+  const fmc = makeCanvas(256, 256);
+  const fmctx = fmc.getContext('2d');
+  fmctx.clearRect(0, 0, 256, 256);
+  fmctx.lineWidth = 3.6;
+  const step = 24;
+  for (let k = -256; k < 512; k += step) {
+    fmctx.strokeStyle = '#246b48';
+    fmctx.beginPath();
+    fmctx.moveTo(k, 0);
+    fmctx.lineTo(k + 256, 256);
+    fmctx.stroke();
+
+    fmctx.strokeStyle = '#2e8258';
+    fmctx.beginPath();
+    fmctx.moveTo(k, 256);
+    fmctx.lineTo(k + 256, 0);
+    fmctx.stroke();
+  }
+  fmctx.strokeStyle = '#1b5338';
+  fmctx.lineWidth = 4.5;
+  for (const hy of [18, 128, 238]) {
+    fmctx.beginPath();
+    fmctx.moveTo(0, hy);
+    fmctx.lineTo(256, hy);
+    fmctx.stroke();
+  }
+  const c23GreenMeshMap = configureRepeat(new THREE.CanvasTexture(fmc), true);
+
+  return {
+    c23GoldStone,
+    c23GarageStone,
+    c23TileRoof,
+    c23GarageDoorMat: new THREE.MeshStandardMaterial({
+      map: c23GarageDoorTex,
+      roughness: 0.72,
+      metalness: 0.14,
+    }),
+    c23SignMat: new THREE.MeshStandardMaterial({
+      map: c23SignTex,
+      transparent: false,
+      alphaTest: 0.25,
+      side: THREE.DoubleSide,
+      roughness: 0.78,
+      metalness: 0.04,
+    }),
+    c23GreenMesh: new THREE.MeshStandardMaterial({
+      map: c23GreenMeshMap,
+      transparent: false,
+      alphaTest: 0.2,
+      side: THREE.DoubleSide,
+      roughness: 0.65,
+      metalness: 0.22,
+    }),
+    c23StairPlaster: new THREE.MeshStandardMaterial({
+      color: 0xe2d7c5,
+      roughness: 0.90,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c23StairStone: new THREE.MeshStandardMaterial({
+      color: 0x767a7e,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c23LimeTrim: new THREE.MeshStandardMaterial({
+      color: 0xeae4d8,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+    c23WoodTrim: new THREE.MeshStandardMaterial({
+      color: 0x5c3822,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+    c23DoorMahogany: new THREE.MeshStandardMaterial({
+      color: 0x46261a,
+      roughness: 0.82,
+      metalness: 0.03,
+    }),
+    c23HoneyWood: new THREE.MeshStandardMaterial({
+      color: 0xa66935,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c23PorchGlass: new THREE.MeshStandardMaterial({
+      color: 0x3e627e,
+      roughness: 0.16,
+      metalness: 0.48,
+    }),
+    c23ConcreteYard: new THREE.MeshStandardMaterial({
+      color: 0xbab5aa,
+      roughness: 0.94,
+      metalness: 0.0,
+    }),
+    c23ChimneyPlaster: new THREE.MeshStandardMaterial({
+      color: 0x595b5c,
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+    c23TerracottaFinial: new THREE.MeshStandardMaterial({
+      color: 0xb96843,
+      roughness: 0.80,
+      metalness: 0.02,
     }),
   };
 }
