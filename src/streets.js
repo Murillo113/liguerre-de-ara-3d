@@ -858,9 +858,9 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   group.add(
     buildCoonsTerrainSheet(
       [[-14.8, 21.95], [-10.0, 19.75], [-5.5, 15.75]],
-      [[-14.4, 28.75], [-7.8, 28.75]],
+      [[-14.4, 28.75], [-7.42, 28.75]],
       [[-14.8, 21.95], [-13.0, 23.0], [-14.4, 28.75]],
-      [[-5.5, 15.75], [-7.4, 23.0], [-8.1, 25.5], [-7.8, 28.75]],
+      [[-5.5, 15.75], [-7.86, 22.97], [-8.50, 25.46], [-7.42, 28.75]],
       10,
       14,
       0.050,
@@ -918,13 +918,13 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // Placeta de C-13 (open stone yard in front of C-13 double staircase)
+  // Placeta de C-13 (trimmed strictly West of C-05 straight stone wall & wire-mesh fence)
   group.add(
     buildCoonsTerrainSheet(
-      [[-18.5, 28.5], [6.5, 28.5]],
-      [[-18.0, 41.0], [5.5, 41.0]],
-      [[-18.5, 28.5], [-18.0, 41.0]],
-      [[6.5, 28.5], [5.5, 41.0]],
+      [[-18.5, 28.5], [-7.50, 28.5]],
+      [[-18.0, 41.2], [-3.2, 41.2]],
+      [[-18.5, 28.5], [-18.0, 41.2]],
+      [[-7.50, 28.5], [-6.68, 30.85], [-4.86, 36.24], [-3.2, 41.2]],
       12,
       8,
       0.054,
@@ -933,6 +933,137 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
       3.8
     )
   );
+
+  // Prado / jardín verde detrás del muro y vallado de C-05 hasta C-01, C-07 y C-13
+  // Pocket 0: North courtyard recess between C-05 East, C-01 South, C-07 NW
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-0.42, 24.33], [1.79, 18.34], [10.78, 20.33]],
+      [[-1.33, 27.46], [5.58, 27.75]],
+      [[-0.42, 24.33], [-1.33, 27.46]],
+      [[10.78, 20.33], [5.58, 27.75]],
+      8,
+      8,
+      0.050,
+      getElevation,
+      materials.c14GardenGrass,
+      5.5
+    )
+  );
+  // Sheet 1: Main fenced garden immediately behind stone wall & mesh fence
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-8.45, 25.46], [-1.33, 27.46], [5.58, 27.75], [9.31, 31.51]],
+      [[-4.80, 36.24], [0.10, 38.71], [11.15, 44.04]],
+      [[-8.45, 25.46], [-6.65, 30.85], [-4.80, 36.24]],
+      [[9.31, 31.51], [11.15, 44.04]],
+      18,
+      16,
+      0.052,
+      getElevation,
+      materials.c14GardenGrass,
+      5.5
+    )
+  );
+  // Sheet 2: Eastern meadow continuation South of C-07
+  group.add(
+    buildCoonsTerrainSheet(
+      [[9.31, 31.51], [13.87, 25.09], [19.38, 26.92], [21.91, 31.32], [25.8, 32.0]],
+      [[11.15, 44.04], [25.0, 43.5]],
+      [[9.31, 31.51], [11.15, 44.04]],
+      [[25.8, 32.0], [25.0, 43.5]],
+      14,
+      12,
+      0.050,
+      getElevation,
+      materials.c14GardenGrass,
+      5.5
+    )
+  );
+
+  // Sunlit wild-grass tufts across the fenced meadow behind C-05 wall & fence (crossed-plane InstancedMesh)
+  {
+    let seed = 50513 >>> 0;
+    const gRng = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const p1 = new THREE.PlaneGeometry(1, 1);
+    const p2 = new THREE.PlaneGeometry(1, 1);
+    p2.rotateY(Math.PI * 0.45);
+    const n1 = p1.toNonIndexed();
+    const n2 = p2.toNonIndexed();
+    const vCount = n1.attributes.position.count + n2.attributes.position.count;
+    const posArr = new Float32Array(vCount * 3);
+    const normArr = new Float32Array(vCount * 3);
+    const uvArr = new Float32Array(vCount * 2);
+    posArr.set(n1.attributes.position.array, 0);
+    posArr.set(n2.attributes.position.array, n1.attributes.position.array.length);
+    normArr.set(n1.attributes.normal.array, 0);
+    normArr.set(n2.attributes.normal.array, n1.attributes.normal.array.length);
+    uvArr.set(n1.attributes.uv.array, 0);
+    uvArr.set(n2.attributes.uv.array, n1.attributes.uv.array.length);
+    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    tuftGeo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+    tuftGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+
+    const tufts = [];
+    let guard = 0;
+    while (tufts.length < 110 && guard < 1800) {
+      guard++;
+      const tx = -6.8 + gRng() * 29.0;
+      const tz = 26.8 + gRng() * 16.0;
+      // Keep strictly East of C-05 wall/fence line P0(-8.50,25.46)->P2(-4.86,36.24)
+      const fenceX = -8.50 + ((tz - 25.46) / (36.24 - 25.46)) * (-4.86 - -8.50);
+      if (tx < fenceX + 0.72) continue;
+      // Keep strictly North of C-13 barn edge (-4.80,36.24)->(11.15,44.04) and East extension
+      const southLim = tx <= 11.15 ? 36.24 + ((tx + 4.80) / (11.15 + 4.80)) * (44.04 - 36.24) : 43.3;
+      if (tz > southLim - 0.65) continue;
+      // Keep strictly South of C-05 (-8.45,25.46)->(-1.33,27.46)->(5.58,27.75)->(9.31,31.51)->(21.91,31.32)
+      let northLim = 28.0;
+      if (tx < -1.33) northLim = 25.46 + ((tx + 8.45) / (-1.33 + 8.45)) * (27.46 - 25.46);
+      else if (tx < 5.58) northLim = 27.46 + ((tx + 1.33) / (5.58 + 1.33)) * (27.75 - 27.46);
+      else if (tx < 9.31) northLim = 27.75 + ((tx - 5.58) / (9.31 - 5.58)) * (31.51 - 27.75);
+      else northLim = 31.8;
+      if (tz < northLim + 0.60) continue;
+      // Keep a slightly sparser patch right behind the mesh fence gate, matching image.png
+      const nearGate = tx < fenceX + 2.8 && tz > 30.8 && tz < 35.8;
+      if (nearGate && gRng() < 0.7) continue;
+
+      const h = (nearGate ? 0.28 : 0.36) + gRng() * 0.36;
+      const w = 0.62 + gRng() * 0.62;
+      tufts.push({
+        x: tx,
+        y: getElevation(tx, tz) + h * 0.38,
+        z: tz,
+        sx: w,
+        sy: h,
+        ry: gRng() * Math.PI * 2,
+        r: 0.95 + gRng() * 0.23,
+        g: 1.12 + gRng() * 0.22,
+        b: 0.68 + gRng() * 0.17,
+      });
+    }
+    const tuftInst = new THREE.InstancedMesh(tuftGeo, materials.c14GardenIvyCard, tufts.length);
+    tuftInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    tufts.forEach((p, idx) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, p.ry, 0);
+      dummy.scale.set(p.sx, p.sy, p.sx);
+      dummy.updateMatrix();
+      tuftInst.setMatrixAt(idx, dummy.matrix);
+      color.setRGB(p.r, p.g, p.b);
+      tuftInst.setColorAt(idx, color);
+    });
+    tuftInst.instanceMatrix.needsUpdate = true;
+    if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+    group.add(tuftInst);
+  }
 
   // Plaza Norte West connector (joins Segment 1B into C-20's North Plaza sheets, trimmed clear of field)
   group.add(
@@ -1101,17 +1232,14 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // 2A: Southern Village Street (South of C-10 -> Placeta C-13 -> C-07)
+  // 2A: Southern Village Street (South of C-10 -> Placeta C-13, stops strictly West of C-05/C-13 fence)
   group.add(
     buildStoneStreetRibbon(
       [
         [-35.5, 39.2, 2.6, 2.6],
         [-25.0, 38.8, 2.8, 2.8],
         [-15.5, 36.8, 3.0, 3.0],
-        [-8.5, 34.0, 3.4, 3.4],
-        [1.5, 33.5, 3.2, 3.2],
-        [12.5, 34.5, 3.0, 3.0],
-        [22.5, 34.5, 2.8, 2.8],
+        [-9.8, 34.8, 3.0, 3.0],
       ],
       getElevation,
       streetMat

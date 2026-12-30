@@ -377,6 +377,7 @@ export function createMaterialLibrary() {
     ...createC25Materials(),
     ...createC33Materials(),
     ...createC31C34Materials(),
+    ...createC05Materials(),
   };
 }
 
@@ -7949,6 +7950,156 @@ function createC31C34Materials() {
     }),
     c34Stone,
     c34SlateRoof: { map: c34SlateMap, bumpMap: c34SlateBump },
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-05 (C/ Única, nº 18):
+ * sky-tinted aged reflective gallery glass (2 variants), weathered walnut/oak frame wood,
+ * pale sandy-grey apron plaster, and transparent welded black steel wire-mesh fence grid.
+ */
+function createC05Materials() {
+  const rng = mulberry32(50018);
+
+  // 1. Reflective sky-tinted aged Pyrenean glass (primary & darker alt pane variants)
+  const makeGlass = (stops, streakAlpha, roughness, metalness) => {
+    const gc = makeCanvas(256, 256);
+    const gctx = gc.getContext('2d');
+    const grad = gctx.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, stops[0]);
+    grad.addColorStop(0.48, stops[1]);
+    grad.addColorStop(1, stops[2]);
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 256, 256);
+    // Subtle diagonal sky reflection sheen
+    const sheen = gctx.createLinearGradient(40, 0, 190, 256);
+    sheen.addColorStop(0, 'rgba(210, 228, 248, 0.0)');
+    sheen.addColorStop(0.45, `rgba(210, 228, 248, ${streakAlpha})`);
+    sheen.addColorStop(0.60, `rgba(235, 244, 255, ${streakAlpha * 1.4})`);
+    sheen.addColorStop(1, 'rgba(210, 228, 248, 0.0)');
+    gctx.fillStyle = sheen;
+    gctx.fillRect(0, 0, 256, 256);
+    // Faint dust / age mottling near bottom edge
+    for (let i = 0; i < 180; i++) {
+      gctx.fillStyle = `rgba(180, 175, 160, ${0.03 + rng() * 0.05})`;
+      const rx = rng() * 256;
+      const ry = 160 + rng() * 96;
+      gctx.fillRect(rx, ry, 2 + rng() * 6, 2 + rng() * 8);
+    }
+    const tex = new THREE.CanvasTexture(gc);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness,
+      metalness,
+    });
+  };
+  const c05GalleryGlass = makeGlass(['#364f6d', '#6487ad', '#2a3d52'], 0.16, 0.16, 0.38);
+  const c05GalleryGlassAlt = makeGlass(['#253445', '#445f7e', '#1e2a38'], 0.11, 0.22, 0.30);
+
+  // 2. Warm weathered walnut/oak window frame wood grain + bump
+  const wc = makeCanvas(256, 256);
+  const wb = makeCanvas(256, 256);
+  const wctx = wc.getContext('2d');
+  const wbctx = wb.getContext('2d');
+  wctx.fillStyle = '#5d4230';
+  wctx.fillRect(0, 0, 256, 256);
+  wbctx.fillStyle = '#808080';
+  wbctx.fillRect(0, 0, 256, 256);
+  const wPal = ['#5d4230', '#473123', '#6f523d'];
+  for (let y = 0; y < 256; y += 2) {
+    wctx.fillStyle = wPal[Math.floor(rng() * wPal.length)];
+    wctx.globalAlpha = 0.35 + rng() * 0.45;
+    wctx.fillRect(0, y, 256, 2 + rng() * 2);
+    const bv = 105 + Math.floor(rng() * 52);
+    wbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    wbctx.fillRect(0, y, 256, 2);
+  }
+  wctx.globalAlpha = 1.0;
+  for (let i = 0; i < 24; i++) {
+    wctx.fillStyle = 'rgba(32, 20, 12, 0.28)';
+    wctx.fillRect(0, rng() * 256, 256, 1 + rng() * 2);
+  }
+  const c05WoodMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+  const c05WoodBump = configureRepeat(new THREE.CanvasTexture(wb), false);
+
+  // 3. Weathered pale sandy-grey cement plaster for gallery apron (antepecho)
+  const pc = makeCanvas(256, 256);
+  const pb = makeCanvas(256, 256);
+  const pctx = pc.getContext('2d');
+  const pbctx = pb.getContext('2d');
+  pctx.fillStyle = '#9d9483';
+  pctx.fillRect(0, 0, 256, 256);
+  pbctx.fillStyle = '#808080';
+  pbctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 42; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const r = 16 + rng() * 42;
+    const pg = pctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    pg.addColorStop(0, rng() > 0.5 ? 'rgba(116, 108, 94, 0.22)' : 'rgba(182, 174, 158, 0.18)');
+    pg.addColorStop(1, 'rgba(157, 148, 131, 0)');
+    pctx.fillStyle = pg;
+    pctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2400; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    const a = 0.06 + rng() * 0.10;
+    pctx.fillStyle = rng() > 0.5 ? `rgba(215, 208, 194, ${a})` : `rgba(82, 74, 64, ${a})`;
+    pctx.fillRect(gx, gy, 1.5, 1.5);
+    const bv = rng() > 0.5 ? 140 + Math.floor(rng() * 35) : 90 + Math.floor(rng() * 32);
+    pbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    pbctx.fillRect(gx, gy, 1.5, 1.5);
+  }
+  const c05ApronMap = configureRepeat(new THREE.CanvasTexture(pc), true);
+  const c05ApronBump = configureRepeat(new THREE.CanvasTexture(pb), false);
+
+  // 4. Transparent welded black steel wire-mesh grid for C-05/C-13 garden fence
+  const mc = makeCanvas(128, 128);
+  const mctx = mc.getContext('2d');
+  mctx.clearRect(0, 0, 128, 128);
+  mctx.strokeStyle = '#1d2024';
+  mctx.lineWidth = 2;
+  for (let i = 0; i <= 128; i += 16) {
+    mctx.beginPath();
+    mctx.moveTo(i, 0);
+    mctx.lineTo(i, 128);
+    mctx.stroke();
+    mctx.beginPath();
+    mctx.moveTo(0, i);
+    mctx.lineTo(128, i);
+    mctx.stroke();
+  }
+  const c05WireTex = configureRepeat(new THREE.CanvasTexture(mc), true);
+  c05WireTex.repeat.set(4, 2);
+
+  return {
+    c05GalleryGlass,
+    c05GalleryGlassAlt,
+    c05WeatheredWood: new THREE.MeshStandardMaterial({
+      map: c05WoodMap,
+      bumpMap: c05WoodBump,
+      bumpScale: 0.06,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    c05GalleryApronPlaster: new THREE.MeshStandardMaterial({
+      map: c05ApronMap,
+      bumpMap: c05ApronBump,
+      bumpScale: 0.05,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c05WireMeshMat: new THREE.MeshStandardMaterial({
+      map: c05WireTex,
+      alphaTest: 0.25,
+      transparent: true,
+      side: THREE.DoubleSide,
+      roughness: 0.55,
+      metalness: 0.45,
+    }),
   };
 }
 

@@ -144,6 +144,48 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
   }
 
   // --- 1. SOUTH GARDEN FACADE: TOWER (part2_e0) ---
+  // Reusable recessed 4-pane (2x2) casement window builder for C-05 tower openings
+  const addC05CasementWindow = (holder, w, h, opts = {}) => {
+    const {
+      lintelMat = materials.c05WeatheredWood,
+      lintelH = 0.13,
+      lintelOver = 0.11,
+      sillMat = materials.lintelStone,
+      revealMat = materials.lintelStone,
+    } = opts;
+    // Deep dark interior room backing
+    addBox(holder, w, h, 0.04, materials.belfryDark, 0, 0, 0.008);
+    // Stone reveal cheeks framing recessed opening
+    addBox(holder, 0.075, h, 0.095, revealMat, -w * 0.5 - 0.025, 0, 0.032, false, true);
+    addBox(holder, 0.075, h, 0.095, revealMat, w * 0.5 + 0.025, 0, 0.032, false, true);
+    // Rough-hewn projecting lintel above & pale sloped stone sill below
+    addBox(holder, w + lintelOver * 2, lintelH, 0.16, lintelMat, 0, h * 0.5 + lintelH * 0.5 - 0.01, 0.055, true, true);
+    addBox(holder, w + 0.10, 0.09, 0.16, sillMat, 0, -h * 0.5 - 0.035, 0.055, true, true);
+
+    // 3D weathered wood outer frame
+    const fr = 0.055;
+    addBox(holder, w, fr, 0.055, materials.c05WeatheredWood, 0, h * 0.5 - fr * 0.5, 0.038);
+    addBox(holder, w, fr, 0.055, materials.c05WeatheredWood, 0, -h * 0.5 + fr * 0.5, 0.038);
+    addBox(holder, fr, h, 0.055, materials.c05WeatheredWood, -w * 0.5 + fr * 0.5, 0, 0.038);
+    addBox(holder, fr, h, 0.055, materials.c05WeatheredWood, w * 0.5 - fr * 0.5, 0, 0.038);
+
+    // 4 reflective sky-tinted panes (2x2) + center meeting stile & horizontal cross-muntin
+    const innerW = w - fr * 2;
+    const innerH = h - fr * 2;
+    const paneW = (innerW - 0.06) * 0.5;
+    const paneH = (innerH - 0.045) * 0.5;
+    for (let cx = 0; cx < 2; cx++) {
+      for (let ry = 0; ry < 2; ry++) {
+        const px = (cx === 0 ? -1 : 1) * (paneW * 0.5 + 0.03);
+        const py = (ry === 0 ? -1 : 1) * (paneH * 0.5 + 0.0225);
+        const gMat = (cx + ry) % 2 === 0 ? materials.c05GalleryGlass : materials.c05GalleryGlassAlt;
+        addBox(holder, paneW, paneH, 0.022, gMat, px, py, 0.032);
+      }
+    }
+    addBox(holder, 0.06, innerH + 0.01, 0.058, materials.c05WeatheredWood, 0, 0, 0.044, true);
+    addBox(holder, innerW + 0.01, 0.045, 0.054, materials.c05WeatheredWood, 0, 0, 0.044, true);
+  };
+
   if (part2) {
     const p2e0 = wallsMap.get(`${part2.id}_e0`);
     if (p2e0) {
@@ -152,23 +194,75 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
       const sLen = Math.hypot(sp2[0] - sp1[0], sp2[1] - sp1[1]);
       const placer = createFacadePlacer(sp1, sp2, (sp2[1] - sp1[1]) / sLen, -(sp2[0] - sp1[0]) / sLen, getElevation);
 
-      // Top floor: 5-bay glazed gallery (mirador acristalado)
-      const galH = placer.placeOnFacade(0.5, p2TopY - 1.15, 0.03);
-      const gw = sLen * 0.82;
-      const gh = 1.55;
-      addBox(galH, gw + 0.12, gh + 0.12, 0.08, materials.c02DarkWood, 0, 0, 0.02, true);
-      addBox(galH, gw, gh, 0.05, materials.darkGlass, 0, 0, 0.045);
-      for (let m = 1; m < 5; m++) {
-        addBox(galH, 0.045, gh, 0.06, materials.c02DarkWood, ((m / 5) - 0.5) * gw, 0, 0.055);
+      // Top floor: 6-bay glazed gallery (mirador acristalado, 3 double-casement pairs x 3 stacked panes = 18 panes)
+      const galH = placer.placeOnFacade(0.5, p2TopY - 1.05, 0.02);
+      const gw = sLen * 0.86;
+      const gh = 1.60;
+      // Deep dark interior room backing + outer stone reveal cheeks
+      addBox(galH, gw + 0.04, gh + 0.04, 0.04, materials.belfryDark, 0, 0, 0.008);
+      addBox(galH, 0.08, gh + 0.06, 0.11, materials.lintelStone, -gw * 0.5 - 0.04, 0, 0.038, false, true);
+      addBox(galH, 0.08, gh + 0.06, 0.11, materials.lintelStone, gw * 0.5 + 0.04, 0, 0.038, false, true);
+      // Weathered timber head lintel tucked under eave + projecting wooden sill
+      addBox(galH, gw + 0.18, 0.12, 0.14, materials.c05WeatheredWood, 0, gh * 0.5 + 0.055, 0.052, true, true);
+      addBox(galH, gw + 0.14, 0.09, 0.16, materials.c05WeatheredWood, 0, -gh * 0.5 - 0.045, 0.062, true, true);
+
+      // 2 thicker vertical structural mullions dividing gallery into 3 double-casement pairs
+      for (const mx of [-gw / 6, gw / 6]) {
+        addBox(galH, 0.085, gh + 0.02, 0.09, materials.c05WeatheredWood, mx, 0, 0.052, true);
       }
-      addBox(galH, gw, 0.045, 0.06, materials.c02DarkWood, 0, 0.18, 0.055);
+
+      // 6 columns x 3 stacked panes (col 0 middle pane dark/open; col 4 leaf slightly ajar)
+      const colW = gw / 6;
+      const paneInnerH = (gh - 0.16) / 3;
+      for (let c = 0; c < 6; c++) {
+        const cx = ((c + 0.5) / 6 - 0.5) * gw;
+        const leafGrp = new THREE.Group();
+        if (c === 4) {
+          // Hinged at right edge, angled subtly outward (~0.16 rad) to catch sky reflection like image.png
+          leafGrp.position.set(cx + colW * 0.5 - 0.015, 0, 0.042);
+          leafGrp.rotation.y = 0.16;
+          const offX = -(colW * 0.5 - 0.015);
+          addBox(leafGrp, 0.04, gh, 0.05, materials.c05WeatheredWood, offX - colW * 0.5 + 0.02, 0, 0);
+          addBox(leafGrp, 0.04, gh, 0.05, materials.c05WeatheredWood, offX + colW * 0.5 - 0.02, 0, 0);
+          for (const hy of [-paneInnerH * 0.5 - 0.016, paneInnerH * 0.5 + 0.016]) {
+            addBox(leafGrp, colW - 0.03, 0.032, 0.046, materials.c05WeatheredWood, offX, hy, 0);
+          }
+          for (let r = 0; r < 3; r++) {
+            const py = (r - 1) * (paneInnerH + 0.032);
+            const gMat = r % 2 === 0 ? materials.c05GalleryGlassAlt : materials.c05GalleryGlass;
+            addBox(leafGrp, colW - 0.07, paneInnerH, 0.02, gMat, offX, py, -0.008);
+          }
+        } else {
+          leafGrp.position.set(cx, 0, 0.042);
+          addBox(leafGrp, 0.04, gh, 0.05, materials.c05WeatheredWood, -colW * 0.5 + 0.02, 0, 0);
+          addBox(leafGrp, 0.04, gh, 0.05, materials.c05WeatheredWood, colW * 0.5 - 0.02, 0, 0);
+          addBox(leafGrp, colW - 0.02, 0.04, 0.05, materials.c05WeatheredWood, 0, gh * 0.5 - 0.02, 0);
+          addBox(leafGrp, colW - 0.02, 0.04, 0.05, materials.c05WeatheredWood, 0, -gh * 0.5 + 0.02, 0);
+          for (const hy of [-paneInnerH * 0.5 - 0.016, paneInnerH * 0.5 + 0.016]) {
+            addBox(leafGrp, colW - 0.03, 0.032, 0.046, materials.c05WeatheredWood, 0, hy, 0);
+          }
+          for (let r = 0; r < 3; r++) {
+            if (c === 0 && r === 1) continue; // open/dark pane matching reference photo
+            const py = (r - 1) * (paneInnerH + 0.032);
+            const gMat = (c + r) % 2 === 0 ? materials.c05GalleryGlass : materials.c05GalleryGlassAlt;
+            addBox(leafGrp, colW - 0.07, paneInnerH, 0.02, gMat, 0, py, -0.008);
+          }
+        }
+        galH.add(leafGrp);
+      }
+
+      // Plastered horizontal apron band (antepecho) + drip ledge directly beneath gallery sill
+      addBox(galH, gw + 0.10, 0.44, 0.06, materials.c05GalleryApronPlaster, 0, -gh * 0.5 - 0.31, 0.03, false, true);
+      addBox(galH, gw + 0.16, 0.07, 0.12, materials.lintelStone, 0, -gh * 0.5 - 0.565, 0.045, true, true);
       p2e0.decGroup.add(galH);
 
-      // Mid floor: small square wooden-framed window
-      const midWH = placer.placeOnFacade(0.5, p2TopY - 3.15, 0.03);
-      addBox(midWH, 0.92, 0.92, 0.08, materials.c02DarkWood, 0, 0, 0.025);
-      addBox(midWH, 0.74, 0.74, 0.05, materials.darkGlass, 0, 0, 0.05);
-      addBox(midWH, 0.04, 0.74, 0.06, materials.c02DarkWood, 0, 0, 0.06);
+      // Mid floor: recessed rustic 4-pane (2x2) casement window (s=0.46, clear below apron drip ledge)
+      const midWH = placer.placeOnFacade(0.46, p2TopY - 3.15, 0.02);
+      addC05CasementWindow(midWH, 1.04, 0.94, {
+        lintelMat: materials.c05WeatheredWood,
+        lintelH: 0.13,
+        lintelOver: 0.11,
+      });
       p2e0.decGroup.add(midWH);
     }
     // Sloped slate roof cap on tower
@@ -264,18 +358,23 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
     const tLen = Math.hypot(tp2[0] - tp1[0], tp2[1] - tp1[1]);
     const tPlacer = createFacadePlacer(tp1, tp2, (tp2[1] - tp1[1]) / tLen, -(tp2[0] - tp1[0]) / tLen, getElevation);
 
-    // Mid-level wooden-framed window on tower (s=0.36)
+    // Mid-level recessed 4-pane casement window on tower (s=0.36)
     const tG = tPlacer.groundAtS(0.36);
-    const tMidWH = tPlacer.placeOnFacade(0.36, tG + 2.55, 0.03);
-    addBox(tMidWH, 0.96, 1.08, 0.07, materials.lintelStone, 0, 0, 0.02);
-    addBox(tMidWH, 0.78, 0.90, 0.05, materials.c02DarkWood, 0, 0, 0.045);
-    addBox(tMidWH, 0.62, 0.74, 0.04, materials.darkGlass, 0, 0, 0.062);
+    const tMidWH = tPlacer.placeOnFacade(0.36, tG + 2.55, 0.02);
+    addC05CasementWindow(tMidWH, 0.90, 1.00, {
+      lintelMat: materials.lintelStone,
+      lintelH: 0.12,
+      lintelOver: 0.09,
+    });
     towerWestEntry.decGroup.add(tMidWH);
 
-    // Upper tower window (s=0.36)
-    const tTopWH = tPlacer.placeOnFacade(0.36, p2TopY - 1.35, 0.03);
-    addBox(tTopWH, 0.78, 0.96, 0.07, materials.lintelStone, 0, 0, 0.02);
-    addBox(tTopWH, 0.60, 0.78, 0.05, materials.belfryDark, 0, 0, 0.045);
+    // Upper recessed 4-pane casement window on tower (s=0.36)
+    const tTopWH = tPlacer.placeOnFacade(0.36, p2TopY - 1.35, 0.02);
+    addC05CasementWindow(tTopWH, 0.74, 0.88, {
+      lintelMat: materials.c05WeatheredWood,
+      lintelH: 0.11,
+      lintelOver: 0.09,
+    });
     towerWestEntry.decGroup.add(tTopWH);
 
     // White electrical box + "Calle de S. Ramón" ceramic sign on tower corner
@@ -289,33 +388,184 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
     towerWestEntry.decGroup.add(signH);
   }
 
-  // --- 4. FRONT GARDEN DRY-STONE WALL (South of C-05) ---
-  const wallPts = [
-    [-8.5, 25.5],
-    [-7.5, 31.2],
-    [-1.2, 29.5],
-    [-1.33, 27.46],
-  ];
-  const stonePair = materials.stones[1];
-  const gardenWallMat = new THREE.MeshStandardMaterial({
-    map: stonePair.map,
-    bumpMap: stonePair.bumpMap,
-    bumpScale: 0.1,
-    roughness: 0.92,
+  // --- 4. STRAIGHT GARDEN STONE WALL (P0 -> P1) + 2-BAY BLACK WIRE-MESH FENCE (P1 -> P2) TO C-13 STAIRS ---
+  const P0 = [-8.50, 25.46]; // C-05 SW tower corner
+  const P1 = [-6.68, 30.85]; // Wall-to-fence junction
+  const P2 = [-4.86, 36.24]; // C-13 exterior barn staircase stone newel post
+
+  const registerThinWallCol = (a, c, halfW) => {
+    const dx = c[0] - a[0];
+    const dz = c[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / l) * halfW;
+    const nz = (dx / l) * halfW;
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        [a[0] + nx, a[1] + nz],
+        [c[0] + nx, c[1] + nz],
+        [c[0] - nx, c[1] - nz],
+        [a[0] - nx, a[1] - nz],
+      ],
+      holes: [],
+    });
+  };
+
+  // 4A. Straight terrain-following dry-stone garden wall (P0 -> P1, 5.69 m) with coping cap & end faces
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: materials.entranceDryStone.map,
+    bumpMap: materials.entranceDryStone.bumpMap,
+    bumpScale: 0.14,
+    roughness: 0.94,
+    side: THREE.DoubleSide,
   });
-  for (let i = 0; i < wallPts.length - 1; i++) {
-    const [ax, az] = wallPts[i];
-    const [bx, bz] = wallPts[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const mx = (ax + bx) * 0.5;
-    const mz = (az + bz) * 0.5;
-    const gy = getElevation(mx, mz);
-    const wh = new THREE.Group();
-    wh.position.set(mx, gy + 0.55, mz);
-    wh.rotation.y = Math.atan2(-(bz - az), bx - ax);
-    addBox(wh, len, 1.25, 0.42, gardenWallMat, 0, 0, 0, true, true);
-    group.add(wh);
+  const copingMat = materials.lintelStone.clone();
+  copingMat.side = THREE.DoubleSide;
+
+  const wDx = P1[0] - P0[0];
+  const wDz = P1[1] - P0[1];
+  const wTotalLen = Math.hypot(wDx, wDz);
+  const wNx = -wDz / wTotalLen;
+  const wNz = wDx / wTotalLen;
+  const wHalf = 0.24;
+  const cHalf = 0.28;
+  const segs = 5;
+  const wVerts = [];
+  const wUvs = [];
+  const cVerts = [];
+  const cUvs = [];
+  const pushQuad = (verts, uvs, a, c, d, e, u0, v0, u1, v1) => {
+    verts.push(...a, ...c, ...d, ...a, ...d, ...e);
+    uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+  const samples = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const x = P0[0] + wDx * t;
+    const z = P0[1] + wDz * t;
+    const gy = getElevation(x, z);
+    samples.push({ x, z, bot: gy - 0.85, top: gy + 1.18, u: (t * wTotalLen) / 2.6 });
   }
+  for (let i = 0; i < segs; i++) {
+    const s0 = samples[i];
+    const s1 = samples[i + 1];
+    // Both side faces
+    for (const side of [1, -1]) {
+      const f0 = [s0.x + wNx * wHalf * side, s0.bot, s0.z + wNz * wHalf * side];
+      const f1 = [s1.x + wNx * wHalf * side, s1.bot, s1.z + wNz * wHalf * side];
+      const f2 = [s1.x + wNx * wHalf * side, s1.top, s1.z + wNz * wHalf * side];
+      const f3 = [s0.x + wNx * wHalf * side, s0.top, s0.z + wNz * wHalf * side];
+      pushQuad(wVerts, wUvs, f0, f1, f2, f3, s0.u, 0, s1.u, (s0.top - s0.bot) / 2.2);
+
+      // Coping side skirt (0.11 m thick)
+      const cf0 = [s0.x + wNx * cHalf * side, s0.top, s0.z + wNz * cHalf * side];
+      const cf1 = [s1.x + wNx * cHalf * side, s1.top, s1.z + wNz * cHalf * side];
+      const cf2 = [s1.x + wNx * cHalf * side, s1.top + 0.11, s1.z + wNz * cHalf * side];
+      const cf3 = [s0.x + wNx * cHalf * side, s0.top + 0.11, s0.z + wNz * cHalf * side];
+      pushQuad(cVerts, cUvs, cf0, cf1, cf2, cf3, s0.u, 0, s1.u, 0.25);
+    }
+    // Coping top surface
+    pushQuad(
+      cVerts, cUvs,
+      [s0.x + wNx * cHalf, s0.top + 0.11, s0.z + wNz * cHalf],
+      [s1.x + wNx * cHalf, s1.top + 0.11, s1.z + wNz * cHalf],
+      [s1.x - wNx * cHalf, s1.top + 0.11, s1.z - wNz * cHalf],
+      [s0.x - wNx * cHalf, s0.top + 0.11, s0.z - wNz * cHalf],
+      s0.u, 0, s1.u, 0.5
+    );
+  }
+  // End caps closing P0 & P1 cleanly (so P1 shows a solid vertical stone face meeting the fence)
+  for (const sEnd of [samples[0], samples[segs]]) {
+    pushQuad(
+      wVerts, wUvs,
+      [sEnd.x - wNx * wHalf, sEnd.bot, sEnd.z - wNz * wHalf],
+      [sEnd.x + wNx * wHalf, sEnd.bot, sEnd.z + wNz * wHalf],
+      [sEnd.x + wNx * wHalf, sEnd.top, sEnd.z + wNz * wHalf],
+      [sEnd.x - wNx * wHalf, sEnd.top, sEnd.z - wNz * wHalf],
+      0, 0, 0.35, 1.0
+    );
+    pushQuad(
+      cVerts, cUvs,
+      [sEnd.x - wNx * cHalf, sEnd.top, sEnd.z - wNz * cHalf],
+      [sEnd.x + wNx * cHalf, sEnd.top, sEnd.z + wNz * cHalf],
+      [sEnd.x + wNx * cHalf, sEnd.top + 0.11, sEnd.z + wNz * cHalf],
+      [sEnd.x - wNx * cHalf, sEnd.top + 0.11, sEnd.z - wNz * cHalf],
+      0, 0, 0.4, 0.25
+    );
+  }
+  const gwGeo = new THREE.BufferGeometry();
+  gwGeo.setAttribute('position', new THREE.Float32BufferAttribute(wVerts, 3));
+  gwGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wUvs, 2));
+  gwGeo.computeVertexNormals();
+  const gwMesh = new THREE.Mesh(gwGeo, wallMat);
+  gwMesh.castShadow = true;
+  gwMesh.receiveShadow = true;
+  group.add(gwMesh);
+
+  const gcGeo = new THREE.BufferGeometry();
+  gcGeo.setAttribute('position', new THREE.Float32BufferAttribute(cVerts, 3));
+  gcGeo.setAttribute('uv', new THREE.Float32BufferAttribute(cUvs, 2));
+  gcGeo.computeVertexNormals();
+  const gcMesh = new THREE.Mesh(gcGeo, copingMat);
+  gcMesh.castShadow = true;
+  gcMesh.receiveShadow = true;
+  group.add(gcMesh);
+  registerThinWallCol(P0, P1, 0.24);
+
+  // 4B. 2-bay black steel-frame + welded wire-mesh fence spanning P1 -> P2 directly to C-13 stairs
+  const fDx = P2[0] - P1[0];
+  const fDz = P2[1] - P1[1];
+  const fPtAt = (t) => {
+    const x = P1[0] + fDx * t;
+    const z = P1[1] + fDz * t;
+    return [x, getElevation(x, z), z];
+  };
+  const postTs = [0.015, 0.50, 0.985];
+  for (const t of postTs) {
+    const [px, py, pz] = fPtAt(t);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.068, 1.24, 0.068), materials.iron);
+    post.position.set(px, py + 0.46, pz); // buried 0.16 m into ground, rises 1.08 m above
+    post.castShadow = true;
+    post.receiveShadow = true;
+    group.add(post);
+  }
+  const addFenceRail = (t0, t1, hOff) => {
+    const a = fPtAt(t0);
+    const c = fPtAt(t1);
+    const vA = new THREE.Vector3(a[0], a[1] + hOff, a[2]);
+    const vC = new THREE.Vector3(c[0], c[1] + hOff, c[2]);
+    const dir = new THREE.Vector3().subVectors(vC, vA);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(dir.length(), 0.045, 0.045), materials.iron);
+    rail.position.copy(vA).add(vC).multiplyScalar(0.5);
+    rail.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize());
+    rail.castShadow = true;
+    group.add(rail);
+  };
+  for (const hOff of [1.06, 0.56, 0.12]) {
+    addFenceRail(0.0, 1.0, hOff);
+  }
+  // 2 welded black wire-mesh panels (one per bay) letting the green meadow show right through
+  const meshVerts = [];
+  const meshUvs = [];
+  for (const [ta, tb] of [[0.015, 0.50], [0.50, 0.985]]) {
+    const a = fPtAt(ta);
+    const c = fPtAt(tb);
+    pushQuad(
+      meshVerts, meshUvs,
+      [a[0], a[1] + 0.12, a[2]],
+      [c[0], c[1] + 0.12, c[2]],
+      [c[0], c[1] + 1.06, c[2]],
+      [a[0], a[1] + 1.06, a[2]],
+      0, 0, 1, 1
+    );
+  }
+  const meshGeo = new THREE.BufferGeometry();
+  meshGeo.setAttribute('position', new THREE.Float32BufferAttribute(meshVerts, 3));
+  meshGeo.setAttribute('uv', new THREE.Float32BufferAttribute(meshUvs, 2));
+  meshGeo.computeVertexNormals();
+  const fenceMesh = new THREE.Mesh(meshGeo, materials.c05WireMeshMat);
+  fenceMesh.castShadow = true;
+  group.add(fenceMesh);
+  registerThinWallCol(P1, P2, 0.10);
 
   return {
     walls: wallsMap,
@@ -323,6 +573,6 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
     buildingMaxY: buildingMaxY + 0.6,
     lanternRefs,
     customStyleLabel:
-      'Arquitectura real modelada en 3D (revoco ocre envejecido, galería acristalada, terraza con barandilla, persiana verde y murete de jardín)',
+      'Arquitectura real modelada en 3D (mampostería, galería acristalada de 18 cristales, ventanas con cuarterones, persiana verde, murete recto y vallado metálico de jardín)',
   };
 }
