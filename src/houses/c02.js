@@ -598,46 +598,6 @@ function addC02WallLantern(parent, armLen, materials) {
 }
 
 /**
- * Adds a freestanding black pole streetlamp in front of the garden wall (part3).
- */
-function addC02PoleLamp(parent, x, y, z, materials) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.65, 8), materials.iron);
-  base.position.y = 0.32;
-  base.castShadow = true;
-  g.add(base);
-
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.05, 8), materials.iron);
-  pole.position.y = 2.15;
-  pole.castShadow = true;
-  g.add(pole);
-
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xffe4b0,
-    emissive: 0xffb347,
-    emissiveIntensity: 0.18,
-    roughness: 0.28,
-  });
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.34, 4), glassMat);
-  head.rotation.y = Math.PI / 4;
-  head.position.y = 3.82;
-  g.add(head);
-
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.18, 4), materials.iron);
-  cap.rotation.y = Math.PI / 4;
-  cap.position.y = 4.08;
-  g.add(cap);
-
-  const light = new THREE.PointLight(0xffb860, 0.0, 20, 1.7);
-  light.position.set(0, 3.72, 0);
-  g.add(light);
-
-  parent.add(g);
-  return { glassMat, light };
-}
-
-/**
  * Adds a simple wrought-iron patio chair.
  */
 function addPatioChair(parent, x, y, z, rotY, mat) {
@@ -658,7 +618,7 @@ function addPatioChair(parent, x, y, z, rotY, mat) {
  * Parcela C-02 (C/ Única, nº 7): casona pirenaica con doble galería porticada de 5 arcos
  * (columnas de piedra abajo, madera y enfoscado gris pizarra arriba con 5 cartelas),
  * 5 buhardillas, fachada lateral Este ocre-dorada con parra/enredadera y farol SE,
- * murete de jardín delantero con hiedra, flores y farola de pie, y borda izquierda de piedra
+ * murete de jardín delantero con hiedra y flores, y borda izquierda de piedra
  * con portón de madera y GRAN MANTO DE HIEDRA verde (SIN montón de madera ni coches).
  */
 export function buildHouseC02(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
@@ -1699,7 +1659,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     group.add(ivyCardInst);
   }
 
-  // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, pole streetlamp, NO woodpile!) ---
+  // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, NO woodpile!) ---
   if (part3) {
     const ext = part3.exterior;
     const minG = Math.min(...ext.map(([x, z]) => getElevation(x, z)));
@@ -1782,10 +1742,6 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       fl.position.set(fx + 0.14, fy + 0.08, fz + 0.12);
       group.add(fl);
     }
-
-    // Vintage black freestanding pole lamp right outside part3 SE edge
-    const lampGround = getElevation(2.8, -3.5);
-    lanternRefs.push(addC02PoleLamp(group, 2.8, lampGround - 0.15, -3.5, materials));
 
     // Low black iron garden fence running West across the meadow (NO woodpile!)
     const fStart = [-3.62, -2.53];
