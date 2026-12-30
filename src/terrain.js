@@ -123,6 +123,19 @@ export async function createTerrain(scene, materials) {
       const w = 1.0 - smoothstep(0.0, 9.0, c33Dist);
       return rawY + (31.85 - rawY) * w;
     }
+
+    // Local cut-and-fill terrace pad strictly on C-32's uphill South/East terrace (leaves North 3-story slope untouched)
+    const c32Dx = x + 108.33;
+    const c32Dz = z - 50.17;
+    const c32U = c32Dx * -0.9255 + c32Dz * -0.3787;
+    const c32V = c32Dx * -0.3787 + c32Dz * 0.9255;
+    const c32Ou = Math.max(0, -14.8 - c32U, c32U - 10.5);
+    const c32Ov = Math.max(0, 6.2 - c32V, c32V - 15.6);
+    const c32Dist = Math.hypot(c32Ou, c32Ov);
+    if (c32Dist < 4.5) {
+      const w = 1.0 - smoothstep(0.0, 4.5, c32Dist);
+      return rawY + (22.72 - rawY) * w;
+    }
     return rawY;
   }
 
