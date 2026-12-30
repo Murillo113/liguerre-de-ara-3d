@@ -365,6 +365,7 @@ export function createMaterialLibrary() {
     ...createC13Materials(),
     ...createC06Materials(),
     ...createC03Materials(),
+    ...createPlazaNorthMaterials(),
   };
 }
 
@@ -2960,6 +2961,414 @@ function createC03Materials() {
       map: c03CaminoSignTex,
       roughness: 0.42,
       metalness: 0.18,
+    }),
+  };
+}
+
+
+/**
+ * Generates procedural architectural textures for Plaza Norte trio:
+ * - Casa C-24 (C/ Única, nº 15): rustic Sobrarbe rubble stone, dark slate roof, plank door, 4-pane white-curtained sidelight, stair treads.
+ * - Casa C-20 (C/ Única, nº 17): luminous cream-white stucco, weathered grey plinth, honey-wood windows, brown door, plaque "17", meter box, chimney metal, plaza cobblestones.
+ * - Borda C-17 (C/ Única, nº 19): dark charcoal horizontally-layered slate dry-stone masonry, aged dark slate roof, rustic barn wood.
+ */
+function createPlazaNorthMaterials() {
+  const rng = mulberry32(151719);
+  const sz = 512;
+
+  // --- C-24 MATERIALS ---
+  const c24RubbleStone = generateStonePair(
+    2401,
+    {
+      mortar: '#6b655c',
+      stones: [
+        [131, 124, 114],
+        [153, 144, 131],
+        [110, 104, 95],
+        [171, 161, 145],
+        [120, 114, 104],
+      ],
+    },
+    { rows: 18, gap: 2.8, ashlar: false }
+  );
+
+  // C-24 / C-20 dark grey-brown Pyrenean slate/losa roof slabs
+  const r24c = makeCanvas(sz, sz);
+  const r24b = makeCanvas(sz, sz);
+  const r24ctx = r24c.getContext('2d');
+  const r24bctx = r24b.getContext('2d');
+  r24ctx.fillStyle = '#383735';
+  r24ctx.fillRect(0, 0, sz, sz);
+  r24bctx.fillStyle = '#303030';
+  r24bctx.fillRect(0, 0, sz, sz);
+  const rRows = 16;
+  const rRowH = sz / rRows;
+  for (let r = 0; r < rRows; r++) {
+    let x = -28 + (r % 2) * 16;
+    while (x < sz + 28) {
+      const w = 30 + rng() * 24;
+      const base = 74 + Math.floor(rng() * 28);
+      const warm = Math.floor(rng() * 10);
+      r24ctx.fillStyle = `rgb(${base + warm},${base + Math.floor(warm * 0.7)},${base - 2})`;
+      r24ctx.fillRect(x, r * rRowH, w - 2, rRowH - 2);
+      if (rng() > 0.85) {
+        r24ctx.fillStyle = `rgba(110,118,74,${0.14 + rng() * 0.16})`;
+        r24ctx.fillRect(x + 3, r * rRowH + 2, w * 0.5, rRowH * 0.5);
+      }
+      r24ctx.fillStyle = 'rgba(14,14,12,0.5)';
+      r24ctx.fillRect(x, (r + 1) * rRowH - 3, w - 2, 3);
+      const bv = Math.round(135 + rng() * 90);
+      r24bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      r24bctx.fillRect(x, r * rRowH, w - 2, rRowH - 2);
+      x += w;
+    }
+  }
+  const c24RoofSlate = {
+    map: configureRepeat(new THREE.CanvasTexture(r24c), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(r24b), false),
+  };
+
+  // C-24 warm medium-brown vertical plank door
+  const dwc = makeCanvas(256, 256);
+  const dwctx = dwc.getContext('2d');
+  dwctx.fillStyle = '#8a6142';
+  dwctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 8; i++) {
+    const t = 0.9 + rng() * 0.2;
+    dwctx.fillStyle = `rgb(${Math.round(138 * t)},${Math.round(97 * t)},${Math.round(66 * t)})`;
+    dwctx.fillRect(i * 32 + 1, 0, 30, 256);
+    dwctx.fillStyle = 'rgba(42,26,16,0.45)';
+    dwctx.fillRect(i * 32 + 30, 0, 2, 256);
+  }
+  dwctx.strokeStyle = 'rgba(54,34,20,0.48)';
+  dwctx.lineWidth = 8;
+  dwctx.strokeRect(18, 22, 220, 212);
+  const c24DoorWoodTex = new THREE.CanvasTexture(dwc);
+  c24DoorWoodTex.colorSpace = THREE.SRGBColorSpace;
+
+  // C-24 tall 4-pane white-curtained glass sidelight
+  const slc = makeCanvas(128, 256);
+  const slctx = slc.getContext('2d');
+  slctx.fillStyle = '#6f4a2e';
+  slctx.fillRect(0, 0, 128, 256);
+  const paneH = 54;
+  for (let p = 0; p < 4; p++) {
+    const py = 10 + p * 60;
+    const pg = slctx.createLinearGradient(12, 0, 116, 0);
+    pg.addColorStop(0, '#c8c6be');
+    pg.addColorStop(0.25, '#f0eee8');
+    pg.addColorStop(0.5, '#d8d5cc');
+    pg.addColorStop(0.75, '#f2f0ea');
+    pg.addColorStop(1, '#c2c0b8');
+    slctx.fillStyle = pg;
+    slctx.fillRect(12, py, 104, paneH);
+    slctx.fillStyle = 'rgba(40,44,48,0.12)';
+    slctx.fillRect(12, py, 104, 10);
+  }
+  const c24SidelightTex = new THREE.CanvasTexture(slc);
+  c24SidelightTex.colorSpace = THREE.SRGBColorSpace;
+
+  // C-24 dressed stone stair treads
+  const stc = makeCanvas(256, 256);
+  const stctx = stc.getContext('2d');
+  stctx.fillStyle = '#8e8a82';
+  stctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 3000; i++) {
+    const a = 0.04 + rng() * 0.07;
+    stctx.fillStyle = rng() > 0.5 ? `rgba(220,215,205,${a})` : `rgba(48,46,42,${a})`;
+    stctx.fillRect(rng() * 256, rng() * 256, 2.2, 2.2);
+  }
+  const c24StairStoneTex = configureRepeat(new THREE.CanvasTexture(stc), true);
+
+  // --- C-20 MATERIALS ---
+  // Luminous cream-white smooth stucco
+  const c20c = makeCanvas(sz, sz);
+  const c20b = makeCanvas(sz, sz);
+  const c20ctx = c20c.getContext('2d');
+  const c20bctx = c20b.getContext('2d');
+  c20ctx.fillStyle = '#ece6d8';
+  c20ctx.fillRect(0, 0, sz, sz);
+  c20bctx.fillStyle = '#808080';
+  c20bctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 24; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const r = 75 + rng() * 75;
+    const g = c20ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
+    g.addColorStop(0, rng() > 0.45 ? 'rgba(250,247,239,0.05)' : 'rgba(196,186,168,0.035)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c20ctx.fillStyle = g;
+    c20ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2600; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const a = 0.018 + rng() * 0.014;
+    c20ctx.fillStyle = rng() > 0.5 ? `rgba(255,252,246,${a})` : `rgba(148,136,118,${a})`;
+    c20ctx.fillRect(gx, gy, 1.8, 1.8);
+    const bv = Math.round(120 + rng() * 16);
+    c20bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    c20bctx.fillRect(gx, gy, 1.8, 1.8);
+  }
+  const c20CreamStucco = {
+    map: configureRepeat(new THREE.CanvasTexture(c20c), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(c20b), false),
+  };
+
+  // Weathered grey-beige cement mortar plinth
+  const plc = makeCanvas(sz, sz);
+  const plb = makeCanvas(sz, sz);
+  const plctx = plc.getContext('2d');
+  const plbctx = plb.getContext('2d');
+  plctx.fillStyle = '#9b9589';
+  plctx.fillRect(0, 0, sz, sz);
+  plbctx.fillStyle = '#808080';
+  plbctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const r = 30 + rng() * 78;
+    const g = plctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, rng() > 0.48 ? 'rgba(182,176,164,0.16)' : 'rgba(92,88,78,0.18)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    plctx.fillStyle = g;
+    plctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 4500; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    plctx.fillStyle = rng() > 0.5 ? 'rgba(218,214,204,0.08)' : 'rgba(54,50,44,0.09)';
+    plctx.fillRect(gx, gy, 2.0, 2.0);
+    const bv = Math.round(104 + rng() * 52);
+    plbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    plbctx.fillRect(gx, gy, 2.0, 2.0);
+  }
+  const c20GreyPlinth = {
+    map: configureRepeat(new THREE.CanvasTexture(plc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(plb), false),
+  };
+
+  // Warm reddish-brown entrance door
+  const d20c = makeCanvas(256, 256);
+  const d20ctx = d20c.getContext('2d');
+  d20ctx.fillStyle = '#7e4429';
+  d20ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 10; i++) {
+    const t = 0.88 + rng() * 0.24;
+    d20ctx.fillStyle = `rgb(${Math.round(126 * t)},${Math.round(68 * t)},${Math.round(41 * t)})`;
+    d20ctx.fillRect(i * 25.6 + 1, 0, 23.6, 256);
+    d20ctx.fillStyle = 'rgba(36,18,10,0.48)';
+    d20ctx.fillRect(i * 25.6 + 24.6, 0, 1.4, 256);
+  }
+  const c20DoorTex = new THREE.CanvasTexture(d20c);
+  c20DoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // Small terracotta/cream house-number plaque "17"
+  const p17c = makeCanvas(128, 128);
+  const p17ctx = p17c.getContext('2d');
+  p17ctx.fillStyle = '#e7dcc8';
+  p17ctx.fillRect(0, 0, 128, 128);
+  p17ctx.strokeStyle = '#9c4e32';
+  p17ctx.lineWidth = 10;
+  p17ctx.strokeRect(7, 7, 114, 114);
+  p17ctx.fillStyle = '#5c2d1c';
+  p17ctx.font = 'bold 62px Georgia, serif';
+  p17ctx.textAlign = 'center';
+  p17ctx.textBaseline = 'middle';
+  p17ctx.fillText('17', 64, 68);
+  const c20Plaque17Tex = new THREE.CanvasTexture(p17c);
+  c20Plaque17Tex.colorSpace = THREE.SRGBColorSpace;
+
+  // Pale grey-beige Pyrenean cobblestone / stone plaza pavement
+  const pzc = makeCanvas(sz, sz);
+  const pzb = makeCanvas(sz, sz);
+  const pzctx = pzc.getContext('2d');
+  const pzbctx = pzb.getContext('2d');
+  pzctx.fillStyle = '#736f65';
+  pzctx.fillRect(0, 0, sz, sz);
+  pzbctx.fillStyle = '#363636';
+  pzbctx.fillRect(0, 0, sz, sz);
+  const cobblePal = [
+    [154, 150, 139],
+    [176, 170, 156],
+    [132, 127, 117],
+    [164, 158, 146],
+  ];
+  const cbRows = 14;
+  const cbRH = sz / cbRows;
+  for (let r = 0; r < cbRows; r++) {
+    let x = -rng() * 34;
+    while (x < sz + 34) {
+      const w = 28 + rng() * 36;
+      const base = cobblePal[Math.floor(rng() * cobblePal.length)];
+      const sh = 0.9 + rng() * 0.2;
+      const drawCob = (ox) => {
+        pzctx.beginPath();
+        pzctx.roundRect(x + ox + 2, r * cbRH + 2, Math.max(10, w - 4), cbRH - 4, 5);
+        pzctx.fillStyle = `rgb(${Math.round(base[0] * sh)},${Math.round(base[1] * sh)},${Math.round(base[2] * sh)})`;
+        pzctx.fill();
+        pzbctx.beginPath();
+        pzbctx.roundRect(x + ox + 2, r * cbRH + 2, Math.max(10, w - 4), cbRH - 4, 5);
+        const bv = Math.round(145 + rng() * 75);
+        pzbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        pzbctx.fill();
+      };
+      drawCob(0);
+      if (x < 0) drawCob(sz);
+      if (x + w > sz) drawCob(-sz);
+      x += w;
+    }
+  }
+  const c20PlazaCobbleMap = configureRepeat(new THREE.CanvasTexture(pzc), true);
+  const c20PlazaCobbleBump = configureRepeat(new THREE.CanvasTexture(pzb), false);
+
+  // --- C-17 MATERIALS ---
+  // Distinctive dark charcoal horizontally-layered flat-slab Pyrenean slate dry-stone
+  const c17sc = makeCanvas(sz, sz);
+  const c17sb = makeCanvas(sz, sz);
+  const c17sctx = c17sc.getContext('2d');
+  const c17sbctx = c17sb.getContext('2d');
+  c17sctx.fillStyle = '#242628';
+  c17sctx.fillRect(0, 0, sz, sz);
+  c17sbctx.fillStyle = '#202020';
+  c17sbctx.fillRect(0, 0, sz, sz);
+  const slabPal = [
+    [61, 64, 66],
+    [78, 81, 82],
+    [95, 92, 84],
+    [51, 54, 56],
+    [110, 92, 72], // occasional subtle rust-ochre slab
+  ];
+  const sRows = 28;
+  const sRH = sz / sRows;
+  for (let r = 0; r < sRows; r++) {
+    let x = -rng() * 48;
+    while (x < sz + 48) {
+      const w = 26 + rng() * 54;
+      const pick = rng() > 0.88 ? 4 : Math.floor(rng() * 4);
+      const base = slabPal[pick];
+      const sh = 0.86 + rng() * 0.28;
+      const hJ = (rng() - 0.5) * 3.0;
+      const drawSlab = (ox) => {
+        const sx = x + ox + 1.8;
+        const sy = r * sRH + 1.8;
+        const sw = Math.max(12, w - 3.6);
+        const shgt = Math.max(6, sRH - 3.4 + hJ);
+        c17sctx.fillStyle = `rgb(${Math.round(base[0] * sh)},${Math.round(base[1] * sh)},${Math.round(base[2] * sh)})`;
+        c17sctx.fillRect(sx, sy, sw, shgt);
+        if (rng() > 0.82) {
+          c17sctx.fillStyle = `rgba(148,154,132,${0.12 + rng() * 0.14})`;
+          c17sctx.fillRect(sx + rng() * sw * 0.4, sy + 1, sw * 0.35, shgt * 0.65);
+        }
+        c17sctx.fillStyle = 'rgba(0,0,0,0.34)';
+        c17sctx.fillRect(sx, sy + shgt - 2.2, sw, 2.2);
+        const bv = Math.round(135 + rng() * 105);
+        c17sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        c17sbctx.fillRect(sx, sy, sw, shgt);
+      };
+      drawSlab(0);
+      if (x < 0) drawSlab(sz);
+      if (x + w > sz) drawSlab(-sz);
+      x += w;
+    }
+  }
+  const c17DarkSlateStone = {
+    map: configureRepeat(new THREE.CanvasTexture(c17sc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(c17sb), false),
+  };
+
+  // Dark aged charcoal losa/slate roof for C-17
+  const r17c = makeCanvas(sz, sz);
+  const r17b = makeCanvas(sz, sz);
+  const r17ctx = r17c.getContext('2d');
+  const r17bctx = r17b.getContext('2d');
+  r17ctx.fillStyle = '#282a2c';
+  r17ctx.fillRect(0, 0, sz, sz);
+  r17bctx.fillStyle = '#303030';
+  r17bctx.fillRect(0, 0, sz, sz);
+  for (let r = 0; r < 18; r++) {
+    const rh = sz / 18;
+    let x = -24 + (r % 2) * 14;
+    while (x < sz + 24) {
+      const w = 28 + rng() * 26;
+      const base = 54 + Math.floor(rng() * 24);
+      r17ctx.fillStyle = `rgb(${base},${base + 2},${base + 4})`;
+      r17ctx.fillRect(x, r * rh, w - 2, rh - 2);
+      if (rng() > 0.86) {
+        r17ctx.fillStyle = `rgba(128,136,102,${0.14 + rng() * 0.14})`;
+        r17ctx.fillRect(x + 2, r * rh + 2, w * 0.45, rh * 0.5);
+      }
+      r17ctx.fillStyle = 'rgba(10,10,12,0.52)';
+      r17ctx.fillRect(x, (r + 1) * rh - 3, w - 2, 3);
+      const bv = Math.round(130 + rng() * 95);
+      r17bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      r17bctx.fillRect(x, r * rh, w - 2, rh - 2);
+      x += w;
+    }
+  }
+  const c17DarkRoofSlate = {
+    map: configureRepeat(new THREE.CanvasTexture(r17c), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(r17b), false),
+  };
+
+  return {
+    c24RubbleStone,
+    c24RoofSlate,
+    c24DoorWood: new THREE.MeshStandardMaterial({
+      map: c24DoorWoodTex,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c24SidelightCurtain: new THREE.MeshStandardMaterial({
+      map: c24SidelightTex,
+      roughness: 0.45,
+      metalness: 0.06,
+    }),
+    c24StairStone: new THREE.MeshStandardMaterial({
+      map: c24StairStoneTex,
+      roughness: 0.9,
+      metalness: 0.02,
+    }),
+    c20CreamStucco,
+    c20GreyPlinth,
+    c20HoneyWood: new THREE.MeshStandardMaterial({
+      color: 0xb8763a,
+      roughness: 0.72,
+      metalness: 0.02,
+    }),
+    c20DoorBrown: new THREE.MeshStandardMaterial({
+      map: c20DoorTex,
+      roughness: 0.76,
+      metalness: 0.02,
+    }),
+    c20Plaque17: new THREE.MeshStandardMaterial({
+      map: c20Plaque17Tex,
+      roughness: 0.68,
+      metalness: 0.02,
+    }),
+    c20MeterBox: new THREE.MeshStandardMaterial({
+      color: 0xd9d7d0,
+      roughness: 0.74,
+      metalness: 0.08,
+    }),
+    c20ChimneyMetal: new THREE.MeshStandardMaterial({
+      color: 0x35393e,
+      roughness: 0.48,
+      metalness: 0.65,
+    }),
+    c20PlazaCobble: new THREE.MeshStandardMaterial({
+      map: c20PlazaCobbleMap,
+      bumpMap: c20PlazaCobbleBump,
+      bumpScale: 0.07,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c17DarkSlateStone,
+    c17DarkRoofSlate,
+    c17BarnWood: new THREE.MeshStandardMaterial({
+      color: 0x5c4a3a,
+      roughness: 0.9,
+      metalness: 0.02,
     }),
   };
 }

@@ -18,6 +18,9 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-13` | C/ Única, nº 16 | Modelada en 3D (caliza luminosa, doble escalinata de sillería, balcones con ménsulas, buhardilla y pajar con escalera exterior) | [`src/houses/c13.js`](src/houses/c13.js) |
 | `C-14` | C/ Única, nº 21 | Modelada en 3D (piedra del Sobrarbe, portada con remates redondeados, banco en pendiente, *espantabrujas*, balcón con rampa transitable, puente de madera, apartamentos Sur con terraza azul/Velux, jardín con muro de hiedra y gran árbol) | [`src/houses/c14.js`](src/houses/c14.js) |
 | `C-15` | C/ Única, nº 4 (*Casa Tomás*) | Modelada en 3D (revoco blanco-marfil, zócalo salmón, porche con columnas, balcón corrido, canecillos y tejado a cuatro aguas) | [`src/houses/c15.js`](src/houses/c15.js) |
+| `C-17` | Borda / Nave (C/ Única, nº 19) | Modelada en 3D (mampostería oscura de lajas de pizarra, pared Norte ciega y cubierta a un agua) | [`src/houses/c17.js`](src/houses/c17.js) |
+| `C-20` | C/ Única, nº 17 | Modelada en 3D (revoco blanco-crema, zócalo gris, canecillos, chimenea metálica, ventanas profundas, farol, portón en arco y empedrado de plaza) | [`src/houses/c20.js`](src/houses/c20.js) |
+| `C-24` | Casa Rural / Local (C/ Única, nº 15) | Modelada en 3D (mampostería rústica, cubierta unificada, escalera exterior transitable de piedra y portada acristalada) | [`src/houses/c24.js`](src/houses/c24.js) |
 | `C-27` | Iglesia de la Asunción | Volumetría real + torre campanario | [`src/buildings.js`](src/buildings.js) |
 | Resto (`C-04`–`C-43`) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
@@ -55,6 +58,9 @@ src/
     c13.js         # Casa C-13 (C/ Única, nº 16)
     c14.js         # Casa C-14 (C/ Única, nº 21)
     c15.js         # Casa C-15 (C/ Única, nº 4 — Casa Tomás)
+    c17.js         # Borda C-17 (C/ Única, nº 19)
+    c20.js         # Casa C-20 (C/ Única, nº 17)
+    c24.js         # Casa C-24 (C/ Única, nº 15)
   buildings.js     # Generador general del Catastro y raycast por pared
   terrain.js       # Terreno real IGN (1 km detalle + 12 km Pirineo)
   textures.js      # Texturas procedurales de piedra, revoco, madera y teja
