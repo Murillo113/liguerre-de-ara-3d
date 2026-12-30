@@ -1059,53 +1059,106 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     addBox(bwH, 0.60, 0.76, 0.04, materials.c08PortalWood, 0, 0, 0.04);
     bnDec.add(bwH);
 
-    // Full-width grass-free exterior stone staircase filling the entire 2.15 m bay flush to aWmid
+    // Exterior stone staircase (1.85 m wide at top) fanning diagonally at the bottom for car clearance
     const stairW = 1.85;
-    const gBot = bnPlacer.groundAtS(0.98);
-    // Top stone landing (s = 0.00..0.24)
-    const landLen = 0.24 * bnLen;
-    const landH = yLanding - 0.06 - base1;
-    const landBox = bnPlacer.placeOnFacade(0.12, base1 + landH * 0.5, stairW * 0.5);
-    addBox(landBox, landLen + 0.04, landH, stairW, darkRubbleStoneMat, 0, 0, 0, true, true);
-    const landSlab = bnPlacer.placeOnFacade(0.12, yLanding - 0.03, stairW * 0.5 + 0.01);
-    addBox(landSlab, landLen + 0.06, 0.07, stairW + 0.04, materials.c08PlinthStone, 0, 0, 0, true, true);
-    bnDec.add(landBox, landSlab);
+    const gBot = bnPlacer.groundAtS(0.95);
+    const stDirX = (bN1[0] - bN2[0]) / bnLen;
+    const stDirZ = (bN1[1] - bN2[1]) / bnLen;
+    const stXY = (xAlong, dOut) => [bN2[0] + xAlong * stDirX + dOut * bnNx, bN2[1] + xAlong * stDirZ + dOut * bnNz];
+    const stepTreadMat = materials.c08PlinthStone.clone();
+    stepTreadMat.side = THREE.DoubleSide;
 
-    // 9 full-width cut-stone steps from s = 0.24 down to s = 0.98
+    const addTrapezoidStep = (parent, A, B, C, D, yBot, yTop, riserMat, treadMat) => {
+      const yTreadBot = yTop - 0.06;
+      // Masonry riser base (front diagonal face B->C, outer face C->D, wall face A->B)
+      addWallQuadRange(parent, B, C, yBot, yBot, yTreadBot, yTreadBot, riserMat, 2.4, 2.0);
+      addWallQuadRange(parent, C, D, yBot, yBot, yTreadBot, yTreadBot, riserMat, 2.4, 2.0);
+      addWallQuadRange(parent, A, B, yBot, yBot, yTreadBot, yTreadBot, riserMat, 2.4, 2.0);
+      // Slight 0.025 m projecting cut-stone tread slab (Bn, Cn shifted forward along stair direction)
+      const fx = C[0] - B[0];
+      const fz = C[1] - B[1];
+      const fl = Math.hypot(fx, fz) || 1;
+      let ox = fz / fl;
+      let oz = -fx / fl;
+      if (ox * stDirX + oz * stDirZ < 0) {
+        ox = -ox;
+        oz = -oz;
+      }
+      const nose = 0.025;
+      const Bn = [B[0] + ox * nose, B[1] + oz * nose];
+      const Cn = [C[0] + ox * nose, C[1] + oz * nose];
+      addWallQuadRange(parent, Bn, Cn, yTreadBot, yTreadBot, yTop, yTop, treadMat, 1.8, 0.3);
+      addWallQuadRange(parent, Cn, D, yTreadBot, yTreadBot, yTop, yTop, treadMat, 1.8, 0.3);
+      addWallQuadRange(parent, A, Bn, yTreadBot, yTreadBot, yTop, yTop, treadMat, 1.8, 0.3);
+      addRoofQuad(
+        parent,
+        [A[0], yTop, A[1]],
+        [Bn[0], yTop, Bn[1]],
+        [Cn[0], yTop, Cn[1]],
+        [D[0], yTop, D[1]],
+        treadMat,
+        1.8,
+        1.8
+      );
+    };
+
+    // Monotonic front edges: [xWall at d=0, xOut at d=dOut, dOut]
+    const stepEdges = [
+      [0.96, 0.96, stairW], // Meseta superior (s = 0..0.218)
+      [1.28, 1.26, stairW], // Peldaño 1
+      [1.60, 1.56, stairW], // Peldaño 2
+      [1.94, 1.84, stairW], // Peldaño 3
+      [2.30, 2.10, stairW], // Peldaño 4
+      [2.70, 2.34, stairW], // Peldaño 5
+      [3.14, 2.56, stairW], // Peldaño 6
+      [3.58, 2.76, stairW], // Peldaño 7
+      [4.02, 2.94, 1.94],   // Peldaño 8 (diagonal exterior)
+      [4.46, 3.10, 2.08],   // Peldaño 9 (remate diagonal a cota calle, del pilar a la esquina del pajar)
+    ];
+
+    // Top landing (x = 0..0.96, d = 0..1.85)
+    addTrapezoidStep(
+      bnDec,
+      stXY(0, 0),
+      stXY(stepEdges[0][0], 0),
+      stXY(stepEdges[0][1], stepEdges[0][2]),
+      stXY(0, stairW),
+      base1,
+      yLanding,
+      darkRubbleStoneMat,
+      stepTreadMat
+    );
+
+    // 9 rustic stone steps fanning out to finish diagonally along the street
     const numSteps = 9;
-    const sStart = 0.24;
-    const sEnd = 0.98;
-    const stepLen = ((sEnd - sStart) * bnLen) / numSteps;
-    for (let st = 0; st < numSteps; st++) {
-      const frac = (st + 0.5) / numSteps;
-      const sc = sStart + (sEnd - sStart) * frac;
-      const topY = yLanding - ((st + 1) / numSteps) * (yLanding - gBot);
-      const rH = Math.max(0.25, topY - 0.05 - base1);
-      const riser = bnPlacer.placeOnFacade(sc, base1 + rH * 0.5, stairW * 0.5);
-      addBox(riser, stepLen + 0.02, rH, stairW, darkRubbleStoneMat, 0, 0, 0, true, true);
-      const tread = bnPlacer.placeOnFacade(sc, topY - 0.03, stairW * 0.5 + 0.01);
-      addBox(tread, stepLen + 0.05, 0.06, stairW + 0.04, materials.c08PlinthStone, 0, 0, 0, true, true);
-      bnDec.add(riser, tread);
+    for (let k = 1; k <= numSteps; k++) {
+      const prev = stepEdges[k - 1];
+      const cur = stepEdges[k];
+      const rusticJit = k >= 5 ? (k % 2 === 0 ? 1 : -1) * 0.008 : 0;
+      const topY = (k === numSteps ? gBot + 0.14 : yLanding - (k / numSteps) * (yLanding - gBot)) + rusticJit;
+      addTrapezoidStep(
+        bnDec,
+        stXY(prev[0] - 0.04, 0),
+        stXY(cur[0], 0),
+        stXY(cur[1], cur[2]),
+        stXY(prev[1] - 0.04, prev[2]),
+        base1,
+        topY,
+        darkRubbleStoneMat,
+        stepTreadMat
+      );
     }
 
-    // Full-width bottom entrance step in front of the parapet end pier (s = 0.96..1.06, depth 0..2.15 m)
-    const botLen = 0.10 * bnLen;
-    const botRiserH = Math.max(0.20, gBot + 0.09 - base1);
-    const botRiser = bnPlacer.placeOnFacade(1.01, base1 + botRiserH * 0.5, 1.075);
-    addBox(botRiser, botLen, botRiserH, 2.15, darkRubbleStoneMat, 0, 0, 0, true, true);
-    const botTread = bnPlacer.placeOnFacade(1.01, gBot + 0.11, 1.075);
-    addBox(botTread, botLen + 0.04, 0.06, 2.19, materials.c08PlinthStone, 0, 0, 0, true, true);
-    bnDec.add(botRiser, botTread);
-
-    // Outer rubble-stone parapet wall (depthOut = 1.83..2.15 m, flush with aWmid at 2.15 m)
+    // Outer rubble-stone parapet wall shortened to sPier = 0.66 to open the diagonal chamfer
+    const sPier = 0.66;
     const wallD = 0.32;
     const wallDepthCenter = 1.99;
     const yParTop = yLanding + 0.62;
     const yParBot = gBot + 0.72;
-    const parYAtS = (s) => (s <= 0.24 ? yParTop : yParTop - ((s - 0.24) / (0.84 - 0.24)) * (yParTop - yParBot));
+    const parYAtS = (s) => (s <= 0.22 ? yParTop : yParTop - ((s - 0.22) / (sPier - 0.22)) * (yParTop - yParBot));
     const wallSegs = [
-      [0.00, 0.24, yParTop, yParTop],
-      [0.24, 0.84, yParTop, yParBot],
+      [0.00, 0.22, yParTop, yParTop],
+      [0.22, sPier, yParTop, yParBot],
     ];
     for (const [s0, s1, y0, y1] of wallSegs) {
       const p0 = bnPlacer.placeOnFacade(s0, 0, wallDepthCenter).position;
@@ -1127,20 +1180,20 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
         1.8,
         1.8
       );
-      if (s1 === 0.84) {
+      if (s1 === sPier) {
         addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpB[0] + ox, wpB[1] + oz], base1, base1, y1, y1, darkRubbleStoneMat, 2.0, 2.0);
       }
     }
-    // Chunky textured stone end pier terminating the parapet at s = 0.84 (matching image.png)
+    // Chunky textured stone end pier terminating the parapet at s = 0.66
     const pierBaseH = gBot + 0.54 - base1;
-    const endPierBase = bnPlacer.placeOnFacade(0.84, base1 + pierBaseH * 0.5, wallDepthCenter);
+    const endPierBase = bnPlacer.placeOnFacade(sPier, base1 + pierBaseH * 0.5, wallDepthCenter);
     addBox(endPierBase, 0.42, pierBaseH, 0.38, darkRubbleStoneMat, 0, 0, 0, true, true);
-    const endPierCap = bnPlacer.placeOnFacade(0.84, gBot + 0.68, wallDepthCenter);
+    const endPierCap = bnPlacer.placeOnFacade(sPier, gBot + 0.68, wallDepthCenter);
     addBox(endPierCap, 0.40, 0.30, 0.38, materials.c08PlinthStone, 0, 0, 0, true, true);
     bnDec.add(endPierBase, endPierCap);
 
-    // 7 irregular textured coping stones seated 0.08 m into the sloped parapet top (ZERO gaps, ZERO grass)
-    const copingS = [0.07, 0.19, 0.31, 0.43, 0.55, 0.67, 0.77];
+    // 6 irregular textured coping stones seated 0.08 m into the sloped parapet top
+    const copingS = [0.06, 0.17, 0.28, 0.39, 0.50, 0.60];
     for (let ci = 0; ci < copingS.length; ci++) {
       const cs = copingS[ci];
       const cw = ci % 2 === 0 ? 0.50 : 0.46;
@@ -1151,7 +1204,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       bnDec.add(chGrp);
     }
 
-    // Split collision polygons keeping the stairs and covered porch landing walkable up to the wooden door
+    // Split collision polygons keeping the diagonal chamfer, stairs and covered porch landing walkable
     registerCollisionPoly(collisionPolys, b.id, {
       exterior: [aWmid, aNW, aNE, aEastMid, aSE],
       holes: [],
@@ -1161,8 +1214,8 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       holes: [],
     });
     const pC0 = bnPlacer.placeOnFacade(0.00, 0, 1.98).position;
-    const pC1 = bnPlacer.placeOnFacade(0.84, 0, 1.98).position;
-    const pC2 = bnPlacer.placeOnFacade(0.84, 0, 2.15).position;
+    const pC1 = bnPlacer.placeOnFacade(0.70, 0, 1.98).position;
+    const pC2 = bnPlacer.placeOnFacade(0.70, 0, 2.15).position;
     const pC3 = bnPlacer.placeOnFacade(0.00, 0, 2.15).position;
     registerCollisionPoly(collisionPolys, b.id, {
       exterior: [
@@ -1181,17 +1234,24 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       holes: [],
     });
 
-    // Walkable ramp covering street approach, 9 stone steps, and top landing up to the wooden door
-    const uTop = -0.24 * bnLen;
-    const uBot = -1.04 * bnLen;
+    // Walkable chamfered ramp covering porch landing and diagonally-terminating stone stairs
     walkSurfaces.push(
       makeWalkQuad(
-        [stPt(-bnLen - 0.35, -0.05), stPt(2.65, -0.05), stPt(2.65, 1.95), stPt(-bnLen - 0.35, 1.95)],
+        [
+          stPt(2.65, -0.05),
+          stPt(-4.52, -0.05),
+          stPt(-3.16, 2.12),
+          stPt(0.0, 1.92),
+          stPt(2.65, 1.92),
+        ],
         (wx, wz) => {
           const u = (wx - aSW[0]) * stTx + (wz - aSW[1]) * stTz;
-          if (u >= uTop) return yLanding;
-          const frac = Math.max(0, Math.min(1, (u - uBot) / (uTop - uBot)));
-          return gBot + frac * (yLanding - gBot);
+          const xAlong = -u;
+          const dOut = (wx - aSW[0]) * bnNx + (wz - aSW[1]) * bnNz;
+          if (xAlong <= 0.96) return yLanding;
+          const dClamped = Math.max(0, Math.min(2.08, dOut));
+          const xBot = 4.46 - (dClamped / 2.08) * (4.46 - 3.10);
+          return gBot + Math.max(0, Math.min(1, (xBot - xAlong) / Math.max(0.5, xBot - 0.96))) * (yLanding - gBot);
         }
       )
     );
