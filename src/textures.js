@@ -1944,7 +1944,7 @@ function createC15Materials() {
  * aged Sobrarbe grey-ochre rubble stone, slate-blue upper gallery plaster, warm honey-ochre
  * East gable stucco, ribbed beige-terracotta clay tile roof, terracotta spandrel plaques,
  * weathered barn door planks, lush climbing ivy foliage sheet (transparent alpha),
- * welcome wooden sign, and dark timber / floral materials.
+ * and dark timber / floral materials.
  */
 function createC02Materials() {
   const rng = mulberry32(701894);
@@ -2212,27 +2212,6 @@ function createC02Materials() {
   c02IvyMap.anisotropy = 8;
   const c02IvyBump = new THREE.CanvasTexture(ivb);
 
-  // 8. Rural weathered wooden welcome sign beside garden wall (part3)
-  const wsc = makeCanvas(256, 144);
-  const wsctx = wsc.getContext('2d');
-  wsctx.fillStyle = '#8b5d3b';
-  wsctx.fillRect(0, 0, 256, 144);
-  wsctx.strokeStyle = '#52341e';
-  wsctx.lineWidth = 10;
-  wsctx.strokeRect(5, 5, 246, 134);
-  wsctx.strokeStyle = '#c89e72';
-  wsctx.lineWidth = 3;
-  wsctx.strokeRect(16, 16, 224, 112);
-  wsctx.fillStyle = '#efe4ce';
-  wsctx.font = 'italic bold 30px Georgia, serif';
-  wsctx.textAlign = 'center';
-  wsctx.textBaseline = 'middle';
-  wsctx.fillText('Casa Rural', 128, 54);
-  wsctx.font = 'bold 26px Georgia, serif';
-  wsctx.fillText('C/ Única, 7', 128, 96);
-  const c02SignTex = new THREE.CanvasTexture(wsc);
-  c02SignTex.colorSpace = THREE.SRGBColorSpace;
-
   return {
     c02Stone: { map: c02StoneMap, bumpMap: c02StoneBump },
     c02SlatePlaster: { map: c02SlateMap, bumpMap: c02SlateBump },
@@ -2287,11 +2266,6 @@ function createC02Materials() {
       color: 0x504032,
       roughness: 0.92,
       metalness: 0.0,
-    }),
-    c02WelcomeSign: new THREE.MeshStandardMaterial({
-      map: c02SignTex,
-      roughness: 0.76,
-      metalness: 0.02,
     }),
     c02DarkWood: new THREE.MeshStandardMaterial({
       color: 0x3f291c,

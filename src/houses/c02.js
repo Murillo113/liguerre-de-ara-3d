@@ -882,7 +882,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
   }
   eastDec.add(eastFenceH);
 
-  // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, welcome sign, pole streetlamp, NO woodpile!) ---
+  // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, pole streetlamp, NO woodpile!) ---
   if (part3) {
     const ext = part3.exterior;
     const minG = Math.min(...ext.map(([x, z]) => getElevation(x, z)));
@@ -965,15 +965,6 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       fl.position.set(fx + 0.14, fy + 0.08, fz + 0.12);
       group.add(fl);
     }
-
-    // Wooden welcome sign mounted on two dark posts beside NE corner of garden wall
-    const signG = new THREE.Group();
-    signG.position.set(2.35, part3TopY - 0.1, -6.2);
-    signG.rotation.y = 0.36;
-    addBox(signG, 0.08, 1.85, 0.08, materials.c02DarkWood, -0.52, 0.5, 0, true);
-    addBox(signG, 0.08, 1.85, 0.08, materials.c02DarkWood, 0.52, 0.5, 0, true);
-    addBox(signG, 1.32, 0.74, 0.06, materials.c02WelcomeSign, 0, 1.25, 0.04, true);
-    group.add(signG);
 
     // Vintage black freestanding pole lamp right outside part3 SE edge
     const lampGround = getElevation(2.8, -3.5);
