@@ -11,7 +11,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | Código | Edificio | Estado 3D | Archivo |
 | --- | --- | --- | --- |
 | `C-01` | C/ Única, nº 22 | Modelada en 3D (revoco teja, balcones remetidos, portón y farol) | [`src/houses/c01.js`](src/houses/c01.js) |
-| `C-02` | C/ Única, nº 7 | Modelada en 3D (doble galería de 5 arcos, 5 buhardillas, fachada Este ocre, murete jardín y borda con hiedra) | [`src/houses/c02.js`](src/houses/c02.js) |
+| `C-02` | C/ Única, nº 7 | Modelada en 3D (doble galería de 5 arcos, 5 buhardillas, fachadas Este/Oeste ocres, borda con hiedra, ala de piedra de 2 plantas y jardín de césped con cerca de madera y árboles) | [`src/houses/c02.js`](src/houses/c02.js) |
 | `C-03` | Borda / Nave (C/ Única, nº 20) | Modelada en 3D (mampostería del Sobrarbe, teja árabe, portón metálico Norte, cartel *Ligüerre de Ara*, *Camino de Santiago* y farol de forja) | [`src/houses/c03.js`](src/houses/c03.js) |
 | `C-06` | C/ Única, nº 9 (*Casa Rural*) | Modelada en 3D (piedra del Sobrarbe, balcones de forja panzuda, banco corrido, placa CR y chimenea *espantabrujas*) | [`src/houses/c06.js`](src/houses/c06.js) |
 | `C-08` | C/ Única, nº 23 | Modelada en 3D (revoco tirolés gris-ocre, esquinales rojo/crema, dos frisos esgrafiados, portada en arco "23", balcones azules, anexo ocre con portón y pajar de piedra con cubierta de losa) | [`src/houses/c08.js`](src/houses/c08.js) |

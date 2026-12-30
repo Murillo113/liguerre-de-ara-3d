@@ -24,6 +24,286 @@ function seededRng(seed) {
   };
 }
 
+function samplePolyline(pts, t) {
+  const ct = Math.max(0, Math.min(1, t));
+  if (pts.length === 1) return [pts[0][0], pts[0][1]];
+  const segLens = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    segLens.push(l);
+    total += l;
+  }
+  const target = ct * total;
+  let acc = 0;
+  for (let i = 0; i < segLens.length; i++) {
+    if (acc + segLens[i] >= target || i === segLens.length - 1) {
+      const f = segLens[i] > 1e-6 ? (target - acc) / segLens[i] : 0;
+      return [
+        pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f,
+        pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f,
+      ];
+    }
+    acc += segLens[i];
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
+}
+
+/**
+ * Builds a terrain-conforming mesh interpolated seamlessly across four boundary polylines
+ * (Coons patch), with upward (+Y) normals and metric planar UVs.
+ */
+function buildCoonsTerrainSheet(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOffset, getElevation, mat, uvScale) {
+  const c00 = topPoly[0];
+  const c10 = topPoly[topPoly.length - 1];
+  const c01 = botPoly[0];
+  const c11 = botPoly[botPoly.length - 1];
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let j = 0; j <= nz; j++) {
+    const v = j / nz;
+    const lv = samplePolyline(leftPoly, v);
+    const rv = samplePolyline(rightPoly, v);
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const tu = samplePolyline(topPoly, u);
+      const bu = samplePolyline(botPoly, u);
+      const x =
+        (1 - v) * tu[0] +
+        v * bu[0] +
+        (1 - u) * lv[0] +
+        u * rv[0] -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+      const z =
+        (1 - v) * tu[1] +
+        v * bu[1] +
+        (1 - u) * lv[1] +
+        u * rv[1] -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
+      const off = typeof yOffset === 'function' ? yOffset(x, z) : yOffset;
+      const y = getElevation(x, z) + off;
+      verts.push(x, y, z);
+      uvs.push(x / uvScale, z / uvScale);
+    }
+  }
+
+  const stride = nx + 1;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const i00 = j * stride + i;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      indices.push(i00, i01, i11, i00, i11, i10);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+/**
+ * Merges 3 angled planes into a single volumetric alpha-cutout foliage cluster geometry.
+ */
+function createVolumetricCardGeo(includeTilt = true) {
+  const planes = [];
+  const p1 = new THREE.PlaneGeometry(1, 1);
+  planes.push(p1);
+  const p2 = new THREE.PlaneGeometry(1, 1);
+  p2.rotateY(Math.PI * 0.44);
+  planes.push(p2);
+  if (includeTilt) {
+    const p3 = new THREE.PlaneGeometry(0.95, 0.95);
+    p3.rotateX(Math.PI * 0.36);
+    p3.rotateY(Math.PI * 0.22);
+    planes.push(p3);
+  }
+  let totalVerts = 0;
+  for (const g of planes) totalVerts += g.toNonIndexed().attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  let o3 = 0;
+  let o2 = 0;
+  for (const g of planes) {
+    const ng = g.toNonIndexed();
+    pos.set(ng.attributes.position.array, o3);
+    norm.set(ng.attributes.normal.array, o3);
+    uv.set(ng.attributes.uv.array, o2);
+    o3 += ng.attributes.position.array.length;
+    o2 += ng.attributes.uv.array.length;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return out;
+}
+
+/**
+ * Adds a tapered wooden tree limb oriented cleanly from p0 to p1.
+ */
+function addBranchSegment(parent, p0, p1, rBot, rTop, mat) {
+  const v0 = new THREE.Vector3(...p0);
+  const v1 = new THREE.Vector3(...p1);
+  const dir = v1.clone().sub(v0);
+  const len = dir.length();
+  if (len < 0.05) return;
+  const geo = new THREE.CylinderGeometry(rTop, rBot, len, 7);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(v0).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+/**
+ * Adds a single belly-bowed wrought-iron baluster curving outward ~0.09 m at waist height.
+ */
+function addC02BellyBaluster(parent, x, baseY, railH, frontZ, mat, outDir = 'z') {
+  const bellyOut = 0.09;
+  const segs = [
+    [0.0, 0.0, 0.24, bellyOut * 0.85],
+    [0.24, bellyOut * 0.85, 0.54, bellyOut],
+    [0.54, bellyOut, 0.82, bellyOut * 0.45],
+    [0.82, bellyOut * 0.45, 1.0, 0.0],
+  ];
+  for (const [f0, o0, f1, o1] of segs) {
+    const y0 = baseY + f0 * railH;
+    const y1 = baseY + f1 * railH;
+    const dy = y1 - y0;
+    const dO = o1 - o0;
+    const len = Math.hypot(dy, dO);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.018, len + 0.008, 0.018), mat);
+    const midY = (y0 + y1) * 0.5;
+    const midO = (o0 + o1) * 0.5;
+    if (outDir === 'z') {
+      bar.position.set(x, midY, frontZ + midO);
+      bar.rotation.x = Math.atan2(dO, dy);
+    } else {
+      bar.position.set(x + (outDir === 'x+' ? midO : -midO), midY, frontZ);
+      bar.rotation.z = (outDir === 'x+' ? -1 : 1) * Math.atan2(dO, dy);
+    }
+    parent.add(bar);
+  }
+}
+
+/**
+ * Builds a belly-bowed Pyrenean wrought-iron balcony with stone slab at local y = 0,
+ * stepped stone corbels underneath, and curved front/side iron balusters.
+ */
+function buildC02BellyBalcony(holder, slabW, slabD, numCorbels, materials) {
+  addBox(holder, slabW, 0.12, slabD, materials.lintelStone, 0, -0.06, slabD * 0.5 + 0.02, true, true);
+  for (let i = 0; i < numCorbels; i++) {
+    const t = numCorbels === 1 ? 0.5 : i / (numCorbels - 1);
+    const cx = (t - 0.5) * (slabW - 0.42);
+    addBox(holder, 0.16, 0.10, slabD * 0.85, materials.lintelStone, cx, -0.16, slabD * 0.42, true);
+    addBox(holder, 0.14, 0.10, slabD * 0.62, materials.lintelStone, cx, -0.26, slabD * 0.31, true);
+    addBox(holder, 0.13, 0.09, slabD * 0.4, materials.lintelStone, cx, -0.35, slabD * 0.2, true);
+  }
+
+  const railH = 0.94;
+  const fz = slabD - 0.04;
+  const rw = slabW - 0.08;
+  addBox(holder, rw, 0.036, 0.036, materials.iron, 0, railH, fz);
+  addBox(holder, rw, 0.022, 0.022, materials.iron, 0, railH - 0.16, fz + 0.036);
+  addBox(holder, rw, 0.026, 0.026, materials.iron, 0, 0.22, fz + 0.075);
+  addBox(holder, rw, 0.03, 0.03, materials.iron, 0, 0.04, fz);
+
+  const numBars = Math.max(9, Math.round(rw * 6.5));
+  for (let i = 0; i < numBars; i++) {
+    const bx = (i / (numBars - 1) - 0.5) * (rw - 0.06);
+    addC02BellyBaluster(holder, bx, 0.02, railH - 0.02, fz, materials.iron, 'z');
+    if (i < numBars - 1 && i % 2 === 0) {
+      const mx = bx + (rw - 0.06) / ((numBars - 1) * 2);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 5, 10), materials.iron);
+      ring.position.set(mx, 0.13, fz + 0.045);
+      holder.add(ring);
+    }
+  }
+
+  for (const sgn of [-1, 1]) {
+    const sx = sgn * (rw * 0.5 - 0.01);
+    const outDir = sgn > 0 ? 'x+' : 'x-';
+    addBox(holder, 0.03, 0.034, slabD - 0.06, materials.iron, sx, railH, slabD * 0.5 + 0.01);
+    addBox(holder, 0.026, 0.026, slabD - 0.06, materials.iron, sx, 0.04, slabD * 0.5 + 0.01);
+    for (let j = 0; j < 4; j++) {
+      const bz = 0.12 + (j / 3) * (slabD - 0.2);
+      addC02BellyBaluster(holder, sx, 0.02, railH - 0.02, bz, materials.iron, outDir);
+    }
+  }
+}
+
+/**
+ * Builds a window framed by alternating grey dressed-stone blocks on jambs & lintel,
+ * projecting stone sill, wooden casing, dark glass, optional vertical mullions,
+ * and optional wrought-iron antepecho railing.
+ */
+function addC02StoneWindow(holder, w, h, frameMat, glassMat, stoneBlockMat, ironMat, options = {}) {
+  const {
+    mullions = 0,
+    hasAntepecho = false,
+    backZ = 0,
+    sillMat = stoneBlockMat,
+    includeSill = true,
+  } = options;
+  const jambD = 0.09 - backZ;
+  const jambMidZ = (0.09 + backZ) * 0.5;
+  const numCourses = Math.max(3, Math.round(h / 0.28));
+  const cH = h / numCourses;
+
+  // Alternating dressed stone jamb blocks
+  for (let i = 0; i < numCourses; i++) {
+    const cy = -h * 0.5 + (i + 0.5) * cH;
+    const bw = i % 2 === 0 ? 0.19 : 0.13;
+    const blockH = cH - 0.012;
+    addBox(holder, bw, blockH, jambD, stoneBlockMat, -w * 0.5 - bw * 0.5 + 0.01, cy, jambMidZ, true);
+    addBox(holder, bw, blockH, jambD, stoneBlockMat, w * 0.5 + bw * 0.5 - 0.01, cy, jambMidZ, true);
+  }
+  // Stone lintel & projecting sill
+  addBox(holder, w + 0.42, 0.18, jambD + 0.02, sillMat, 0, h * 0.5 + 0.09, jambMidZ + 0.01, true);
+  if (includeSill) {
+    addBox(holder, w + 0.34, 0.10, jambD + 0.10, sillMat, 0, -h * 0.5 - 0.05, jambMidZ + 0.05, true);
+  }
+
+  // Wooden frame backing + recessed dark glass
+  const frameD = 0.05 - backZ;
+  addBox(holder, w, h, frameD, frameMat, 0, 0, (0.05 + backZ) * 0.5);
+  const innerW = w - 0.14;
+  const innerH = h - 0.14;
+  addBox(holder, innerW, innerH, 0.035, glassMat, 0, 0, 0.048);
+
+  if (mullions > 0) {
+    for (let m = 1; m <= mullions; m++) {
+      const mx = ((m / (mullions + 1)) - 0.5) * innerW;
+      addBox(holder, 0.045, innerH, 0.045, frameMat, mx, 0, 0.06);
+    }
+  }
+
+  if (hasAntepecho) {
+    const rH = Math.min(0.68, h * 0.38);
+    const rBot = -h * 0.5 + 0.04;
+    const rZ = 0.13;
+    addBox(holder, w + 0.06, 0.032, 0.032, ironMat, 0, rBot + rH, rZ);
+    addBox(holder, w + 0.06, 0.026, 0.026, ironMat, 0, rBot + 0.04, rZ);
+    const bars = Math.max(5, Math.round(w * 6));
+    for (let b = 0; b < bars; b++) {
+      const bx = ((b / (bars - 1)) - 0.5) * (w - 0.06);
+      addBox(holder, 0.02, rH, 0.02, ironMat, bx, rBot + rH * 0.5, rZ);
+    }
+  }
+}
+
 /**
  * Adds a simple stone-framed dark-wood window to rear stone walls.
  */
@@ -417,6 +697,13 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     roughness: 0.88,
     metalness: 0.01,
   });
+  const westOchreMat = new THREE.MeshStandardMaterial({
+    map: materials.c02WestOchre.map,
+    bumpMap: materials.c02WestOchre.bumpMap,
+    bumpScale: 0.05,
+    roughness: 0.88,
+    metalness: 0.01,
+  });
   const mainRoofMat = createRoofMaterial(materials.c02TileRoof, 1.0, 1.0);
   const slateRoofMat = createRoofMaterial(materials.roofs[0], 1.0, 1.0);
 
@@ -467,6 +754,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       const isEastOchre =
         (part === part6 && (i === 3 || i === 4)) ||
         (part === part5 && i === 3);
+      const isWestOchre = (part === part6 && i === 1) || (part === part5 && i === 1);
       const isNorthPlaster = part === part5 && i === 2;
       const isSeam = (part === part6 && i === 2) || (part === part5 && i === 0);
 
@@ -496,7 +784,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
         group.add(upMesh);
         clickableMeshes.push(upMesh);
       } else {
-        const wMat = isEastOchre ? eastOchreMat : isNorthPlaster ? materials.c02GalleryCream : stoneMat;
+        const wMat = isEastOchre ? eastOchreMat : isWestOchre ? westOchreMat : isNorthPlaster ? materials.c02GalleryCream : stoneMat;
         const wGeo = buildWallQuad(p1, p2, mainBaseY, unifiedEaveY, 3.5, false);
         mesh = new THREE.Mesh(wGeo, wMat);
         mesh.castShadow = true;
@@ -515,7 +803,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
 
       const decGroup = new THREE.Group();
       decGroup.userData = { buildingId: b.id, wallKey, isFacadeDetail: true, isMainDetail: isFrontInner };
-      if (!isFrontInner && !isEastOchre && !isNorthPlaster && !isSeam && edgeLen >= 4.5) {
+      if (!isFrontInner && !isEastOchre && !isWestOchre && !isNorthPlaster && !isSeam && edgeLen >= 4.5) {
         const eG = (getElevation(p1[0], p1[1]) + getElevation(p2[0], p2[1])) * 0.5;
         decorateC02RearWindowRow(decGroup, p1, p2, eG, unifiedEaveY, 2, materials);
       }
@@ -803,7 +1091,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     lenV: maxV - minV,
   };
   const mainRidgeH = 3.45;
-  addC02MainRoof(group, mainOBB, unifiedEaveY, mainRidgeH, mainRoofMat, eastOchreMat, stoneMat, materials);
+  addC02MainRoof(group, mainOBB, unifiedEaveY, mainRidgeH, mainRoofMat, eastOchreMat, westOchreMat, materials);
 
   // 5 dormers aligned cleanly over the 5 gallery arches
   for (const s of bayS) {
@@ -914,10 +1202,125 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     const pipeBaseY = unifiedEaveY - 0.5;
     const pipeH = 3.2;
     const nPipeH = nPlacer.placeOnFacade(0.95, pipeBaseY + pipeH * 0.5, 0.12);
-    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, pipeH, 10), materials.iron);
+    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, pipeH, 10), materials.c12GutterMetal);
     flue.castShadow = true;
     nPipeH.add(flue);
     northDec.add(nPipeH);
+  }
+
+  // --- WEST WARM APRICOT-OCHRE GABLE FACADE (part6_e1 + part5_e1: s=0 NW/left .. s=1 SW/right) ---
+  const westWallEntry = wallsMap.get(`${part6.id}_e1`);
+  if (westWallEntry) {
+    const westDec = westWallEntry.decGroup;
+    const wp1 = [-6.46, -18.40]; // SW (viewer's RIGHT, s=1)
+    const wp2 = [-3.69, -28.92]; // NW (viewer's LEFT, s=0)
+    const wLen = Math.hypot(wp2[0] - wp1[0], wp2[1] - wp1[1]);
+    const wnx = (wp2[1] - wp1[1]) / wLen;
+    const wnz = -(wp2[0] - wp1[0]) / wLen;
+    const wPlacer = createFacadePlacer(wp1, wp2, wnx, wnz, getElevation);
+
+    // Low stone plinth strip following ground slope (0.55 m visible)
+    const plinthSegs = 4;
+    for (let i = 0; i < plinthSegs; i++) {
+      const sMid = (i + 0.5) / plinthSegs;
+      const gAtMid = wPlacer.groundAtS(sMid);
+      const pH = wPlacer.placeOnFacade(sMid, gAtMid + 0.08, 0.02);
+      addBox(pH, wLen / plinthSegs + 0.06, 0.94, 0.10, stoneMat, 0, 0, 0.02, false, true);
+      westDec.add(pH);
+    }
+
+    // Alternating pale stone corner quoins on left (NW) edge
+    const nwBaseG = wPlacer.groundAtS(0.02);
+    for (let i = 0; i < 14; i++) {
+      const qy = nwBaseG + 0.35 + i * 0.52;
+      if (qy > unifiedEaveY - 0.2) break;
+      const qH = wPlacer.placeOnFacade(0.02, qy, 0.03);
+      addBox(qH, i % 2 === 0 ? 0.5 : 0.32, 0.44, 0.08, materials.lintelStone, 0, 0, 0.02, true);
+      westDec.add(qH);
+    }
+
+    // Ground floor: wide 3-pane honey-wood window (s=0.24)
+    const gw1H = wPlacer.placeOnFacade(0.24, wPlacer.groundAtS(0.24) + 1.32, 0.04);
+    addC02StoneWindow(gw1H, 1.66, 1.04, materials.c02HoneyWood, materials.darkGlass, materials.lintelStone, materials.iron, {
+      mullions: 2,
+      backZ: -0.06,
+    });
+    westDec.add(gw1H);
+
+    // Ground floor: rectangular stone-framed doorway with recessed weathered plaster infill (s=0.44)
+    const wdG = wPlacer.groundAtS(0.44);
+    const wdH = wPlacer.placeOnFacade(0.44, wdG, 0.04);
+    addBox(wdH, 1.16, 2.18, 0.10, materials.c02WeatheredPlaster, 0, 1.06, 0.0, false, true);
+    for (let r = 0; r < 7; r++) {
+      const bw = r % 2 === 0 ? 0.2 : 0.14;
+      const ry = 0.15 + r * 0.30;
+      addBox(wdH, bw, 0.285, 0.12, materials.lintelStone, -0.58 - bw * 0.5 + 0.01, ry, 0.03, true);
+      addBox(wdH, bw, 0.285, 0.12, materials.lintelStone, 0.58 + bw * 0.5 - 0.01, ry, 0.03, true);
+    }
+    addBox(wdH, 1.62, 0.22, 0.14, materials.lintelStone, 0, 2.24, 0.04, true);
+    addBox(wdH, 1.56, 0.18, 0.42, materials.lintelStone, 0, 0.04, 0.18, true, true);
+    westDec.add(wdH);
+
+    // First floor: narrow stone-framed window (s=0.07)
+    const fw0H = wPlacer.placeOnFacade(0.07, galleryDeckY + 1.35, 0.04);
+    addC02StoneWindow(fw0H, 0.58, 0.96, materials.c02HoneyWood, materials.darkGlass, materials.lintelStone, materials.iron, {
+      backZ: -0.06,
+    });
+    westDec.add(fw0H);
+
+    // First floor: tall French window with wrought-iron antepecho (s=0.44)
+    const fw1H = wPlacer.placeOnFacade(0.44, galleryDeckY + 1.40, 0.04);
+    addC02StoneWindow(fw1H, 1.08, 1.94, materials.c02GalleryCream, materials.darkGlass, materials.lintelStone, materials.iron, {
+      hasAntepecho: true,
+      backZ: -0.06,
+    });
+    westDec.add(fw1H);
+
+    // First floor: medium stone-framed honey-wood window (s=0.76)
+    const fw2H = wPlacer.placeOnFacade(0.76, galleryDeckY + 1.60, 0.04);
+    addC02StoneWindow(fw2H, 0.96, 1.28, materials.c02HoneyWood, materials.darkGlass, materials.lintelStone, materials.iron, {
+      backZ: -0.06,
+    });
+    westDec.add(fw2H);
+
+    // Attic gable: tall balcony doorway (s=0.42) + curved black wrought-iron balcony
+    const attBalDoorH = wPlacer.placeOnFacade(0.42, unifiedEaveY + 1.12, 0.10);
+    addC02StoneWindow(attBalDoorH, 1.08, 1.72, materials.c02HoneyWood, materials.darkGlass, materials.lintelStone, materials.iron, {
+      includeSill: false,
+      backZ: -0.10,
+      mullions: 1,
+    });
+    westDec.add(attBalDoorH);
+
+    const attBalH = wPlacer.placeOnFacade(0.42, unifiedEaveY + 0.26, 0.08);
+    buildC02BellyBalcony(attBalH, 1.38, 0.44, 2, materials);
+    westDec.add(attBalH);
+
+    // Attic gable: small square attic window (s=0.59)
+    const attWinH = wPlacer.placeOnFacade(0.59, unifiedEaveY + 1.65, 0.10);
+    addC02StoneWindow(attWinH, 0.66, 0.76, materials.c02HoneyWood, materials.darkGlass, materials.lintelStone, materials.iron, {
+      backZ: -0.10,
+    });
+    westDec.add(attWinH);
+
+    // Lush green climbing garden shrub beside SW corner of C-02 at (-7.1, -19.3)
+    const swShrubGeo = createVolumetricCardGeo(true);
+    const swRng = seededRng(20519);
+    const swBaseG = getElevation(-7.1, -19.3);
+    for (let i = 0; i < 12; i++) {
+      const card = new THREE.Mesh(swShrubGeo, materials.c14GardenIvyCard);
+      const sc = 0.85 + swRng() * 0.55;
+      card.scale.set(sc, sc * 0.95, sc);
+      card.position.set(
+        -7.1 + (swRng() - 0.5) * 1.1,
+        swBaseG + 0.55 + (i / 11) * 2.25,
+        -19.3 + (swRng() - 0.5) * 1.1
+      );
+      card.rotation.set((swRng() - 0.5) * 0.3, swRng() * Math.PI * 2, 0);
+      card.castShadow = true;
+      card.receiveShadow = true;
+      group.add(card);
+    }
   }
 
   // --- BACKGROUND IVY-COVERED WALL, WIRE FENCE & CYPRESS (between C-02 NE and C-12 SW) ---
@@ -1231,23 +1634,372 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       addBox(hWinH, 0.6, 0.66, 0.07, materials.belfryDark, 0, 0, 0.03);
       bDec.add(hWinH);
     }
+
+    // North gable facade of borda facing the lawn garden (part4_e4: s=0 NE/left .. s=1 NW/right)
+    const bordaNorth = wallsMap.get(`${part4.id}_e4`);
+    if (bordaNorth) {
+      const nDec = bordaNorth.decGroup;
+      const np1 = ext[4]; // (-17.97, -20.48) NW (viewer's RIGHT, s=1)
+      const np2 = ext[5]; // (-8.32, -17.61) NE (viewer's LEFT, s=0)
+      const p4NLen = Math.hypot(np2[0] - np1[0], np2[1] - np1[1]);
+      const p4NPlacer = createFacadePlacer(
+        np1,
+        np2,
+        (np2[1] - np1[1]) / p4NLen,
+        -(np2[0] - np1[0]) / p4NLen,
+        getElevation
+      );
+
+      // Subtle weathered pale mortar/plaster patch across right half (s=0.56..0.94, ground to y=15.8)
+      const patchG = Math.min(p4NPlacer.groundAtS(0.56), p4NPlacer.groundAtS(0.94));
+      const patchH = 15.8 - (patchG - 0.15);
+      const patchHolder = p4NPlacer.placeOnFacade(0.75, patchG - 0.15 + patchH * 0.5, 0.015);
+      const patchMat = materials.c02WeatheredPlaster.clone();
+      patchMat.transparent = true;
+      patchMat.opacity = 0.62;
+      addBox(patchHolder, p4NLen * 0.38, patchH, 0.025, patchMat, 0, 0, 0, false, true);
+      nDec.add(patchHolder);
+
+      // Far-left wide rustic barn portal (s=0.16, NO "L O V E" letters)
+      const portG = p4NPlacer.groundAtS(0.16);
+      const portH = p4NPlacer.placeOnFacade(0.16, portG, 0.03);
+      addBox(portH, 2.85, 0.22, 0.16, materials.c02DarkWood, 0, 2.48, 0.05, true);
+      // Left half dark vertical-plank door
+      addBox(portH, 1.15, 2.38, 0.08, materials.c02BarnDoor, -0.62, 1.19, 0.03, true);
+      // Right half recessed pale grey wall + narrow dark clerestory window strip above
+      addBox(portH, 1.25, 1.78, 0.06, materials.c02WeatheredPlaster, 0.62, 0.89, 0.02, false, true);
+      addBox(portH, 1.25, 0.52, 0.06, materials.darkGlass, 0.62, 2.04, 0.03);
+      for (let m = -1; m <= 1; m++) {
+        addBox(portH, 0.03, 0.52, 0.075, materials.c02DarkWood, 0.62 + m * 0.32, 2.04, 0.035);
+      }
+      addBox(portH, 2.95, 0.14, 0.45, materials.lintelStone, 0, 0.04, 0.18, true, true);
+      nDec.add(portH);
+
+      // Center recessed dark doorway (s=0.50)
+      const cDoorG = p4NPlacer.groundAtS(0.50);
+      const cDoorH = p4NPlacer.placeOnFacade(0.50, cDoorG, 0.03);
+      addBox(cDoorH, 1.38, 0.18, 0.14, materials.c02DarkWood, 0, 2.32, 0.04, true);
+      addBox(cDoorH, 1.05, 2.25, 0.08, materials.belfryDark, 0, 1.12, 0.025);
+      addBox(cDoorH, 0.92, 2.15, 0.05, materials.c02DarkWood, 0, 1.10, 0.035);
+      nDec.add(cDoorH);
+
+      // Mid-upper small square vent (s=0.62, y=14.80)
+      const ventH = p4NPlacer.placeOnFacade(0.62, 14.80, 0.03);
+      addBox(ventH, 0.42, 0.52, 0.08, materials.belfryDark, 0, 0, 0.025);
+      addBox(ventH, 0.56, 0.09, 0.14, materials.lintelStone, 0, -0.30, 0.045, true);
+      nDec.add(ventH);
+
+      // High attic gable window (s=0.48, y=18.05) bridged across part4OBB North gable triangle
+      const atticH = p4NPlacer.placeOnFacade(0.48, 18.05, 0.10);
+      addBox(atticH, 0.80, 1.00, 0.24, materials.c02HoneyWood, 0, 0, -0.02, true);
+      addBox(atticH, 0.68, 0.88, 0.22, materials.belfryDark, 0, 0, -0.01);
+      addBox(atticH, 0.88, 0.10, 0.28, materials.lintelStone, 0, -0.52, 0.0, true);
+      nDec.add(atticH);
+
+      // Lush green climbing shrub in a stone planter at junction with part1 (s=0.94)
+      const jG = p4NPlacer.groundAtS(0.94);
+      const jH = p4NPlacer.placeOnFacade(0.94, jG, 0.42);
+      const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.48, 10), stoneMat);
+      planter.position.y = 0.22;
+      planter.castShadow = true;
+      jH.add(planter);
+      const jGeo = createVolumetricCardGeo(true);
+      const jRng = seededRng(44940);
+      for (let i = 0; i < 11; i++) {
+        const card = new THREE.Mesh(jGeo, materials.c14GardenIvyCard);
+        const sc = 0.72 + jRng() * 0.46;
+        card.scale.set(sc, sc * 0.96, sc);
+        card.position.set((jRng() - 0.5) * 0.95, 0.65 + (i / 10) * 1.95, (jRng() - 0.5) * 0.55);
+        card.rotation.set((jRng() - 0.5) * 0.3, jRng() * Math.PI * 2, 0);
+        card.castShadow = true;
+        card.receiveShadow = true;
+        jH.add(card);
+      }
+      nDec.add(jH);
+    }
   }
 
-  // --- MINOR REAR ANNEXES (part1 & part2) ---
-  for (const part of [part1, part2].filter(Boolean)) {
-    const ext = part.exterior;
+  // --- 2-STORY PITCHED-ROOF STONE WING (part1) ---
+  if (part1) {
+    const ext = part1.exterior;
     const elevs = ext.map(([x, z]) => getElevation(x, z));
     const minG = Math.min(...elevs);
-    const maxG = Math.max(...elevs);
-    const topY = maxG + 2.85;
-    registerCollisionPoly(collisionPolys, b.id, part);
+    const p1EaveY = 15.65;
+    buildingMaxY = Math.max(buildingMaxY, p1EaveY + 2.4);
+    registerCollisionPoly(collisionPolys, b.id, part1);
 
     for (let i = 0; i < ext.length; i++) {
       const p1 = ext[i];
       const p2 = ext[(i + 1) % ext.length];
       const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
       if (edgeLen < 0.05) continue;
-      const wallKey = `${part.id}_e${i}`;
+      const wallKey = `${part1.id}_e${i}`;
+      const wGeo = buildWallQuad(p1, p2, minG - 3.2, p1EaveY, 3.3, false);
+      const mesh = new THREE.Mesh(wGeo, stoneMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { buildingId: b.id, wallKey, isMainFacade: false };
+      group.add(mesh);
+      clickableMeshes.push(mesh);
+
+      const photoGeo = buildWallQuad(p1, p2, minG, p1EaveY, 3.3, true);
+      const photoOverlay = new THREE.Mesh(photoGeo, new THREE.MeshStandardMaterial({ visible: false }));
+      photoOverlay.visible = false;
+      photoOverlay.userData = { buildingId: b.id, wallKey, isPhotoOverlay: true };
+      group.add(photoOverlay);
+
+      const decGroup = new THREE.Group();
+      decGroup.userData = { buildingId: b.id, wallKey, isFacadeDetail: true, isMainDetail: false };
+      group.add(decGroup);
+
+      const nx = (p2[1] - p1[1]) / edgeLen;
+      const nz = -(p2[0] - p1[0]) / edgeLen;
+      wallsMap.set(wallKey, {
+        wallKey,
+        label: getCardinalLabel(nx, nz, edgeLen),
+        mesh,
+        overlayMesh: photoOverlay,
+        decGroup,
+        width: edgeLen,
+        height: p1EaveY - minG,
+        midX: (p1[0] + p2[0]) * 0.5,
+        midZ: (p1[1] + p2[1]) * 0.5,
+        midGroundY: getElevation((p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5),
+        nx,
+        nz,
+        hasPhoto: false,
+        photoDataUrl: null,
+      });
+    }
+
+    // Pitched clay-tile gable roof aligned along part1_e2 (E-W ridge parallel to North wall)
+    const p1a = ext[2]; // (-25.06, -21.44) NW
+    const p1b = ext[3]; // (-17.97, -20.48) NE
+    const p1Len = Math.hypot(p1b[0] - p1a[0], p1b[1] - p1a[1]);
+    const p1ux = (p1b[0] - p1a[0]) / p1Len;
+    const p1uz = (p1b[1] - p1a[1]) / p1Len;
+    const p1vx = -p1uz;
+    const p1vz = p1ux;
+    let p1MinU = Infinity,
+      p1MaxU = -Infinity,
+      p1MinV = Infinity,
+      p1MaxV = -Infinity;
+    for (const [px, pz] of ext) {
+      const u = px * p1ux + pz * p1uz;
+      const v = px * p1vx + pz * p1vz;
+      if (u < p1MinU) p1MinU = u;
+      if (u > p1MaxU) p1MaxU = u;
+      if (v < p1MinV) p1MinV = v;
+      if (v > p1MaxV) p1MaxV = v;
+    }
+    const part1OBB = {
+      cx: ((p1MinU + p1MaxU) * 0.5) * p1ux + ((p1MinV + p1MaxV) * 0.5) * p1vx,
+      cz: ((p1MinU + p1MaxU) * 0.5) * p1uz + ((p1MinV + p1MaxV) * 0.5) * p1vz,
+      ux: p1ux,
+      uz: p1uz,
+      vx: p1vx,
+      vz: p1vz,
+      lenU: p1MaxU - p1MinU,
+      lenV: p1MaxV - p1MinV,
+    };
+    addUnifiedGableRoof(group, part1OBB, p1EaveY, 0.52, mainRoofMat, stoneMat, materials, -1, false);
+
+    // Dark rain gutter along part1 North eave
+    const p1GutterH = new THREE.Group();
+    const gMidX = (p1a[0] + p1b[0]) * 0.5 - p1vx * 0.44;
+    const gMidZ = (p1a[1] + p1b[1]) * 0.5 - p1vz * 0.44;
+    p1GutterH.position.set(gMidX, p1EaveY - 0.16, gMidZ);
+    p1GutterH.rotation.y = Math.atan2(-p1uz, p1ux);
+    const p1Gutter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, p1Len + 0.9, 8),
+      materials.iron
+    );
+    p1Gutter.rotation.z = Math.PI / 2;
+    p1GutterH.add(p1Gutter);
+    group.add(p1GutterH);
+
+    // Traditional cylindrical plastered stone chimney near West/NW roof corner (-24.3, -20.2)
+    const chGrp = new THREE.Group();
+    chGrp.position.set(-24.3, p1EaveY + 0.4, -20.2);
+    const chShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.85, 12), materials.c02GalleryCream);
+    chShaft.position.y = 0.72;
+    chShaft.castShadow = true;
+    chShaft.receiveShadow = true;
+    chGrp.add(chShaft);
+    const chCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.39, 0.10, 12), materials.lintelStone);
+    chCollar.position.y = 1.62;
+    chGrp.add(chCollar);
+    const chVent = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 12), materials.belfryDark);
+    chVent.position.y = 1.76;
+    chGrp.add(chVent);
+    const chCap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.12, 12), materials.iron);
+    chCap.position.y = 1.92;
+    chCap.castShadow = true;
+    chGrp.add(chCap);
+    group.add(chGrp);
+
+    // North garden-facing facade of part1 (part1_e2: s=0 NE/left .. s=1 NW/right)
+    const p1North = wallsMap.get(`${part1.id}_e2`);
+    if (p1North) {
+      const p1Dec = p1North.decGroup;
+      const p1Placer = createFacadePlacer(
+        p1a,
+        p1b,
+        (p1b[1] - p1a[1]) / p1Len,
+        -(p1b[0] - p1a[0]) / p1Len,
+        getElevation
+      );
+
+      const stepBaseG = Math.min(p1Placer.groundAtS(0.08), p1Placer.groundAtS(0.82));
+      const p1StepY = stepBaseG + 0.52;
+      const stepW = p1Len * 0.74;
+      const stepH = p1Placer.placeOnFacade(0.45, 0, 0);
+      // Lower stone step (anchored deep into terrain)
+      const lowBot = stepBaseG - 0.6;
+      const lowTop = p1StepY - 0.22;
+      addBox(stepH, stepW, lowTop - lowBot, 0.88, materials.lintelStone, 0, (lowBot + lowTop) * 0.5, 0.44, true, true);
+      // Upper stone step
+      const upTop = p1StepY;
+      addBox(stepH, stepW, upTop - lowBot, 0.52, materials.lintelStone, 0, (lowBot + upTop) * 0.5, 0.26, true, true);
+      p1Dec.add(stepH);
+
+      // Far-left small white rural tourism plaque (s=0.07) & stone planter shrub (s=0.04)
+      const plG = p1Placer.groundAtS(0.07);
+      const plaqueH = p1Placer.placeOnFacade(0.07, plG + 1.85, 0.03);
+      addBox(plaqueH, 0.34, 0.42, 0.035, materials.c02GalleryCream, 0, 0, 0.02);
+      p1Dec.add(plaqueH);
+
+      const shG = p1Placer.groundAtS(0.04);
+      const potLeftH = p1Placer.placeOnFacade(0.04, shG, 0.52);
+      const leftPot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.38, 10), stoneMat);
+      leftPot.position.y = 0.18;
+      leftPot.castShadow = true;
+      potLeftH.add(leftPot);
+      const p1Rng = seededRng(21077);
+      const p1CardGeo = createVolumetricCardGeo(true);
+      for (let i = 0; i < 6; i++) {
+        const leaf = new THREE.Mesh(p1CardGeo, materials.c14GardenIvyCard);
+        leaf.scale.set(0.55, 0.48, 0.55);
+        leaf.position.set((p1Rng() - 0.5) * 0.36, 0.48 + p1Rng() * 0.24, (p1Rng() - 0.5) * 0.3);
+        leaf.rotation.y = p1Rng() * Math.PI;
+        potLeftH.add(leaf);
+      }
+      p1Dec.add(potLeftH);
+
+      // Two vintage black wall lanterns flanking the ground-floor entrance door (s=0.23, s=0.56)
+      for (const ls of [0.23, 0.56]) {
+        const lH = p1Placer.placeOnFacade(ls, p1Placer.groundAtS(ls) + 2.10, 0.04);
+        lanternRefs.push(addC02WallLantern(lH, 0.42, materials));
+        p1Dec.add(lH);
+      }
+
+      // Ground floor entrance door (s=0.38): honey-oak door + glass slit + heavy dark timber lintel
+      const p1DoorH = p1Placer.placeOnFacade(0.38, p1StepY, 0.03);
+      addBox(p1DoorH, 1.56, 0.22, 0.16, materials.c02DarkWood, 0, 2.29, 0.05, true);
+      addBox(p1DoorH, 1.12, 2.22, 0.06, materials.belfryDark, 0, 1.11, 0.02);
+      addBox(p1DoorH, 1.02, 2.18, 0.05, materials.c02HoneyWood, 0, 1.09, 0.045, true);
+      addBox(p1DoorH, 0.14, 0.88, 0.03, materials.darkGlass, 0, 1.38, 0.07);
+      addBox(p1DoorH, 0.07, 0.07, 0.05, materials.lintelStone, -0.34, 1.02, 0.08);
+      p1Dec.add(p1DoorH);
+
+      // Ground floor honey-oak window (s=0.74) + heavy timber lintel + geranium flower box
+      const gwY = p1Placer.groundAtS(0.74) + 1.60;
+      const p1GWinH = p1Placer.placeOnFacade(0.74, gwY, 0.03);
+      addBox(p1GWinH, 1.48, 0.22, 0.16, materials.c02DarkWood, 0, 0.70, 0.05, true);
+      addBox(p1GWinH, 0.96, 1.18, 0.06, materials.c02HoneyWood, 0, 0, 0.035);
+      addBox(p1GWinH, 0.80, 1.02, 0.04, materials.darkGlass, 0, 0, 0.058);
+      addBox(p1GWinH, 1.18, 0.10, 0.16, materials.lintelStone, 0, -0.64, 0.06, true);
+      // Terracotta window flower box with green foliage & red-orange geraniums
+      addBox(p1GWinH, 0.92, 0.18, 0.20, materials.c15PotClay, 0, -0.50, 0.12, true);
+      for (let fl = -3; fl <= 3; fl++) {
+        const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), materials.c02IvyClusterMat);
+        lf.position.set(fl * 0.12, -0.36 + (p1Rng() - 0.5) * 0.06, 0.14);
+        p1GWinH.add(lf);
+        if (Math.abs(fl) % 2 === 0 || Math.abs(fl) === 1) {
+          const bl = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.058, 0),
+            fl % 2 === 0 ? materials.c02TrumpetRedMat : materials.c02GeraniumRedMat
+          );
+          bl.position.set(fl * 0.12, -0.28 + (p1Rng() - 0.5) * 0.05, 0.19);
+          p1GWinH.add(bl);
+        }
+      }
+      p1Dec.add(p1GWinH);
+
+      // Cylindrical carved stone pedestal (s=0.82, depthOut=0.78) topped with terracotta pot & plant
+      const pedG = p1Placer.groundAtS(0.82);
+      const pedH = p1Placer.placeOnFacade(0.82, pedG - 0.25, 0.78);
+      const pedCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.20, 12), materials.lintelStone);
+      pedCyl.position.y = 0.60;
+      pedCyl.castShadow = true;
+      pedCyl.receiveShadow = true;
+      pedH.add(pedCyl);
+      const pedPot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.26, 10), materials.c15PotClay);
+      pedPot.position.y = 1.32;
+      pedPot.castShadow = true;
+      pedH.add(pedPot);
+      for (let i = 0; i < 4; i++) {
+        const pf = new THREE.Mesh(p1CardGeo, materials.c14GardenIvyCard);
+        pf.scale.set(0.46, 0.42, 0.46);
+        pf.position.set((p1Rng() - 0.5) * 0.18, 1.56, (p1Rng() - 0.5) * 0.18);
+        pf.rotation.y = p1Rng() * Math.PI;
+        pedH.add(pf);
+      }
+      p1Dec.add(pedH);
+
+      // Two small potted plants on the right end of the stone steps
+      for (const ps of [0.60, 0.69]) {
+        const spH = p1Placer.placeOnFacade(ps, p1StepY, 0.34);
+        const sPot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.20, 8), materials.c15PotClay);
+        sPot.position.y = 0.10;
+        sPot.castShadow = true;
+        spH.add(sPot);
+        const sLeaf = new THREE.Mesh(p1CardGeo, materials.c14GardenIvyCard);
+        sLeaf.scale.set(0.44, 0.38, 0.44);
+        sLeaf.position.set(0, 0.32, 0);
+        sLeaf.rotation.y = ps * 10;
+        spH.add(sLeaf);
+        p1Dec.add(spH);
+      }
+
+      // First floor (s=0.38): honey-oak glazed balcony door + belly-bowed wrought-iron balcony
+      const balSlabY = 13.05;
+      const balH = p1Placer.placeOnFacade(0.38, balSlabY, 0.02);
+      buildC02BellyBalcony(balH, 1.62, 0.56, 2, materials);
+      p1Dec.add(balH);
+
+      const bDoorH = p1Placer.placeOnFacade(0.38, balSlabY + 1.05, 0.03);
+      addBox(bDoorH, 1.56, 0.22, 0.16, materials.c02DarkWood, 0, 1.16, 0.05, true);
+      addBox(bDoorH, 1.02, 2.10, 0.06, materials.c02HoneyWood, 0, 0, 0.035);
+      addBox(bDoorH, 0.84, 1.72, 0.04, materials.darkGlass, 0, 0.10, 0.058);
+      addBox(bDoorH, 0.045, 1.76, 0.05, materials.c02HoneyWood, 0, 0.10, 0.068);
+      p1Dec.add(bDoorH);
+
+      // First floor (s=0.74): upper honey-oak window
+      const uWinH = p1Placer.placeOnFacade(0.74, 14.10, 0.03);
+      addBox(uWinH, 1.48, 0.22, 0.16, materials.c02DarkWood, 0, 0.73, 0.05, true);
+      addBox(uWinH, 0.96, 1.24, 0.06, materials.c02HoneyWood, 0, 0, 0.035);
+      addBox(uWinH, 0.80, 1.08, 0.04, materials.darkGlass, 0, 0, 0.058);
+      addBox(uWinH, 1.18, 0.10, 0.16, materials.lintelStone, 0, -0.67, 0.06, true);
+      p1Dec.add(uWinH);
+    }
+  }
+
+  // --- REAR ANNEX (part2) WITH DENSE IVY/SHRUB DRAPERY ON WEST/SOUTH WALLS ---
+  if (part2) {
+    const ext = part2.exterior;
+    const elevs = ext.map(([x, z]) => getElevation(x, z));
+    const minG = Math.min(...elevs);
+    const maxG = Math.max(...elevs);
+    const topY = maxG + 2.85;
+    registerCollisionPoly(collisionPolys, b.id, part2);
+
+    for (let i = 0; i < ext.length; i++) {
+      const p1 = ext[i];
+      const p2 = ext[(i + 1) % ext.length];
+      const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      if (edgeLen < 0.05) continue;
+      const wallKey = `${part2.id}_e${i}`;
       const wGeo = buildWallQuad(p1, p2, minG - 3.0, topY, 3.4, false);
       const mesh = new THREE.Mesh(wGeo, stoneMat);
       mesh.castShadow = true;
@@ -1282,6 +2034,345 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       });
     }
     addFlatWingRoofCap(group, ext, topY, slateRoofMat, 3.2);
+
+    // Dense dark-green ivy/shrub drapery framing part2 West/South walls
+    const p2IvyGeo = createVolumetricCardGeo(true);
+    const p2Rng = seededRng(20288);
+    const p2IvyEdges = [ext[1], ext[2], ext[3], ext[4], ext[5]];
+    const p2IvyCards = [];
+    for (let k = 0; k < p2IvyEdges.length - 1; k++) {
+      const a = p2IvyEdges[k];
+      const bPt = p2IvyEdges[k + 1];
+      const segLen = Math.hypot(bPt[0] - a[0], bPt[1] - a[1]);
+      const count = Math.max(4, Math.round(segLen * 2.8));
+      for (let i = 0; i < count; i++) {
+        const t = (i + p2Rng() * 0.8) / count;
+        const wx = a[0] + (bPt[0] - a[0]) * t + (p2Rng() - 0.5) * 0.5;
+        const wz = a[1] + (bPt[1] - a[1]) * t + (p2Rng() - 0.5) * 0.5;
+        const gy = getElevation(wx, wz);
+        p2IvyCards.push({
+          x: wx,
+          y: gy + 0.55 + p2Rng() * (topY - gy - 0.25),
+          z: wz,
+          s: 1.0 + p2Rng() * 0.72,
+          ry: p2Rng() * Math.PI * 2,
+          shade: 0.78 + p2Rng() * 0.34,
+        });
+      }
+    }
+    // Extra corner bush cluster centered around (-4.5, -33.5)
+    for (let i = 0; i < 12; i++) {
+      const wx = -4.5 + (p2Rng() - 0.5) * 2.4;
+      const wz = -33.5 + (p2Rng() - 0.5) * 2.4;
+      const gy = getElevation(wx, wz);
+      p2IvyCards.push({
+        x: wx,
+        y: gy + 0.8 + p2Rng() * 2.4,
+        z: wz,
+        s: 1.25 + p2Rng() * 0.65,
+        ry: p2Rng() * Math.PI * 2,
+        shade: 0.74 + p2Rng() * 0.32,
+      });
+    }
+    const p2IvyInst = new THREE.InstancedMesh(p2IvyGeo, materials.c14GardenIvyCard, p2IvyCards.length);
+    p2IvyInst.castShadow = true;
+    p2IvyInst.receiveShadow = true;
+    const p2Dummy = new THREE.Object3D();
+    const p2Tint = new THREE.Color();
+    p2IvyCards.forEach((c, idx) => {
+      p2Dummy.position.set(c.x, c.y, c.z);
+      p2Dummy.rotation.set((p2Rng() - 0.5) * 0.22, c.ry, 0);
+      p2Dummy.scale.set(c.s, c.s * 0.92, c.s);
+      p2Dummy.updateMatrix();
+      p2IvyInst.setMatrixAt(idx, p2Dummy.matrix);
+      p2Tint.setRGB(c.shade * 0.92, c.shade * 1.06, c.shade * 0.84);
+      p2IvyInst.setColorAt(idx, p2Tint);
+    });
+    p2IvyInst.instanceMatrix.needsUpdate = true;
+    if (p2IvyInst.instanceColor) p2IvyInst.instanceColor.needsUpdate = true;
+    group.add(p2IvyInst);
+  }
+
+  // --- NORTH-WEST LAWN GARDEN (césped, cerca de madera y árboles — SIN mesas) ---
+  {
+    const lawnGroup = new THREE.Group();
+    lawnGroup.name = 'c02_nw_garden';
+
+    // 1. Terrain-conforming green lawn sheet
+    const botPoly = [[-25.06, -21.44], [-17.97, -20.48], [-8.32, -17.61], [-6.46, -18.40]];
+    const topPoly = [[-21.8, -38.5], [-14.0, -37.6], [-5.8, -36.5]];
+    const leftPoly = [[-21.8, -38.5], [-23.4, -30.0], [-25.06, -21.44]];
+    const rightPoly = [[-5.8, -36.5], [-4.0, -29.0], [-6.46, -18.40]];
+    lawnGroup.add(
+      buildCoonsTerrainSheet(
+        topPoly,
+        botPoly,
+        leftPoly,
+        rightPoly,
+        18,
+        18,
+        0.06,
+        getElevation,
+        materials.c14GardenGrass,
+        6.0
+      )
+    );
+
+    // 2. Low stone retaining curb + 2-rail rustic wooden fence (alley between part4 & part6 stays open)
+    const addSlopedBox = (parent, pA, pB, h, thick, mat) => {
+      const vA = new THREE.Vector3(...pA);
+      const vB = new THREE.Vector3(...pB);
+      const dir = vB.clone().sub(vA);
+      const horiz = Math.hypot(dir.x, dir.z);
+      const len = dir.length();
+      if (len < 0.05) return;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, thick), mat);
+      mesh.position.copy(vA).addScaledVector(dir, 0.5);
+      mesh.rotation.order = 'YXZ';
+      mesh.rotation.y = Math.atan2(-dir.z, dir.x);
+      mesh.rotation.z = Math.atan2(dir.y, horiz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+    };
+
+    const fenceWaypoints = [
+      [-25.06, -21.44],
+      [-23.4, -30.0],
+      [-21.8, -38.5],
+      [-13.8, -37.5],
+      [-5.8, -36.5],
+    ];
+    for (let sIdx = 0; sIdx < fenceWaypoints.length - 1; sIdx++) {
+      const a = fenceWaypoints[sIdx];
+      const bPt = fenceWaypoints[sIdx + 1];
+      const dx = bPt[0] - a[0];
+      const dz = bPt[1] - a[1];
+      const segLen = Math.hypot(dx, dz);
+      const nx = -dz / segLen;
+      const nz = dx / segLen;
+      const halfT = 0.21;
+      registerCollisionPoly(collisionPolys, b.id, {
+        exterior: [
+          [a[0] + nx * halfT, a[1] + nz * halfT],
+          [bPt[0] + nx * halfT, bPt[1] + nz * halfT],
+          [bPt[0] - nx * halfT, bPt[1] - nz * halfT],
+          [a[0] - nx * halfT, a[1] - nz * halfT],
+        ],
+        holes: [],
+      });
+
+      const numBays = Math.max(2, Math.round(segLen / 2.2));
+      for (let k = 0; k <= numBays; k++) {
+        const t = k / numBays;
+        const px = a[0] + dx * t;
+        const pz = a[1] + dz * t;
+        const gy = getElevation(px, pz);
+        // Vertical weathered wooden post sitting cleanly on top of stone coping
+        addBox(lawnGroup, 0.11, 1.08, 0.11, materials.c02FenceWood, px, gy + 0.55 + 0.54, pz, true, true);
+        if (k < numBays) {
+          const tNext = (k + 1) / numBays;
+          const qx = a[0] + dx * tNext;
+          const qz = a[1] + dz * tNext;
+          const gyQ = getElevation(qx, qz);
+          // Stone curb (buried 1.3 m below terrain, visible 0.55 m above lawn)
+          const curbH = 1.85;
+          addSlopedBox(
+            lawnGroup,
+            [px, gy + 0.55 - curbH * 0.5, pz],
+            [qx, gyQ + 0.55 - curbH * 0.5, qz],
+            curbH,
+            0.42,
+            stoneMat
+          );
+          // Flat limestone coping
+          addSlopedBox(
+            lawnGroup,
+            [px, gy + 0.56, pz],
+            [qx, gyQ + 0.56, qz],
+            0.09,
+            0.48,
+            materials.lintelStone
+          );
+          // Two horizontal rustic wooden rails (+0.42 m and +0.88 m above coping)
+          for (const railOff of [0.42, 0.88]) {
+            addSlopedBox(
+              lawnGroup,
+              [px, gy + 0.55 + railOff, pz],
+              [qx, gyQ + 0.55 + railOff, qz],
+              0.10,
+              0.08,
+              materials.c02FenceWood
+            );
+          }
+        }
+      }
+    }
+
+    // 3. Decorative grey limestone boulder near West fence (-23.2, -28.6)
+    const bX = -23.2;
+    const bZ = -28.6;
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 1), materials.lintelStone);
+    boulder.scale.set(1.22, 0.78, 0.96);
+    boulder.position.set(bX, getElevation(bX, bZ) + 0.28, bZ);
+    boulder.rotation.set(0.2, 0.65, 0.12);
+    boulder.castShadow = true;
+    boulder.receiveShadow = true;
+    lawnGroup.add(boulder);
+
+    // 4. Hero broad-canopy deciduous tree at (-23.8, -25.6) + companion tree at (-18.2, -35.8)
+    const tRng = seededRng(20256);
+    const tx = -23.8;
+    const tz = -25.6;
+    const ty = getElevation(tx, tz);
+    const heroTree = new THREE.Group();
+    heroTree.position.set(tx, ty, tz);
+    lawnGroup.add(heroTree);
+
+    addBranchSegment(heroTree, [0, -0.6, 0], [0.25, 2.5, -0.15], 0.42, 0.28, materials.c14TreeBark);
+    for (let r = 0; r < 3; r++) {
+      const ra = (r / 3) * Math.PI * 2 + 0.5;
+      addBranchSegment(
+        heroTree,
+        [Math.cos(ra) * 0.62, -0.25, Math.sin(ra) * 0.62],
+        [Math.cos(ra) * 0.16, 0.9, Math.sin(ra) * 0.16],
+        0.22,
+        0.14,
+        materials.c14TreeBark
+      );
+    }
+
+    const heroLimbs = [
+      { end: [3.6, 6.2, 1.8], r0: 0.20, r1: 0.08 },
+      { end: [4.2, 7.6, -1.6], r0: 0.21, r1: 0.09 },
+      { end: [1.4, 8.8, -3.4], r0: 0.19, r1: 0.08 },
+      { end: [-2.8, 7.4, -2.6], r0: 0.19, r1: 0.08 },
+      { end: [-3.4, 6.5, 1.9], r0: 0.18, r1: 0.08 },
+      { end: [0.4, 9.2, 0.9], r0: 0.20, r1: 0.08 },
+    ];
+    const heroCenters = [];
+    for (const limb of heroLimbs) {
+      const mid = [limb.end[0] * 0.48, 2.4 + (limb.end[1] - 2.4) * 0.52, limb.end[2] * 0.48];
+      addBranchSegment(heroTree, [0.25, 2.4, -0.15], mid, limb.r0, (limb.r0 + limb.r1) * 0.54, materials.c14TreeBark);
+      addBranchSegment(heroTree, mid, limb.end, (limb.r0 + limb.r1) * 0.54, limb.r1, materials.c14TreeBark);
+      heroCenters.push({ x: tx + limb.end[0], y: ty + limb.end[1], z: tz + limb.end[2], rad: 2.35 });
+      for (let s = 0; s < 2; s++) {
+        const subEnd = [
+          limb.end[0] + (tRng() - 0.5) * 2.8,
+          limb.end[1] + 0.3 + tRng() * 1.4,
+          limb.end[2] + (tRng() - 0.5) * 2.8,
+        ];
+        addBranchSegment(heroTree, mid, subEnd, limb.r1 * 1.15, 0.055, materials.c14TreeBark);
+        heroCenters.push({ x: tx + subEnd[0], y: ty + subEnd[1], z: tz + subEnd[2], rad: 2.1 });
+      }
+    }
+    heroCenters.push({ x: tx + 0.6, y: ty + 8.6, z: tz - 0.4, rad: 2.6 });
+    heroCenters.push({ x: tx + 2.2, y: ty + 7.2, z: tz + 0.6, rad: 2.4 });
+    heroCenters.push({ x: tx - 1.4, y: ty + 7.2, z: tz - 0.8, rad: 2.3 });
+
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        [tx - 0.45, tz - 0.45],
+        [tx + 0.45, tz - 0.45],
+        [tx + 0.45, tz + 0.45],
+        [tx - 0.45, tz + 0.45],
+      ],
+      holes: [],
+    });
+
+    // Companion lighter-green deciduous tree in NW garden corner (-18.2, -35.8)
+    const cx = -18.2;
+    const cz = -35.8;
+    const cy = getElevation(cx, cz);
+    const compTree = new THREE.Group();
+    compTree.position.set(cx, cy, cz);
+    lawnGroup.add(compTree);
+    addBranchSegment(compTree, [0, -0.5, 0], [0.1, 2.4, 0], 0.24, 0.14, materials.c14TreeBark);
+    const compCenters = [];
+    for (const [bx, by, bz] of [
+      [-1.8, 4.9, 1.2],
+      [1.9, 5.2, 0.8],
+      [0.8, 5.8, -1.6],
+      [-1.3, 5.4, -1.4],
+      [0.2, 6.4, 0.2],
+    ]) {
+      addBranchSegment(compTree, [0.1, 2.2, 0], [bx, by, bz], 0.12, 0.05, materials.c14TreeBark);
+      compCenters.push({ x: cx + bx, y: cy + by, z: cz + bz, rad: 1.85 });
+    }
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        [cx - 0.3, cz - 0.3],
+        [cx + 0.3, cz - 0.3],
+        [cx + 0.3, cz + 0.3],
+        [cx - 0.3, cz + 0.3],
+      ],
+      holes: [],
+    });
+
+    // Single InstancedMesh for hero (~140 clusters) + companion (~45 clusters) foliage
+    const allCards = [];
+    for (const c of heroCenters) {
+      const n = c.rad >= 2.3 ? 7 : 6;
+      for (let i = 0; i < n; i++) {
+        const ang = tRng() * Math.PI * 2;
+        const rr = Math.pow(tRng(), 0.65) * c.rad;
+        const dy = (tRng() - 0.45) * c.rad * 0.85;
+        const sz = 1.65 + tRng() * 1.15;
+        const shade = dy > 0.2 ? 1.04 + tRng() * 0.2 : 0.80 + tRng() * 0.22;
+        allCards.push({
+          x: c.x + Math.cos(ang) * rr,
+          y: c.y + dy,
+          z: c.z + Math.sin(ang) * rr,
+          s: sz,
+          rx: (tRng() - 0.5) * 0.5,
+          ry: tRng() * Math.PI * 2,
+          rz: (tRng() - 0.5) * 0.35,
+          r: shade * 0.96,
+          g: shade * 1.06,
+          b: shade * 0.80,
+        });
+      }
+    }
+    for (const c of compCenters) {
+      for (let i = 0; i < 9; i++) {
+        const ang = tRng() * Math.PI * 2;
+        const rr = Math.pow(tRng(), 0.65) * c.rad;
+        const dy = (tRng() - 0.42) * c.rad * 0.8;
+        const sz = 1.35 + tRng() * 0.9;
+        const shade = 1.02 + tRng() * 0.28;
+        allCards.push({
+          x: c.x + Math.cos(ang) * rr,
+          y: c.y + dy,
+          z: c.z + Math.sin(ang) * rr,
+          s: sz,
+          rx: (tRng() - 0.5) * 0.5,
+          ry: tRng() * Math.PI * 2,
+          rz: (tRng() - 0.5) * 0.35,
+          r: shade * 1.08,
+          g: shade * 1.24,
+          b: shade * 0.72,
+        });
+      }
+    }
+    const treeInst = new THREE.InstancedMesh(createVolumetricCardGeo(true), materials.c14TreeLeafCard, allCards.length);
+    treeInst.castShadow = true;
+    treeInst.receiveShadow = true;
+    const tDummy = new THREE.Object3D();
+    const tTint = new THREE.Color();
+    allCards.forEach((p, idx) => {
+      tDummy.position.set(p.x, p.y, p.z);
+      tDummy.rotation.set(p.rx, p.ry, p.rz);
+      tDummy.scale.set(p.s, p.s * 0.92, p.s);
+      tDummy.updateMatrix();
+      treeInst.setMatrixAt(idx, tDummy.matrix);
+      tTint.setRGB(p.r, p.g, p.b);
+      treeInst.setColorAt(idx, tTint);
+    });
+    treeInst.instanceMatrix.needsUpdate = true;
+    if (treeInst.instanceColor) treeInst.instanceColor.needsUpdate = true;
+    lawnGroup.add(treeInst);
+
+    group.add(lawnGroup);
   }
 
   return {
@@ -1296,6 +2387,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       lookZ: -14.0,
       pitch: 0.13,
     },
-    customStyleLabel: 'Arquitectura real modelada en 3D (galería de 5 arcos, 5 buhardillas, fachada Este ocre y borda con hiedra)',
+    customStyleLabel:
+      'Arquitectura real modelada en 3D (galería de 5 arcos, 5 buhardillas, fachadas Este/Oeste ocres, borda con hiedra, ala de piedra y jardín con cerca de madera y árboles)',
   };
 }

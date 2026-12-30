@@ -2306,6 +2306,37 @@ function createC02Materials() {
   const c02OchreMap = configureRepeat(new THREE.CanvasTexture(ec), true);
   const c02OchreBump = configureRepeat(new THREE.CanvasTexture(eb), false);
 
+  // 3b. Warm creamy apricot-ochre West gable stucco
+  const wc = makeCanvas(512, 512);
+  const wb = makeCanvas(512, 512);
+  const wctx = wc.getContext('2d');
+  const wbctx = wb.getContext('2d');
+  wctx.fillStyle = '#dfb578';
+  wctx.fillRect(0, 0, 512, 512);
+  wbctx.fillStyle = '#808080';
+  wbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const r = 40 + rng() * 80;
+    const g = wctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, rng() > 0.45 ? 'rgba(242, 206, 152, 0.18)' : 'rgba(196, 152, 92, 0.18)');
+    g.addColorStop(1, 'rgba(223, 181, 120, 0)');
+    wctx.fillStyle = g;
+    wctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 6000; i++) {
+    const x = rng() * 512;
+    const y0 = rng() * 512;
+    wctx.fillStyle = rng() > 0.5 ? 'rgba(250, 228, 188, 0.06)' : 'rgba(164, 120, 62, 0.07)';
+    wctx.fillRect(x, y0, 1.6, 1.6);
+    const bv = rng() > 0.5 ? 140 : 112;
+    wbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    wbctx.fillRect(x, y0, 1.6, 1.6);
+  }
+  const c02WestOchreMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+  const c02WestOchreBump = configureRepeat(new THREE.CanvasTexture(wb), false);
+
   // 4. Ribbed beige-terracotta clay tile roof
   const rc = makeCanvas(512, 512);
   const rb = makeCanvas(512, 512);
@@ -2433,6 +2464,7 @@ function createC02Materials() {
     c02Stone: { map: c02StoneMap, bumpMap: c02StoneBump },
     c02SlatePlaster: { map: c02SlateMap, bumpMap: c02SlateBump },
     c02EastOchre: { map: c02OchreMap, bumpMap: c02OchreBump },
+    c02WestOchre: { map: c02WestOchreMap, bumpMap: c02WestOchreBump },
     c02TileRoof: { map: c02RoofMap, bumpMap: c02RoofBump },
     c02GalleryCream: new THREE.MeshStandardMaterial({
       color: 0xede7da,
@@ -2488,6 +2520,21 @@ function createC02Materials() {
       color: 0x3f291c,
       roughness: 0.78,
       metalness: 0.04,
+    }),
+    c02HoneyWood: new THREE.MeshStandardMaterial({
+      color: 0xb5793e,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c02FenceWood: new THREE.MeshStandardMaterial({
+      color: 0x6f553b,
+      roughness: 0.9,
+      metalness: 0.01,
+    }),
+    c02WeatheredPlaster: new THREE.MeshStandardMaterial({
+      color: 0xbab19f,
+      roughness: 0.94,
+      metalness: 0.01,
     }),
   };
 }
