@@ -5457,6 +5457,193 @@ function createC27Materials() {
   c27IvyCardMap.colorSpace = THREE.SRGBColorSpace;
   c27IvyCardMap.anisotropy = 4;
 
+  // 9. Lush wild Pyrenean cemetery meadow grass (512x512 repeating, subtle yellow/cream specks)
+  const gc = makeCanvas(512, 512);
+  const gctx = gc.getContext('2d');
+  gctx.fillStyle = '#4a6c2c';
+  gctx.fillRect(0, 0, 512, 512);
+  const grassPatchCols = ['rgba(59, 89, 34, 0.34)', 'rgba(93, 129, 55, 0.30)', 'rgba(102, 133, 60, 0.26)'];
+  for (let i = 0; i < 120; i++) {
+    const px = rng() * 512;
+    const py = rng() * 512;
+    const pr = 18 + rng() * 48;
+    const col = grassPatchCols[Math.floor(rng() * grassPatchCols.length)];
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        if (px + ox < -pr || px + ox > 512 + pr || py + oy < -pr || py + oy > 512 + pr) continue;
+        const grad = gctx.createRadialGradient(px + ox, py + oy, 2, px + ox, py + oy, pr);
+        grad.addColorStop(0, col);
+        grad.addColorStop(1, 'rgba(74, 108, 44, 0)');
+        gctx.fillStyle = grad;
+        gctx.beginPath();
+        gctx.arc(px + ox, py + oy, pr, 0, Math.PI * 2);
+        gctx.fill();
+      }
+    }
+  }
+  const bladeColors = ['#3b5922', '#476928', '#567a32', '#64893a', '#709242', '#334e1d'];
+  gctx.lineCap = 'round';
+  for (let i = 0; i < 3000; i++) {
+    const bx = rng() * 512;
+    const by = rng() * 512;
+    const ang = -Math.PI * 0.5 + (rng() - 0.5) * 1.4;
+    const len = 4 + rng() * 9;
+    gctx.strokeStyle = bladeColors[Math.floor(rng() * bladeColors.length)];
+    gctx.lineWidth = 0.8 + rng() * 0.9;
+    gctx.beginPath();
+    gctx.moveTo(bx, by);
+    gctx.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+    gctx.stroke();
+  }
+  for (let i = 0; i < 55; i++) {
+    const fx = rng() * 512;
+    const fy = rng() * 512;
+    gctx.fillStyle = rng() > 0.42 ? '#d9c84a' : '#ece7cc';
+    gctx.beginPath();
+    gctx.arc(fx, fy, 1.3 + rng() * 1.3, 0, Math.PI * 2);
+    gctx.fill();
+  }
+  const c27CemeteryGrassMap = configureRepeat(new THREE.CanvasTexture(gc), true);
+
+  // 10. Weathered pale grey-beige cement render for tombs & family mausoleums (256x256)
+  const tpc = makeCanvas(256, 256);
+  const tpb = makeCanvas(256, 256);
+  const tpctx = tpc.getContext('2d');
+  const tpbctx = tpb.getContext('2d');
+  tpctx.fillStyle = '#c2c0b8';
+  tpctx.fillRect(0, 0, 256, 256);
+  tpbctx.fillStyle = '#808080';
+  tpbctx.fillRect(0, 0, 256, 256);
+  // Subtle dampness & mottled weathering patches
+  for (let i = 0; i < 56; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const r = 14 + rng() * 38;
+    const pg = tpctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    const tone = rng();
+    if (tone < 0.45) pg.addColorStop(0, 'rgba(138, 138, 128, 0.24)');
+    else if (tone < 0.78) pg.addColorStop(0, 'rgba(208, 206, 198, 0.22)');
+    else pg.addColorStop(0, 'rgba(116, 122, 102, 0.16)');
+    pg.addColorStop(1, 'rgba(194, 192, 184, 0)');
+    tpctx.fillStyle = pg;
+    tpctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  // Soft rising greenish-grey moss/damp staining near bottom edge
+  const mossGrad = tpctx.createLinearGradient(0, 178, 0, 256);
+  mossGrad.addColorStop(0, 'rgba(96, 102, 84, 0)');
+  mossGrad.addColorStop(1, 'rgba(84, 90, 72, 0.34)');
+  tpctx.fillStyle = mossGrad;
+  tpctx.fillRect(0, 178, 256, 78);
+  // Fine sand-plaster grain + matching bump
+  for (let i = 0; i < 2400; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    const a = 0.05 + rng() * 0.09;
+    tpctx.fillStyle = rng() > 0.5 ? `rgba(232, 230, 222, ${a})` : `rgba(88, 86, 78, ${a})`;
+    tpctx.fillRect(gx, gy, 1.5, 1.5);
+    const bv = rng() > 0.5 ? 136 + Math.floor(rng() * 44) : 84 + Math.floor(rng() * 38);
+    tpbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    tpbctx.fillRect(gx, gy, 1.5, 1.5);
+  }
+  const c27TombPlasterMap = configureRepeat(new THREE.CanvasTexture(tpc), true);
+  const c27TombPlasterBump = configureRepeat(new THREE.CanvasTexture(tpb), false);
+
+  // 11. Weathered pale grey-tan corrugated/barrel roof tiles for niches & low crypts (256x256)
+  const trc = makeCanvas(256, 256);
+  const trb = makeCanvas(256, 256);
+  const trctx = trc.getContext('2d');
+  const trbctx = trb.getContext('2d');
+  trctx.fillStyle = '#52524c';
+  trctx.fillRect(0, 0, 256, 256);
+  trbctx.fillStyle = '#303030';
+  trbctx.fillRect(0, 0, 256, 256);
+  const tileRibW = 256 / 12;
+  for (let col = 0; col < 12; col++) {
+    const x0 = col * tileRibW;
+    const gCol = trctx.createLinearGradient(x0, 0, x0 + tileRibW, 0);
+    const vOff = Math.floor((rng() - 0.5) * 14);
+    gCol.addColorStop(0.0, '#52524c');
+    gCol.addColorStop(0.24, `rgb(${141 + vOff},${140 + vOff},${132 + vOff})`);
+    gCol.addColorStop(0.50, `rgb(${167 + vOff},${164 + vOff},${154 + vOff})`);
+    gCol.addColorStop(0.76, `rgb(${132 + vOff},${130 + vOff},${122 + vOff})`);
+    gCol.addColorStop(1.0, '#50504a');
+    trctx.fillStyle = gCol;
+    trctx.fillRect(x0, 0, tileRibW + 0.5, 256);
+
+    const gBump = trbctx.createLinearGradient(x0, 0, x0 + tileRibW, 0);
+    gBump.addColorStop(0.0, '#2c2c2c');
+    gBump.addColorStop(0.50, '#dcdcdc');
+    gBump.addColorStop(1.0, '#2c2c2c');
+    trbctx.fillStyle = gBump;
+    trbctx.fillRect(x0, 0, tileRibW + 0.5, 256);
+  }
+  for (let y = 42; y < 256; y += 42) {
+    trctx.fillStyle = 'rgba(42, 42, 38, 0.55)';
+    trctx.fillRect(0, y, 256, 4);
+    trctx.fillStyle = 'rgba(205, 200, 188, 0.24)';
+    trctx.fillRect(0, y - 2, 256, 2);
+    trbctx.fillStyle = '#181818';
+    trbctx.fillRect(0, y, 256, 3);
+  }
+  for (let i = 0; i < 65; i++) {
+    trctx.fillStyle = rng() > 0.4 ? `rgba(116, 122, 92, ${0.08 + rng() * 0.14})` : `rgba(82, 80, 74, ${0.10 + rng() * 0.12})`;
+    trctx.beginPath();
+    trctx.ellipse(rng() * 256, rng() * 256, 4 + rng() * 11, 3 + rng() * 7, rng() * Math.PI, 0, Math.PI * 2);
+    trctx.fill();
+  }
+  const c27TombTileRoofMap = configureRepeat(new THREE.CanvasTexture(trc), true);
+  const c27TombTileRoofBump = configureRepeat(new THREE.CanvasTexture(trb), false);
+
+  // 12. Non-repeating weathered pale marble inscription plaque (256x320)
+  const mpc = makeCanvas(256, 320);
+  const mpctx = mpc.getContext('2d');
+  mpctx.fillStyle = '#d8d7d2';
+  mpctx.fillRect(0, 0, 256, 320);
+  // Subtle grey marble veins
+  mpctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    let vx = rng() * 256;
+    let vy = rng() * 320;
+    mpctx.strokeStyle = `rgba(166, 168, 165, ${0.22 + rng() * 0.25})`;
+    mpctx.lineWidth = 0.9 + rng() * 2.1;
+    mpctx.beginPath();
+    mpctx.moveTo(vx, vy);
+    for (let s = 0; s < 6; s++) {
+      vx += (rng() - 0.35) * 44;
+      vy += (rng() - 0.18) * 38;
+      mpctx.lineTo(vx, vy);
+    }
+    mpctx.stroke();
+  }
+  // Soft weathered vignette
+  const mVig = mpctx.createRadialGradient(128, 160, 60, 128, 160, 195);
+  mVig.addColorStop(0, 'rgba(216,215,210,0)');
+  mVig.addColorStop(1, 'rgba(110,112,108,0.22)');
+  mpctx.fillStyle = mVig;
+  mpctx.fillRect(0, 0, 256, 320);
+  // Thin recessed dark-grey border molding
+  mpctx.strokeStyle = '#737570';
+  mpctx.lineWidth = 7;
+  mpctx.strokeRect(18, 20, 220, 280);
+  mpctx.strokeStyle = '#b4b5af';
+  mpctx.lineWidth = 2;
+  mpctx.strokeRect(24, 26, 208, 268);
+  // Classic carved Latin cross emblem near upper center
+  mpctx.fillStyle = '#626460';
+  mpctx.fillRect(123, 56, 10, 64);
+  mpctx.fillRect(104, 74, 48, 10);
+  // Four subtle faded weathered horizontal engraved lines (no legible names)
+  const lineWidths = [118, 146, 98, 72];
+  for (let i = 0; i < lineWidths.length; i++) {
+    const lw = lineWidths[i];
+    const ly = 160 + i * 26;
+    mpctx.fillStyle = i % 2 === 0 ? 'rgba(92, 94, 90, 0.44)' : 'rgba(104, 106, 102, 0.34)';
+    mpctx.fillRect(128 - lw * 0.5, ly, lw, 4.5);
+  }
+  const c27TombMarblePlaqueMap = new THREE.CanvasTexture(mpc);
+  c27TombMarblePlaqueMap.colorSpace = THREE.SRGBColorSpace;
+  c27TombMarblePlaqueMap.anisotropy = 4;
+
   return {
     c27ChurchStone,
     c27TowerStone,
@@ -5510,6 +5697,48 @@ function createC27Materials() {
       color: 0x6d5235,
       roughness: 0.92,
       metalness: 0.0,
+    }),
+    c27CemeteryGrass: new THREE.MeshStandardMaterial({
+      map: c27CemeteryGrassMap,
+      roughness: 0.96,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c27TombPlaster: new THREE.MeshStandardMaterial({
+      map: c27TombPlasterMap,
+      bumpMap: c27TombPlasterBump,
+      bumpScale: 0.04,
+      roughness: 0.93,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    }),
+    c27TombTileRoof: new THREE.MeshStandardMaterial({
+      map: c27TombTileRoofMap,
+      bumpMap: c27TombTileRoofBump,
+      bumpScale: 0.11,
+      roughness: 0.90,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    c27TombMarblePlaque: new THREE.MeshStandardMaterial({
+      map: c27TombMarblePlaqueMap,
+      roughness: 0.55,
+      metalness: 0.04,
+    }),
+    c27TombWhiteStone: new THREE.MeshStandardMaterial({
+      color: 0xdcdad2,
+      roughness: 0.85,
+      metalness: 0.01,
+    }),
+    c27TombGreyStone: new THREE.MeshStandardMaterial({
+      color: 0x8a8c88,
+      roughness: 0.89,
+      metalness: 0.02,
+    }),
+    c27RustIron: new THREE.MeshStandardMaterial({
+      color: 0x452d22,
+      roughness: 0.78,
+      metalness: 0.42,
     }),
   };
 }

@@ -1045,6 +1045,11 @@ export function buildHouseC27(group, b, getElevation, materials, clickableMeshes
   }
 
   // =========================================================================
+  // 6B. WALLED PARISH CEMETERY (EAST/SE OF CHURCH, MATCHING BLUE LINE & PHOTOS)
+  // =========================================================================
+  buildChurchCemetery(group, getElevation, materials, losaRoofMat, collisionPolys, b.id);
+
+  // =========================================================================
   // 7. COLLISIONS & CLICKABLE FACES (walkable entry porch kept open!)
   // =========================================================================
   registerCollisionPoly(collisionPolys, b.id, part1);
@@ -1077,7 +1082,7 @@ export function buildHouseC27(group, b, getElevation, materials, clickableMeshes
     buildingMaxY: tCapTopY,
     lanternRefs: [],
     customStyleLabel:
-      'Iglesia de la Asunción modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa, pórtico abovedado encalado, contrafuertes y murete)',
+      'Iglesia de la Asunción modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa, pórtico abovedado encalado, contrafuertes, murete y cementerio parroquial amurallado)',
     customFocus: {
       x: 18.5,
       z: -84.0,
@@ -1086,4 +1091,1103 @@ export function buildHouseC27(group, b, getElevation, materials, clickableMeshes
       pitch: 0.14,
     },
   };
+}
+
+/**
+ * Deterministic PRNG for procedural cemetery flora, stone jitter, and tufts.
+ */
+function makeCemRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Terrain-following sloped prism segment between world [x, z] endpoints with metric UVs.
+ */
+function addSlopedPrismCem(parent, pA, pB, botYA, botYB, topYA, topYB, width, mat, uvScaleU = 2.2, uvScaleV = 2.0) {
+  const dx = pB[0] - pA[0];
+  const dz = pB[1] - pA[1];
+  const len = Math.hypot(dx, dz);
+  if (len < 1e-3) return;
+  const nx = (dz / len) * (width * 0.5);
+  const nz = (-dx / len) * (width * 0.5);
+
+  const aL = [pA[0] - nx, pA[1] - nz];
+  const aR = [pA[0] + nx, pA[1] + nz];
+  const bL = [pB[0] - nx, pB[1] - nz];
+  const bR = [pB[0] + nx, pB[1] + nz];
+
+  const hA = topYA - botYA;
+  const hB = topYB - botYB;
+  const uLen = len / uvScaleU;
+  const uWid = width / uvScaleU;
+  const vA = hA / uvScaleV;
+  const vB = hB / uvScaleV;
+
+  const pos = [];
+  const uvs = [];
+  const pushQuad = (q0, q1, q2, q3, uv0, uv1, uv2, uv3) => {
+    pos.push(...q0, ...q1, ...q2, ...q0, ...q2, ...q3);
+    uvs.push(...uv0, ...uv1, ...uv2, ...uv0, ...uv2, ...uv3);
+  };
+
+  pushQuad(
+    [aL[0], botYA, aL[1]], [aL[0], topYA, aL[1]], [bL[0], topYB, bL[1]], [bL[0], botYB, bL[1]],
+    [0, 0], [0, vA], [uLen, vB], [uLen, 0]
+  );
+  pushQuad(
+    [bR[0], botYB, bR[1]], [bR[0], topYB, bR[1]], [aR[0], topYA, aR[1]], [aR[0], botYA, aR[1]],
+    [0, 0], [0, vB], [uLen, vA], [uLen, 0]
+  );
+  pushQuad(
+    [aL[0], topYA, aL[1]], [aR[0], topYA, aR[1]], [bR[0], topYB, bR[1]], [bL[0], topYB, bL[1]],
+    [0, 0], [0, uWid], [uLen, uWid], [uLen, 0]
+  );
+  pushQuad(
+    [aR[0], botYA, aR[1]], [aR[0], topYA, aR[1]], [aL[0], topYA, aL[1]], [aL[0], botYA, aL[1]],
+    [0, 0], [0, vA], [uWid, vA], [uWid, 0]
+  );
+  pushQuad(
+    [bL[0], botYB, bL[1]], [bL[0], topYB, bL[1]], [bR[0], topYB, bR[1]], [bR[0], botYB, bR[1]],
+    [0, 0], [0, vB], [uWid, vB], [uWid, 0]
+  );
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+/**
+ * Samples a world polyline at normalized arc fraction t in [0..1].
+ */
+function sampleCemPolyline(pts, t) {
+  const ct = Math.max(0, Math.min(1, t));
+  if (pts.length === 1) return [pts[0][0], pts[0][1]];
+  const lens = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    lens.push(l);
+    total += l;
+  }
+  const target = ct * total;
+  let acc = 0;
+  for (let i = 0; i < lens.length; i++) {
+    if (acc + lens[i] >= target || i === lens.length - 1) {
+      const f = lens[i] > 1e-6 ? (target - acc) / lens[i] : 0;
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
+    }
+    acc += lens[i];
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
+}
+
+/**
+ * Terrain-conforming Coons patch over 4 boundary polylines with guaranteed +Y normals.
+ */
+function buildCemeteryGrassSheet(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 4.2) {
+  const c00 = topPoly[0];
+  const c10 = topPoly[topPoly.length - 1];
+  const c01 = botPoly[0];
+  const c11 = botPoly[botPoly.length - 1];
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+  for (let j = 0; j <= nz; j++) {
+    const v = j / nz;
+    const lv = sampleCemPolyline(leftPoly, v);
+    const rv = sampleCemPolyline(rightPoly, v);
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const tu = sampleCemPolyline(topPoly, u);
+      const bu = sampleCemPolyline(botPoly, u);
+      const x =
+        (1 - v) * tu[0] + v * bu[0] + (1 - u) * lv[0] + u * rv[0] -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+      const z =
+        (1 - v) * tu[1] + v * bu[1] + (1 - u) * lv[1] + u * rv[1] -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
+      verts.push(x, getElevation(x, z) + yOff, z);
+      uvs.push(x / uvScale, z / uvScale);
+    }
+  }
+  const stride = nx + 1;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const i00 = j * stride + i;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      const ax = verts[i10 * 3] - verts[i00 * 3];
+      const az = verts[i10 * 3 + 2] - verts[i00 * 3 + 2];
+      const bx = verts[i01 * 3] - verts[i00 * 3];
+      const bz = verts[i01 * 3 + 2] - verts[i00 * 3 + 2];
+      const crossY = bz * ax - bx * az;
+      if (crossY >= 0) {
+        indices.push(i00, i01, i11, i00, i11, i10);
+      } else {
+        indices.push(i00, i11, i01, i00, i10, i11);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+/**
+ * Registers an oriented rectangular collision footprint matching Three.js rotation.y.
+ */
+function registerOrientedBoxCollision(collisionPolys, buildingId, cx, cz, w, d, yaw) {
+  const ca = Math.cos(yaw);
+  const sa = Math.sin(yaw);
+  const corners = [
+    [-w * 0.5, -d * 0.5],
+    [w * 0.5, -d * 0.5],
+    [w * 0.5, d * 0.5],
+    [-w * 0.5, d * 0.5],
+  ].map(([lx, lz]) => [cx + lx * ca + lz * sa, cz - lx * sa + lz * ca]);
+  registerCollisionPoly(collisionPolys, buildingId, { exterior: corners, holes: [] });
+}
+
+/**
+ * Builds one leaf of a black wrought-iron cemetery gate pivoted at local x = 0.
+ */
+function createIronGateLeaf(width, height, ironMat) {
+  const leaf = new THREE.Group();
+  const addBar = (w, h, d, x, y, z = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ironMat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    leaf.add(m);
+  };
+  // Outer vertical stiles
+  addBar(0.032, height, 0.032, 0.016, height * 0.5);
+  addBar(0.032, height, 0.032, width - 0.016, height * 0.5);
+  // Horizontal rails (bottom, lower-mid, upper-mid, top)
+  const railYs = [0.12, 0.24, height - 0.20, height - 0.08];
+  for (const ry of railYs) addBar(width, 0.028, 0.028, width * 0.5, ry);
+  // 6 slender vertical pickets with pointed finial tips above top rail
+  const pickets = 6;
+  for (let i = 0; i < pickets; i++) {
+    const px = 0.11 + (i / (pickets - 1)) * (width - 0.22);
+    addBar(0.018, height + 0.08, 0.018, px, (height + 0.08) * 0.5);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.075, 4), ironMat);
+    tip.position.set(px, height + 0.115, 0);
+    tip.rotation.y = Math.PI * 0.25;
+    leaf.add(tip);
+  }
+  // Decorative wrought-iron rings between double upper & lower rails
+  const ringGeo = new THREE.TorusGeometry(0.052, 0.010, 6, 12);
+  for (let i = 0; i < pickets - 1; i++) {
+    const rx = 0.11 + ((i + 0.5) / (pickets - 1)) * (width - 0.22);
+    for (const ry of [0.18, height - 0.14]) {
+      const ring = new THREE.Mesh(ringGeo, ironMat);
+      ring.position.set(rx, ry, 0);
+      leaf.add(ring);
+    }
+  }
+  return leaf;
+}
+
+/**
+ * Adds a double-pitched roof slab pair + ridge cap centered along local X (width w, depth d).
+ */
+function addPitchedTombRoof(parent, w, d, eaveY, ridgeH, overX, overZ, roofMat, ridgeMat, tileU = 1.6, tileV = 1.2) {
+  const hw = w * 0.5 + overX;
+  const hd = d * 0.5 + overZ;
+  const slopeLen = Math.hypot(hd, ridgeH);
+  const uMax = (hw * 2) / tileU;
+  const vMax = slopeLen / tileV;
+
+  const buildSlope = (signZ) => {
+    const geo = new THREE.BufferGeometry();
+    const zE = signZ * hd;
+    const positions = signZ > 0
+      ? [-hw, eaveY, zE, hw, eaveY, zE, hw, eaveY + ridgeH, 0, -hw, eaveY, zE, hw, eaveY + ridgeH, 0, -hw, eaveY + ridgeH, 0]
+      : [hw, eaveY, zE, -hw, eaveY, zE, -hw, eaveY + ridgeH, 0, hw, eaveY, zE, -hw, eaveY + ridgeH, 0, hw, eaveY + ridgeH, 0];
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, uMax, 0, uMax, vMax, 0, 0, uMax, vMax, 0, vMax], 2));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, roofMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+  };
+  buildSlope(1);
+  buildSlope(-1);
+
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, hw * 2 + 0.04, 8), ridgeMat);
+  ridge.rotation.z = Math.PI * 0.5;
+  ridge.position.set(0, eaveY + ridgeH + 0.015, 0);
+  ridge.castShadow = true;
+  parent.add(ridge);
+}
+
+/**
+ * Adds a vertical triangular plaster gable filling beneath a pitched roof along X or Z.
+ */
+function addTombGableTri(parent, baseW, baseY, peakH, xPos, mat) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-baseW * 0.5, 0);
+  shape.lineTo(baseW * 0.5, 0);
+  shape.lineTo(0, peakH);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false });
+  geo.rotateY(Math.PI * 0.5);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(xPos - 0.04, baseY, 0);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+/**
+ * Adds a recessed arched memorial niche frame + dark backing + veined marble plaque + sill.
+ */
+function addArchedNicheAssembly(parent, w, rectH, materials, darkMat, includePlaque = true) {
+  const grp = new THREE.Group();
+  const r = w * 0.5;
+
+  // Molded surround ring
+  const outer = new THREE.Shape();
+  outer.moveTo(-(r + 0.08), -0.02);
+  outer.lineTo(r + 0.08, -0.02);
+  outer.lineTo(r + 0.08, rectH);
+  outer.absarc(0, rectH, r + 0.08, 0, Math.PI, false);
+  outer.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-r, 0);
+  hole.lineTo(r, 0);
+  hole.lineTo(r, rectH);
+  hole.absarc(0, rectH, r, 0, Math.PI, false);
+  hole.closePath();
+  outer.holes.push(hole);
+  const rim = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outer, { depth: 0.08, bevelEnabled: false, curveSegments: 14 }),
+    materials.c27TombGreyStone
+  );
+  rim.castShadow = true;
+  grp.add(rim);
+
+  // Deep shadow recess backing
+  const backShape = new THREE.Shape();
+  backShape.moveTo(-r, 0);
+  backShape.lineTo(r, 0);
+  backShape.lineTo(r, rectH);
+  backShape.absarc(0, rectH, r, 0, Math.PI, false);
+  backShape.closePath();
+  const backGeo = new THREE.ShapeGeometry(backShape, 14);
+  const back = new THREE.Mesh(backGeo, darkMat);
+  back.position.z = 0.015;
+  grp.add(back);
+
+  // Veined marble inscription plaque
+  if (includePlaque) {
+    const pw = w * 0.84;
+    const ph = (rectH + r * 0.72) * 0.88;
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.03), materials.c27TombMarblePlaque);
+    plaque.position.set(0, ph * 0.5 + 0.03, 0.032);
+    plaque.receiveShadow = true;
+    grp.add(plaque);
+  }
+
+  // Projecting stone sill for flowers
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.06, 0.18), materials.c27TombGreyStone);
+  sill.position.set(0, -0.025, 0.075);
+  sill.castShadow = true;
+  sill.receiveShadow = true;
+  grp.add(sill);
+
+  parent.add(grp);
+  return grp;
+}
+
+/**
+ * Adds a colorful village cemetery floral bouquet cluster with optional dark vase.
+ */
+function addFlowerBouquet(parent, x, y, z, seed, materials, scale = 1.0, withVase = false) {
+  const rng = makeCemRng(seed);
+  const palette = [0xe25d8a, 0xc73642, 0x9355b8, 0xe3782c, 0xf2ede4];
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.scale.setScalar(scale);
+
+  let baseY = 0.06;
+  if (withVase) {
+    const vaseMat = new THREE.MeshStandardMaterial({ color: 0x4b423b, roughness: 0.85, metalness: 0.08 });
+    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.042, 0.15, 8), vaseMat);
+    vase.position.y = 0.075;
+    vase.castShadow = true;
+    g.add(vase);
+    baseY = 0.155;
+  }
+
+  const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.095, 0), materials.c27IvyGreen);
+  foliage.scale.set(1.25, 0.82, 1.15);
+  foliage.position.y = baseY;
+  foliage.castShadow = true;
+  g.add(foliage);
+
+  const count = 6 + Math.floor(rng() * 4);
+  for (let i = 0; i < count; i++) {
+    const col = palette[Math.floor(rng() * palette.length)];
+    const fm = new THREE.MeshStandardMaterial({ color: col, roughness: 0.78, metalness: 0.0 });
+    const ang = (i / count) * Math.PI * 2 + rng() * 0.5;
+    const rad = 0.03 + rng() * 0.085;
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.030 + rng() * 0.018, 6, 5), fm);
+    bloom.position.set(Math.cos(ang) * rad, baseY + 0.04 + rng() * 0.075, Math.sin(ang) * rad);
+    g.add(bloom);
+  }
+
+  parent.add(g);
+  return g;
+}
+
+/**
+ * Builds the walled parish cemetery East/SE of Iglesia de la Asunción (C-27), matching
+ * the user's drone blue-line boundary and real Pyrenean cemetery reference photos:
+ * - Rubble stone South & West walls topped with 3D slanted "albardilla a sardinel" coping stones
+ * - Walkable North black wrought-iron double gate flanked by stone gate pillars
+ * - Dense climbing ivy drapery over the South back wall
+ * - Lush terrain-conforming meadow grass Coons sheet + 3D grass tufts
+ * - 2-tier family mausoleum, rusted wrought-iron grave fence, medium & low tiled niche vaults,
+ *   low gabled ground crypts, tall white stone crosses (incl. paired twin cross), rounded
+ *   medallion headstones, flush grave slabs, and colorful floral bouquets.
+ */
+function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collisionPolys, buildingId) {
+  const cemGroup = new THREE.Group();
+  cemGroup.name = 'cementerio_parroquial_c27';
+  group.add(cemGroup);
+
+  const wallDryStoneMat = new THREE.MeshStandardMaterial({
+    map: materials.c26WallStone.map,
+    bumpMap: materials.c26WallStone.bumpMap,
+    bumpScale: 0.18,
+    roughness: 0.95,
+    metalness: 0.01,
+    side: THREE.DoubleSide,
+  });
+  const mortarMat = new THREE.MeshStandardMaterial({ color: 0x9c9990, roughness: 0.95, metalness: 0.0 });
+  const copingStoneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0.01 });
+  const darkRidgeMat = new THREE.MeshStandardMaterial({ color: 0x454642, roughness: 0.9, metalness: 0.05 });
+
+  // =========================================================================
+  // 1. PERIMETER STONE WALLS WITH 3D SLANTED "A SARDINEL" COPING STONES
+  // =========================================================================
+  const cemSouthWall = [
+    [30.80, -86.30],
+    [26.50, -87.15],
+    [21.20, -87.80],
+    [15.85, -88.55],
+  ];
+  const cemWestWall = [
+    [15.85, -88.55],
+    [17.55, -93.05],
+    [19.05, -97.15],
+    [20.15, -100.25],
+    [21.05, -101.00],
+  ];
+
+  const wallH = 0.94;
+  const wallT = 0.44;
+  const copingTransforms = [];
+  const copingRng = makeCemRng(270421);
+
+  const buildSardinelWall = (pts) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      if (segLen < 0.08) continue;
+      const steps = Math.max(1, Math.ceil(segLen / 1.8));
+      for (let k = 0; k < steps; k++) {
+        const f0 = k / steps;
+        const f1 = (k + 1) / steps;
+        const a = [p0[0] + (p1[0] - p0[0]) * f0, p0[1] + (p1[1] - p0[1]) * f0];
+        const b = [p0[0] + (p1[0] - p0[0]) * f1, p0[1] + (p1[1] - p0[1]) * f1];
+        const gA = getElevation(a[0], a[1]);
+        const gB = getElevation(b[0], b[1]);
+        const botY = Math.min(gA, gB) - 1.35;
+        const topA = gA + wallH;
+        const topB = gB + wallH;
+
+        addSlopedPrismCem(cemGroup, a, b, botY, botY, topA, topB, wallT, wallDryStoneMat, 2.2, 2.0);
+        addSlopedPrismCem(cemGroup, a, b, topA - 0.02, topB - 0.02, topA + 0.07, topB + 0.07, 0.48, mortarMat, 1.8, 0.2);
+
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const subLen = Math.hypot(dx, dz);
+        const tx = dx / subLen;
+        const tz = dz / subLen;
+        const yaw = Math.atan2(-tz, tx);
+        const stones = Math.max(2, Math.floor(subLen / 0.145));
+        for (let s = 0; s < stones; s++) {
+          const t = (s + 0.5) / stones;
+          copingTransforms.push({
+            x: a[0] + dx * t,
+            y: topA + (topB - topA) * t + 0.095 + (copingRng() - 0.5) * 0.024,
+            z: a[1] + dz * t,
+            yaw,
+            tilt: 0.40 + (copingRng() - 0.5) * 0.11,
+            sx: 0.85 + copingRng() * 0.34,
+            sy: 0.86 + copingRng() * 0.32,
+            sz: 0.94 + copingRng() * 0.12,
+          });
+        }
+
+        const nx = (dz / subLen) * 0.24;
+        const nz = (-dx / subLen) * 0.24;
+        registerCollisionPoly(collisionPolys, buildingId, {
+          exterior: [
+            [a[0] - nx, a[1] - nz],
+            [b[0] - nx, b[1] - nz],
+            [b[0] + nx, b[1] + nz],
+            [a[0] + nx, a[1] + nz],
+          ],
+          holes: [],
+        });
+      }
+    }
+  };
+
+  buildSardinelWall(cemSouthWall);
+  buildSardinelWall(cemWestWall);
+
+  // Single instanced mesh for all 3D slanted "a sardinel" coping stones
+  const copingGeo = new THREE.BoxGeometry(0.08, 0.21, 0.41);
+  const copingInst = new THREE.InstancedMesh(copingGeo, copingStoneMat, copingTransforms.length);
+  copingInst.castShadow = true;
+  copingInst.receiveShadow = true;
+  const copingPalette = [0xa8a28e, 0xbfa982, 0x898b85, 0xc6b898, 0x969184];
+  const dummy = new THREE.Object3D();
+  dummy.rotation.order = 'YXZ';
+  const color = new THREE.Color();
+  copingTransforms.forEach((tr, idx) => {
+    dummy.position.set(tr.x, tr.y, tr.z);
+    dummy.rotation.set(0, tr.yaw, tr.tilt);
+    dummy.scale.set(tr.sx, tr.sy, tr.sz);
+    dummy.updateMatrix();
+    copingInst.setMatrixAt(idx, dummy.matrix);
+    color.setHex(copingPalette[Math.floor(copingRng() * copingPalette.length)]);
+    copingInst.setColorAt(idx, color);
+  });
+  copingInst.instanceMatrix.needsUpdate = true;
+  if (copingInst.instanceColor) copingInst.instanceColor.needsUpdate = true;
+  cemGroup.add(copingInst);
+
+  // Solid stone corner posts closing SW and SE wall junctions cleanly
+  for (const [cx, cz] of [[15.85, -88.55], [30.80, -86.30]]) {
+    const cg = getElevation(cx, cz);
+    const postH = 1.25 + 0.9;
+    const post = new THREE.Mesh(createBoxGeoUV(0.48, postH, 0.48, 2.2), wallDryStoneMat);
+    post.position.set(cx, cg - 0.9 + postH * 0.5, cz);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    cemGroup.add(post);
+  }
+
+  // Dense ivy drapery cascading over crest and inner North face of cemSouthWall (image_3.png)
+  const ivyRng = makeCemRng(270513);
+  const ivySamples = 28;
+  for (let i = 0; i < ivySamples; i++) {
+    const t = 0.06 + (i / (ivySamples - 1)) * 0.89;
+    const [ix, iz] = sampleCemPolyline(cemSouthWall, t);
+    const [nxP, nzP] = sampleCemPolyline(cemSouthWall, Math.min(1, t + 0.02));
+    const dx = nxP - ix;
+    const dz = nzP - iz;
+    const dl = Math.hypot(dx, dz) || 1;
+    // Inward normal pointing North (-Z) into the cemetery
+    let inX = -dz / dl;
+    let inZ = dx / dl;
+    if (inZ > 0) {
+      inX = -inX;
+      inZ = -inZ;
+    }
+    const gy = getElevation(ix, iz);
+    const mounds = 2 + (i % 2);
+    for (let m = 0; m < mounds; m++) {
+      const sz = 0.34 + ivyRng() * 0.24;
+      const mat = ivyRng() < 0.2 ? materials.c27IvyRust : materials.c27IvyGreen;
+      const dome = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 1), mat);
+      dome.scale.set(1.25 + ivyRng() * 0.45, 0.72 + ivyRng() * 0.40, 0.82 + ivyRng() * 0.30);
+      const offsetIn = m === 0 ? 0.06 + ivyRng() * 0.14 : 0.30 + ivyRng() * 0.25;
+      const yPos = m === 0 ? gy + 1.05 + ivyRng() * 0.30 : gy + 0.56 + ivyRng() * 0.52;
+      dome.position.set(ix + inX * offsetIn + (ivyRng() - 0.5) * 0.22, yPos, iz + inZ * offsetIn + (ivyRng() - 0.5) * 0.18);
+      dome.rotation.set(ivyRng() * 0.6, ivyRng() * Math.PI, ivyRng() * 0.6);
+      dome.castShadow = true;
+      dome.receiveShadow = true;
+      cemGroup.add(dome);
+    }
+  }
+
+  // =========================================================================
+  // 2. NORTH GATE PILLARS & WALKABLE BLACK WROUGHT-IRON DOUBLE GATE
+  // =========================================================================
+  const pilW = [21.05, -101.00];
+  const pilE = [22.80, -99.80];
+  const gPilW = getElevation(pilW[0], pilW[1]);
+  const gPilE = getElevation(pilE[0], pilE[1]);
+  for (const [px, pz, pg] of [[pilW[0], pilW[1], gPilW], [pilE[0], pilE[1], gPilE]]) {
+    const shaftH = 1.36 + 1.0;
+    const shaft = new THREE.Mesh(createBoxGeoUV(0.50, shaftH, 0.50, 2.2), wallDryStoneMat);
+    shaft.position.set(px, pg - 1.0 + shaftH * 0.5, pz);
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    cemGroup.add(shaft);
+
+    const cap = new THREE.Mesh(createBoxGeoUV(0.58, 0.10, 0.58, 1.6), materials.c27CutStone);
+    cap.position.set(px, pg + 1.40, pz);
+    cap.castShadow = true;
+    cap.receiveShadow = true;
+    cemGroup.add(cap);
+
+    // Collision strictly on the two stone gate pillars — clear walkable gap between them!
+    registerCollisionPoly(collisionPolys, buildingId, {
+      exterior: [
+        [px - 0.24, pz - 0.24],
+        [px + 0.24, pz - 0.24],
+        [px + 0.24, pz + 0.24],
+        [px - 0.24, pz + 0.24],
+      ],
+      holes: [],
+    });
+  }
+
+  const gdx = pilE[0] - pilW[0];
+  const gdz = pilE[1] - pilW[1];
+  const gSpan = Math.hypot(gdx, gdz);
+  const gux = gdx / gSpan;
+  const guz = gdz / gSpan;
+  const gateYaw = Math.atan2(-guz, gux);
+  const gateBaseY = (gPilW + gPilE) * 0.5 + 0.08;
+
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(pilW[0] + gux * 0.25, gateBaseY, pilW[1] + guz * 0.25);
+  gateGroup.rotation.y = gateYaw;
+  cemGroup.add(gateGroup);
+
+  // West leaf swung inward ~72° inviting visitors into the cemetery
+  const westLeaf = createIronGateLeaf(0.77, 1.20, materials.iron);
+  westLeaf.rotation.y = -1.26;
+  gateGroup.add(westLeaf);
+
+  // East leaf closed across half the gateway
+  const eastLeaf = createIronGateLeaf(0.77, 1.20, materials.iron);
+  eastLeaf.position.set(gSpan - 0.50, 0, 0);
+  eastLeaf.rotation.y = Math.PI;
+  gateGroup.add(eastLeaf);
+
+  // =========================================================================
+  // 3. LUSH TERRAIN-CONFORMING CEMETERY MEADOW & 3D WILD GRASS TUFTS
+  // =========================================================================
+  const northPoly = [[21.05, -101.00], [22.80, -99.80]];
+  const southPoly = [[15.85, -88.55], [21.20, -87.80], [26.50, -87.15], [30.80, -86.30]];
+  const westPoly = [[21.05, -101.00], [20.15, -100.25], [19.05, -97.15], [17.55, -93.05], [15.85, -88.55]];
+  const eastPoly = [[22.80, -99.80], [24.30, -96.70], [26.30, -93.00], [28.50, -89.60], [30.80, -86.30]];
+
+  cemGroup.add(
+    buildCemeteryGrassSheet(northPoly, southPoly, westPoly, eastPoly, 16, 18, 0.062, getElevation, materials.c27CemeteryGrass, 4.2)
+  );
+
+  // Crossed-plane 3D grass tufts instanced across the meadow
+  const solidSkip = [
+    [23.00, -89.30, 1.55], // 2-tier mausoleum
+    [20.30, -89.70, 1.05], // medium niche
+    [18.55, -89.95, 0.78], // small niche W
+    [27.60, -88.40, 0.85], // small niche E
+    [18.65, -92.15, 0.95], // crypt W
+    [25.55, -91.85, 0.90], // crypt E
+  ];
+  const tuftP1 = new THREE.PlaneGeometry(1, 1);
+  const tuftP2 = new THREE.PlaneGeometry(1, 1);
+  tuftP2.rotateY(Math.PI * 0.45);
+  const tn1 = tuftP1.toNonIndexed();
+  const tn2 = tuftP2.toNonIndexed();
+  const tvCount = tn1.attributes.position.count + tn2.attributes.position.count;
+  const tPos = new Float32Array(tvCount * 3);
+  const tNorm = new Float32Array(tvCount * 3);
+  const tUv = new Float32Array(tvCount * 2);
+  tPos.set(tn1.attributes.position.array, 0);
+  tPos.set(tn2.attributes.position.array, tn1.attributes.position.array.length);
+  tNorm.set(tn1.attributes.normal.array, 0);
+  tNorm.set(tn2.attributes.normal.array, tn1.attributes.normal.array.length);
+  tUv.set(tn1.attributes.uv.array, 0);
+  tUv.set(tn2.attributes.uv.array, tn1.attributes.uv.array.length);
+  const tuftGeo = new THREE.BufferGeometry();
+  tuftGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+  tuftGeo.setAttribute('normal', new THREE.BufferAttribute(tNorm, 3));
+  tuftGeo.setAttribute('uv', new THREE.BufferAttribute(tUv, 2));
+
+  const tuftRng = makeCemRng(270909);
+  const c00 = northPoly[0];
+  const c10 = northPoly[northPoly.length - 1];
+  const c01 = southPoly[0];
+  const c11 = southPoly[southPoly.length - 1];
+  const tuftList = [];
+  let guard = 0;
+  while (tuftList.length < 150 && guard < 1200) {
+    guard++;
+    const u = 0.04 + tuftRng() * 0.92;
+    const v = 0.05 + tuftRng() * 0.91;
+    // Thin slightly along natural grassy walk path from the North gate
+    if (v < 0.35 && u > 0.35 && u < 0.65 && tuftRng() < 0.65) continue;
+    const tu = sampleCemPolyline(northPoly, u);
+    const bu = sampleCemPolyline(southPoly, u);
+    const lv = sampleCemPolyline(westPoly, v);
+    const rv = sampleCemPolyline(eastPoly, v);
+    const tx =
+      (1 - v) * tu[0] + v * bu[0] + (1 - u) * lv[0] + u * rv[0] -
+      ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+    const tz =
+      (1 - v) * tu[1] + v * bu[1] + (1 - u) * lv[1] + u * rv[1] -
+      ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
+    if (solidSkip.some(([sx, sz, rad]) => Math.hypot(tx - sx, tz - sz) < rad)) continue;
+    const h = 0.22 + tuftRng() * 0.22;
+    const w = 0.45 + tuftRng() * 0.33;
+    tuftList.push({
+      x: tx,
+      y: getElevation(tx, tz) + 0.05 + h * 0.34,
+      z: tz,
+      sx: w,
+      sy: h,
+      ry: tuftRng() * Math.PI * 2,
+      r: 0.72 + tuftRng() * 0.20,
+      g: 1.02 + tuftRng() * 0.18,
+      b: 0.56 + tuftRng() * 0.16,
+    });
+  }
+  const tuftInst = new THREE.InstancedMesh(tuftGeo, materials.sanVicenteGrassTuft, tuftList.length);
+  tuftInst.receiveShadow = true;
+  const tDummy = new THREE.Object3D();
+  tuftList.forEach((p, idx) => {
+    tDummy.position.set(p.x, p.y, p.z);
+    tDummy.rotation.set(0, p.ry, 0);
+    tDummy.scale.set(p.sx, p.sy, p.sx);
+    tDummy.updateMatrix();
+    tuftInst.setMatrixAt(idx, tDummy.matrix);
+    color.setRGB(p.r, p.g, p.b);
+    tuftInst.setColorAt(idx, color);
+  });
+  tuftInst.instanceMatrix.needsUpdate = true;
+  if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+  cemGroup.add(tuftInst);
+
+  // =========================================================================
+  // 4. AUTHENTIC PYRENEAN TOMBS, MAUSOLEUMS, CROSSES, HEADSTONES & FLOWERS
+  // =========================================================================
+
+  // 4A. Grand 2-Tier Family Mausoleum (Panteón de Nichos) at (23.00, -89.30)
+  {
+    const mx = 23.00;
+    const mz = -89.30;
+    const my = getElevation(mx, mz);
+    const mYaw = Math.PI - 0.14;
+    const mw = 2.40;
+    const md = 1.42;
+    const mh = 2.08;
+    const buried = 0.50;
+
+    const mg = new THREE.Group();
+    mg.position.set(mx, my, mz);
+    mg.rotation.y = mYaw;
+    cemGroup.add(mg);
+
+    // Main plastered body deeply buried on the slope
+    const body = new THREE.Mesh(createBoxGeoUV(mw, mh + buried, md, 2.4), materials.c27TombPlaster);
+    body.position.set(0, (mh - buried) * 0.5, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    mg.add(body);
+
+    // 4 proud corner pilasters
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const pil = new THREE.Mesh(createBoxGeoUV(0.22, mh + buried, 0.22, 2.2), materials.c27TombPlaster);
+        pil.position.set(sx * (mw * 0.5 - 0.06), (mh - buried) * 0.5, sz * (md * 0.5 - 0.06));
+        pil.castShadow = true;
+        pil.receiveShadow = true;
+        mg.add(pil);
+      }
+    }
+    // Horizontal mid-tier and eave cornices
+    for (const [cy, ch, pad] of [[1.02, 0.09, 0.10], [mh - 0.05, 0.12, 0.16]]) {
+      const cornice = new THREE.Mesh(createBoxGeoUV(mw + pad, ch, md + pad, 2.4), materials.c27TombGreyStone);
+      cornice.position.set(0, cy, 0);
+      cornice.castShadow = true;
+      mg.add(cornice);
+    }
+    // Subtle recessed side frame on +Z face (facing NNE toward North gate)
+    const panelBorder = new THREE.Mesh(createBoxGeoUV(mw - 0.72, mh - 0.48, 0.03, 2.0), materials.c27TombGreyStone);
+    panelBorder.position.set(0, 1.04, md * 0.5 + 0.005);
+    mg.add(panelBorder);
+    const panelInner = new THREE.Mesh(createBoxGeoUV(mw - 0.86, mh - 0.62, 0.036, 2.0), materials.c27TombPlaster);
+    panelInner.position.set(0, 1.04, md * 0.5 + 0.012);
+    mg.add(panelInner);
+
+    // Two stacked arched memorial niches on -X gable end (facing ESE / street 1C)
+    const lowerNiche = addArchedNicheAssembly(mg, 0.72, 0.42, materials, materials.belfryDark, true);
+    lowerNiche.position.set(-mw * 0.5 - 0.01, 0.18, 0);
+    lowerNiche.rotation.y = -Math.PI * 0.5;
+    addFlowerBouquet(mg, -mw * 0.5 - 0.11, 0.18, 0.16, 2731, materials, 0.82, false);
+
+    const upperNiche = addArchedNicheAssembly(mg, 0.72, 0.42, materials, materials.belfryDark, true);
+    upperNiche.position.set(-mw * 0.5 - 0.01, 1.12, 0);
+    upperNiche.rotation.y = -Math.PI * 0.5;
+    addFlowerBouquet(mg, -mw * 0.5 - 0.11, 1.12, -0.14, 2732, materials, 0.90, false);
+
+    // Gable triangles & pitched rough Pyrenean slate roof
+    addTombGableTri(mg, md, mh, 0.44, -mw * 0.5 + 0.04, materials.c27TombPlaster);
+    addTombGableTri(mg, md, mh, 0.44, mw * 0.5 - 0.04, materials.c27TombPlaster);
+    addPitchedTombRoof(mg, mw, md, mh, 0.44, 0.18, 0.18, losaRoofMat, darkRidgeMat, 2.0, 1.6);
+
+    registerOrientedBoxCollision(collisionPolys, buildingId, mx, mz, 2.44, 1.46, mYaw);
+  }
+
+  // 4B. Ornate Rusted Wrought-Iron Grave Fence in front of main mausoleum (23.15, -90.82)
+  {
+    const fx = 23.15;
+    const fz = -90.82;
+    const fy = getElevation(fx, fz);
+    const fYaw = Math.PI - 0.14;
+    const fw = 2.30;
+    const fd = 1.32;
+    const fh = 0.86;
+    const fg = new THREE.Group();
+    fg.position.set(fx, fy, fz);
+    fg.rotation.y = fYaw;
+    cemGroup.add(fg);
+
+    const addRustBox = (w, h, d, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.c27RustIron);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      fg.add(m);
+    };
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        addRustBox(0.045, fh + 0.42, 0.045, sx * fw * 0.5, (fh - 0.42) * 0.5, sz * fd * 0.5);
+      }
+    }
+    const ringGeo = new THREE.TorusGeometry(0.052, 0.009, 6, 10);
+    const buildFenceSide = (len, x, z, ry) => {
+      const sGrp = new THREE.Group();
+      sGrp.position.set(x, 0, z);
+      sGrp.rotation.y = ry;
+      for (const ryRail of [0.10, fh - 0.19, fh - 0.02]) {
+        const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.024, 0.024), materials.c27RustIron);
+        r.position.set(0, ryRail, 0);
+        r.castShadow = true;
+        sGrp.add(r);
+      }
+      const nBars = Math.max(4, Math.floor(len / 0.16));
+      for (let i = 1; i < nBars; i++) {
+        const bx = -len * 0.5 + (i / nBars) * len;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.015, fh + 0.16, 0.015), materials.c27RustIron);
+        bar.position.set(bx, (fh - 0.16) * 0.5, 0);
+        sGrp.add(bar);
+        if (i < nBars) {
+          const ring = new THREE.Mesh(ringGeo, materials.c27RustIron);
+          ring.position.set(bx + (len / nBars) * 0.5, fh - 0.105, 0);
+          if (bx + (len / nBars) * 0.5 < len * 0.5 - 0.05) sGrp.add(ring);
+        }
+      }
+      fg.add(sGrp);
+    };
+    buildFenceSide(fw, 0, fd * 0.5, 0);
+    buildFenceSide(fd, -fw * 0.5, 0, Math.PI * 0.5);
+    buildFenceSide(fd, fw * 0.5, 0, Math.PI * 0.5);
+
+    addFlowerBouquet(fg, -fw * 0.42, 0.56, fd * 0.5 + 0.05, 2741, materials, 1.05, false);
+    addFlowerBouquet(fg, fw * 0.40, 0.06, fd * 0.5 + 0.08, 2742, materials, 1.00, true);
+    registerOrientedBoxCollision(collisionPolys, buildingId, fx, fz, 2.32, 1.34, fYaw);
+  }
+
+  // 4C. Medium Gable-Roofed Niche Vault at (20.30, -89.70)
+  {
+    const nx = 20.30;
+    const nz = -89.70;
+    const ny = getElevation(nx, nz);
+    const nYaw = Math.PI - 0.14;
+    const nw = 1.52;
+    const nd = 1.18;
+    const nh = 1.58;
+    const buried = 0.48;
+    const ng = new THREE.Group();
+    ng.position.set(nx, ny, nz);
+    ng.rotation.y = nYaw;
+    cemGroup.add(ng);
+
+    const body = new THREE.Mesh(createBoxGeoUV(nw, nh + buried, nd, 2.2), materials.c27TombPlaster);
+    body.position.set(0, (nh - buried) * 0.5, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    ng.add(body);
+
+    const niche = addArchedNicheAssembly(ng, 0.68, 0.46, materials, materials.belfryDark, true);
+    niche.position.set(0, 0.36, nd * 0.5 + 0.01);
+    addFlowerBouquet(ng, 0.16, 0.36, nd * 0.5 + 0.12, 2751, materials, 0.85, false);
+
+    addTombGableTri(ng, nd, nh, 0.36, -nw * 0.5 + 0.04, materials.c27TombPlaster);
+    addTombGableTri(ng, nd, nh, 0.36, nw * 0.5 - 0.04, materials.c27TombPlaster);
+    addPitchedTombRoof(ng, nw, nd, nh, 0.36, 0.16, 0.16, materials.c27TombTileRoof, darkRidgeMat, 1.4, 1.0);
+    registerOrientedBoxCollision(collisionPolys, buildingId, nx, nz, 1.56, 1.22, nYaw);
+  }
+
+  // 4D. Two Small Low Pitched-Roof Niche Boxes
+  // West low niche (18.55, -89.95)
+  {
+    const sx = 18.55;
+    const sz = -89.95;
+    const sy = getElevation(sx, sz);
+    const sYaw = Math.PI - 0.14;
+    const sw = 1.04;
+    const sd = 0.94;
+    const sh = 1.06;
+    const sg = new THREE.Group();
+    sg.position.set(sx, sy, sz);
+    sg.rotation.y = sYaw;
+    cemGroup.add(sg);
+
+    const body = new THREE.Mesh(createBoxGeoUV(sw, sh + 0.46, sd, 2.0), materials.c27TombPlaster);
+    body.position.set(0, (sh - 0.46) * 0.5, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    sg.add(body);
+
+    const niche = addArchedNicheAssembly(sg, 0.52, 0.34, materials, materials.belfryDark, true);
+    niche.position.set(0, 0.16, sd * 0.5 + 0.01);
+    addFlowerBouquet(sg, -0.10, 0.16, sd * 0.5 + 0.10, 2761, materials, 0.78, false);
+
+    addTombGableTri(sg, sd, sh, 0.26, -sw * 0.5 + 0.04, materials.c27TombPlaster);
+    addTombGableTri(sg, sd, sh, 0.26, sw * 0.5 - 0.04, materials.c27TombPlaster);
+    addPitchedTombRoof(sg, sw, sd, sh, 0.26, 0.13, 0.14, materials.c27TombTileRoof, darkRidgeMat, 1.2, 0.9);
+    registerOrientedBoxCollision(collisionPolys, buildingId, sx, sz, 1.08, 0.98, sYaw);
+  }
+
+  // East ogee-gabled deep niche (27.60, -88.40) matching foreground-left shrine of image_3.png
+  {
+    const sx = 27.60;
+    const sz = -88.40;
+    const sy = getElevation(sx, sz);
+    const sYaw = Math.PI - 0.25;
+    const sw = 1.16;
+    const sd = 1.04;
+    const sh = 1.12;
+    const sg = new THREE.Group();
+    sg.position.set(sx, sy, sz);
+    sg.rotation.y = sYaw;
+    cemGroup.add(sg);
+
+    const body = new THREE.Mesh(createBoxGeoUV(sw, sh + 0.46, sd, 2.0), materials.c27TombPlaster);
+    body.position.set(0, (sh - 0.46) * 0.5, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    sg.add(body);
+
+    const niche = addArchedNicheAssembly(sg, 0.62, 0.40, materials, materials.belfryDark, true);
+    niche.position.set(0, 0.18, sd * 0.5 + 0.01);
+    // Small ogee gable finial crest on front
+    const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.10, 10), materials.c27TombGreyStone);
+    crest.rotation.x = Math.PI * 0.5;
+    crest.position.set(0, sh + 0.26, sd * 0.5 + 0.08);
+    sg.add(crest);
+
+    addFlowerBouquet(sg, -0.14, 0.18, sd * 0.5 + 0.11, 2762, materials, 0.85, false);
+    addFlowerBouquet(sg, 0.06, sh + 0.30, 0.0, 2763, materials, 1.05, true);
+
+    // Flat weathered grey stone ground slab extending forward into grass
+    const slab = new THREE.Mesh(createBoxGeoUV(0.95, 0.26, 1.45, 1.8), materials.c27TombGreyStone);
+    slab.position.set(0, -0.06, sd * 0.5 + 0.72);
+    slab.receiveShadow = true;
+    sg.add(slab);
+
+    addTombGableTri(sg, sd, sh, 0.28, -sw * 0.5 + 0.04, materials.c27TombPlaster);
+    addTombGableTri(sg, sd, sh, 0.28, sw * 0.5 - 0.04, materials.c27TombPlaster);
+    addPitchedTombRoof(sg, sw, sd, sh, 0.28, 0.14, 0.15, materials.c27TombTileRoof, darkRidgeMat, 1.2, 0.9);
+    registerOrientedBoxCollision(collisionPolys, buildingId, sx, sz, 1.20, 1.08, sYaw);
+  }
+
+  // 4E. Two Low Gabled Ground Crypts (corrugated grey tile lid a dos aguas)
+  const addGroundCrypt = (cx, cz, yaw, len, wid, baseH, ridgeH) => {
+    const cy = getElevation(cx, cz);
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.rotation.y = yaw;
+    cemGroup.add(cg);
+
+    const buried = 0.45;
+    const base = new THREE.Mesh(createBoxGeoUV(len, baseH + buried, wid, 2.0), materials.c27TombPlaster);
+    base.position.set(0, (baseH - buried) * 0.5, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    cg.add(base);
+
+    addTombGableTri(cg, wid, baseH, ridgeH, -len * 0.5 + 0.04, materials.c27TombPlaster);
+    addTombGableTri(cg, wid, baseH, ridgeH, len * 0.5 - 0.04, materials.c27TombPlaster);
+    addPitchedTombRoof(cg, len, wid, baseH, ridgeH, 0.08, 0.10, materials.c27TombTileRoof, darkRidgeMat, 1.3, 0.9);
+    registerOrientedBoxCollision(collisionPolys, buildingId, cx, cz, len + 0.03, wid + 0.03, yaw);
+  };
+  addGroundCrypt(18.65, -92.15, 1.22, 1.75, 0.96, 0.54, 0.40);
+  addGroundCrypt(25.55, -91.85, -1.04, 1.62, 0.92, 0.50, 0.36);
+
+  // 4F. Three Tall Pale-White Stone Cross Monuments (incl. paired twin cross of image_3/image_4)
+  const addWhiteStoneCross = (cx, cz, yaw, { paired = false, withSlab = false, flowerSeed = 2770 }) => {
+    const cy = getElevation(cx, cz);
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.rotation.y = yaw;
+    cemGroup.add(cg);
+
+    const buildOneCross = (offX, tiltZ) => {
+      const one = new THREE.Group();
+      one.position.set(offX, 0, 0);
+      one.rotation.z = tiltZ;
+
+      const lowPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.36), materials.c27TombWhiteStone);
+      lowPlinth.position.set(0, -0.04, 0); // -0.38..+0.30
+      lowPlinth.castShadow = true;
+      lowPlinth.receiveShadow = true;
+      one.add(lowPlinth);
+
+      const upPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.24), materials.c27TombWhiteStone);
+      upPlinth.position.set(0, 0.46, 0); // +0.30..+0.62
+      upPlinth.castShadow = true;
+      upPlinth.receiveShadow = true;
+      one.add(upPlinth);
+
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.02), materials.c27TombMarblePlaque);
+      plaque.position.set(0, 0.45, 0.125);
+      one.add(plaque);
+
+      const vShaft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.11), materials.c27TombWhiteStone);
+      vShaft.position.set(0, 1.095, 0);
+      vShaft.castShadow = true;
+      vShaft.receiveShadow = true;
+      one.add(vShaft);
+
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.13, 0.11), materials.c27TombWhiteStone);
+      hBar.position.set(0, 1.28, 0);
+      hBar.castShadow = true;
+      hBar.receiveShadow = true;
+      one.add(hBar);
+
+      cg.add(one);
+    };
+
+    buildOneCross(0, 0);
+    if (paired) buildOneCross(0.22, -0.045);
+
+    if (withSlab) {
+      const slab = new THREE.Mesh(createBoxGeoUV(0.72, 0.24, 1.65, 1.8), materials.c27TombGreyStone);
+      slab.position.set(0.06, -0.03, 0.96); // buried -0.15, rising +0.09
+      slab.castShadow = true;
+      slab.receiveShadow = true;
+      cg.add(slab);
+    }
+
+    addFlowerBouquet(cg, -0.16, 0.06, 0.28, flowerSeed, materials, 1.08, false);
+    if (paired) {
+      addFlowerBouquet(cg, 0.22, 0.96, 0.10, flowerSeed + 7, materials, 0.72, false);
+    }
+  };
+  addWhiteStoneCross(20.55, -93.85, Math.PI + 0.30, { paired: true, withSlab: true, flowerSeed: 2771 });
+  addWhiteStoneCross(25.05, -89.45, Math.PI - 0.14, { paired: false, withSlab: false, flowerSeed: 2772 });
+  addWhiteStoneCross(23.80, -94.30, -1.04, { paired: false, withSlab: true, flowerSeed: 2773 });
+
+  // 4G. Three Rounded-Top Grey Stone Headstones (Lápidas con Medallón)
+  const addRoundedHeadstone = (hx, hz, yaw, flowerSeed) => {
+    const hy = getElevation(hx, hz);
+    const hg = new THREE.Group();
+    hg.position.set(hx, hy, hz);
+    hg.rotation.y = yaw;
+    cemGroup.add(hg);
+
+    const base = new THREE.Mesh(createBoxGeoUV(0.72, 0.50, 0.26, 1.6), materials.c27TombGreyStone);
+    base.position.set(0, -0.13, 0); // -0.38..+0.12
+    base.castShadow = true;
+    base.receiveShadow = true;
+    hg.add(base);
+
+    const steleShape = new THREE.Shape();
+    steleShape.moveTo(-0.32, 0);
+    steleShape.lineTo(0.32, 0);
+    steleShape.lineTo(0.32, 0.62);
+    steleShape.quadraticCurveTo(0.32, 0.88, 0.0, 0.96);
+    steleShape.quadraticCurveTo(-0.32, 0.88, -0.32, 0.62);
+    steleShape.closePath();
+    const steleGeo = new THREE.ExtrudeGeometry(steleShape, { depth: 0.13, bevelEnabled: false, curveSegments: 14 });
+    const stele = new THREE.Mesh(steleGeo, materials.c27TombGreyStone);
+    stele.position.set(0, 0.10, -0.065);
+    stele.castShadow = true;
+    stele.receiveShadow = true;
+    hg.add(stele);
+
+    const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 12), materials.c27TombWhiteStone);
+    medallion.rotation.x = Math.PI * 0.5;
+    medallion.scale.set(0.86, 1.0, 1.06);
+    medallion.position.set(0, 0.72, 0.072);
+    hg.add(medallion);
+
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.025), materials.c27TombMarblePlaque);
+    plaque.position.set(0, 0.36, 0.068);
+    hg.add(plaque);
+
+    // Low rectangular stone grave curb framing grassy earth
+    const cw = 0.76;
+    const cd = 1.32;
+    const ch = 0.38;
+    const cy = -0.03; // -0.22..+0.16
+    const addCurb = (w, d, x, z) => {
+      const m = new THREE.Mesh(createBoxGeoUV(w, ch, d, 1.8), materials.c27TombGreyStone);
+      m.position.set(x, cy, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      hg.add(m);
+    };
+    addCurb(cw, 0.10, 0, cd);
+    addCurb(0.10, cd, -cw * 0.5 + 0.05, cd * 0.5);
+    addCurb(0.10, cd, cw * 0.5 - 0.05, cd * 0.5);
+
+    addFlowerBouquet(hg, 0.0, 0.94, 0.06, flowerSeed, materials, 0.88, false);
+  };
+  addRoundedHeadstone(26.10, -89.30, Math.PI - 0.16, 2781);
+  addRoundedHeadstone(22.55, -95.95, Math.PI + 0.22, 2782);
+  addRoundedHeadstone(20.40, -96.45, 1.22, 2783);
+
+  // 4H. Two Weathered Flush Ground Grave Slabs
+  const addFlatSlab = (sx, sz, yaw, w, d, flowerSeed) => {
+    const sy = getElevation(sx, sz);
+    const sg = new THREE.Group();
+    sg.position.set(sx, sy, sz);
+    sg.rotation.y = yaw;
+    cemGroup.add(sg);
+
+    const slab = new THREE.Mesh(createBoxGeoUV(w, 0.30, d, 1.8), materials.c27TombGreyStone);
+    slab.position.set(0, -0.07, 0); // -0.22..+0.08
+    slab.receiveShadow = true;
+    sg.add(slab);
+
+    const rim = new THREE.Mesh(createBoxGeoUV(w + 0.06, 0.04, d + 0.06, 1.8), materials.c27TombWhiteStone);
+    rim.position.set(0, 0.075, 0);
+    sg.add(rim);
+
+    addFlowerBouquet(sg, 0, 0.09, -d * 0.36, flowerSeed, materials, 0.82, true);
+  };
+  addFlatSlab(22.90, -93.10, Math.PI - 0.12, 0.74, 1.58, 2791);
+  addFlatSlab(21.45, -98.15, Math.PI + 0.20, 0.70, 1.46, 2792);
 }

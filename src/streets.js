@@ -1113,15 +1113,15 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // Churchyard SE/East approach forecourt (South of wallChurchApproach, meeting C-27 East porch & crossroads)
+  // Churchyard SE/East approach forecourt (trimmed cleanly along West cemetery wall & North gate)
   group.add(
     buildCoonsTerrainSheet(
       [[13.2, -101.8], [21.2, -104.8]],
-      [[13.5, -94.0], [24.5, -96.0]],
+      [[13.5, -94.0], [17.55, -93.05]],
       [[13.2, -101.8], [13.5, -94.0]],
-      [[21.2, -104.8], [24.5, -96.0]],
+      [[21.2, -104.8], [21.05, -101.00], [20.15, -100.25], [19.05, -97.15], [17.55, -93.05]],
       10,
-      8,
+      10,
       0.054,
       getElevation,
       plazaMat,
@@ -1233,10 +1233,10 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   group.add(
     buildStoneStreetRibbon(
       [
-        [22.5, -106.0, 2.8, 2.8],
-        [17.5, -101.0, 3.0, 3.0],
-        [15.2, -95.2, 3.0, 2.8],
-        [11.8, -87.8, 2.6, 2.6],
+        [22.5, -106.0, 2.5, 2.8],
+        [17.5, -101.0, 2.0, 3.0],
+        [15.2, -95.2, 2.0, 2.8],
+        [11.8, -87.8, 2.35, 2.6],
         [2.0, -85.6, 2.4, 2.4],
         [-6.5, -92.5, 2.4, 2.4],
         [-10.5, -99.5, 2.4, 2.4],
