@@ -378,6 +378,7 @@ export function createMaterialLibrary() {
     ...createC33Materials(),
     ...createC31C34Materials(),
     ...createC05Materials(),
+    ...createC18Materials(),
   };
 }
 
@@ -8909,6 +8910,473 @@ function createC05Materials() {
       side: THREE.DoubleSide,
       roughness: 0.55,
       metalness: 0.45,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural and garden textures for ruined house C-18
+ * (roofless white-plastered ruin with exposed warm stone, pink-terracotta pilasters/trims,
+ * rubble interior ground, lush front lawn, weathered wood, concrete planters, and purple irises).
+ */
+function createC18Materials() {
+  const rng = mulberry32(1801894);
+
+  // 1. Bespoke 1024x1024 diffuse + bump map for C-18 East ruined facade
+  // Mapped 1:1 to u in [0, 8.7106 m] (SE left -> NE right) and y in [17.40, 26.00 m]
+  const eastW = 8.7106;
+  const minY = 17.40;
+  const maxY = 26.00;
+  const spanY = maxY - minY;
+  const cw = 1024;
+  const ch = 1024;
+  const cx = (u) => (u / eastW) * cw;
+  const cy = (y) => (1 - (y - minY) / spanY) * ch;
+  const cu = (du) => (du / eastW) * cw;
+  const cv = (dy) => (dy / spanY) * ch;
+
+  const ec = makeCanvas(cw, ch);
+  const eb = makeCanvas(cw, ch);
+  const ectx = ec.getContext('2d');
+  const ebctx = eb.getContext('2d');
+
+  // Base bright weathered off-white/cream lime plaster
+  ectx.fillStyle = '#ede8dc';
+  ectx.fillRect(0, 0, cw, ch);
+  ebctx.fillStyle = '#c8c8c8'; // intact plaster sits proud
+  ebctx.fillRect(0, 0, cw, ch);
+
+  // Soft warm cream/ochre atmospheric variation across intact plaster
+  for (let i = 0; i < 65; i++) {
+    const px = rng() * cw;
+    const py = rng() * ch;
+    const r = 45 + rng() * 145;
+    const g = ectx.createRadialGradient(px, py, 6, px, py, r);
+    const tone = rng() > 0.45 ? 'rgba(222,213,196,0.28)' : 'rgba(246,243,235,0.32)';
+    g.addColorStop(0, tone);
+    g.addColorStop(1, 'rgba(237,232,220,0)');
+    ectx.fillStyle = g;
+    ectx.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  // Fine trowel stipple grain
+  for (let i = 0; i < 4200; i++) {
+    const px = rng() * cw;
+    const py = rng() * ch;
+    const a = 0.04 + rng() * 0.08;
+    ectx.fillStyle = rng() > 0.5 ? `rgba(255,252,244,${a})` : `rgba(148,136,118,${a})`;
+    ectx.fillRect(px, py, 1.5 + rng() * 2.5, 1.5 + rng() * 2.5);
+    const bv = rng() > 0.5 ? 210 + Math.floor(rng() * 30) : 178 + Math.floor(rng() * 28);
+    ebctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    ebctx.fillRect(px, py, 2, 2);
+  }
+
+  // Subtle pale terracotta-rose corner pilasters (SE left & NE right) with pedestal flare at base
+  const drawPilaster = (u0, u1, uBase0, uBase1) => {
+    const x0 = cx(u0);
+    const x1 = cx(u1);
+    const yTop = cy(25.85);
+    const yFlare = cy(19.80);
+    const yBot = cy(17.40);
+    const bx0 = cx(uBase0);
+    const bx1 = cx(uBase1);
+
+    ectx.save();
+    ectx.beginPath();
+    ectx.moveTo(x0, yTop);
+    ectx.lineTo(x1, yTop);
+    ectx.lineTo(x1, yFlare);
+    ectx.lineTo(bx1, yFlare + 18);
+    ectx.lineTo(bx1, yBot);
+    ectx.lineTo(bx0, yBot);
+    ectx.lineTo(bx0, yFlare + 18);
+    ectx.lineTo(x0, yFlare);
+    ectx.closePath();
+    ectx.fillStyle = '#d8a293';
+    ectx.fill();
+    ectx.clip();
+    // Soft vertical mottling & weathered whitewash flaking over pilaster
+    for (let i = 0; i < 160; i++) {
+      const px = bx0 + rng() * (bx1 - bx0);
+      const py = yTop + rng() * (yBot - yTop);
+      ectx.fillStyle =
+        rng() > 0.52
+          ? `rgba(196,138,122,${0.18 + rng() * 0.25})`
+          : `rgba(238,230,218,${0.18 + rng() * 0.30})`;
+      ectx.beginPath();
+      ectx.ellipse(px, py, 8 + rng() * 22, 6 + rng() * 18, rng() * Math.PI, 0, Math.PI * 2);
+      ectx.fill();
+    }
+    ectx.restore();
+  };
+  drawPilaster(0.0, 0.64, 0.0, 0.80);
+  drawPilaster(8.08, 8.7106, 7.92, 8.7106);
+
+  // Subtle horizontal pink-ochre belt trace across floor line (faded under peeling stone)
+  ectx.fillStyle = 'rgba(206,158,142,0.22)';
+  ectx.fillRect(cx(0.6), cy(22.65), cu(7.5), cv(0.45));
+
+  // Faded terracotta-rose window surrounds (recercos) around the 4 main apertures
+  const drawWindowTrim = (u0, u1, yBot, yTop, archRise) => {
+    const padU = 0.17;
+    const padY = 0.16;
+    const lx = cx(u0 - padU);
+    const rx = cx(u1 + padU);
+    const by = cy(yBot - padY * 0.55);
+    const ty = cy(yTop + padY);
+    const shoulderY = cy(yTop - archRise);
+    ectx.save();
+    ectx.beginPath();
+    ectx.moveTo(lx, by);
+    ectx.lineTo(lx, shoulderY);
+    if (archRise > 0.04) {
+      ectx.quadraticCurveTo(cx((u0 + u1) * 0.5), ty - cv(archRise * 0.85), rx, shoulderY);
+    } else {
+      ectx.lineTo(rx, ty);
+    }
+    ectx.lineTo(rx, by);
+    ectx.closePath();
+    ectx.fillStyle = '#cf9988';
+    ectx.fill();
+    ectx.clip();
+    // Soft peeling mortar & cream streaks inside trim band
+    for (let i = 0; i < 60; i++) {
+      ectx.fillStyle =
+        rng() > 0.5 ? 'rgba(235,226,210,0.26)' : 'rgba(176,118,100,0.26)';
+      ectx.beginPath();
+      ectx.ellipse(lx + rng() * (rx - lx), ty + rng() * (by - ty), 6 + rng() * 14, 5 + rng() * 14, 0, 0, Math.PI * 2);
+      ectx.fill();
+    }
+    ectx.restore();
+
+    // Slightly darker arch voussoir keystone accent along the top of the segmental arch
+    ectx.save();
+    ectx.strokeStyle = 'rgba(148,96,80,0.42)';
+    ectx.lineWidth = 4;
+    ectx.beginPath();
+    ectx.moveTo(cx(u0 - 0.12), cy(yTop - archRise * 0.8));
+    ectx.quadraticCurveTo(cx((u0 + u1) * 0.5), cy(yTop + archRise * 1.15), cx(u1 + 0.12), cy(yTop - archRise * 0.8));
+    ectx.stroke();
+    ectx.restore();
+  };
+  drawWindowTrim(2.02, 3.04, 22.85, 25.38, 0.08);
+  drawWindowTrim(5.22, 6.20, 22.78, 25.18, 0.07);
+  drawWindowTrim(2.02, 3.04, 20.02, 21.48, 0.16);
+  drawWindowTrim(5.22, 6.18, 19.98, 21.42, 0.15);
+
+  // Subtle pale square plaster repair patch outlined beside lower-right of upper-right opening
+  {
+    const px = cx(6.24);
+    const py = cy(23.68);
+    const pw = cu(0.86);
+    const ph = cv(1.02);
+    ectx.fillStyle = 'rgba(244,240,232,0.72)';
+    ectx.fillRect(px, py, pw, ph);
+    ectx.strokeStyle = 'rgba(142,132,118,0.52)';
+    ectx.lineWidth = 2.5;
+    ectx.strokeRect(px, py, pw, ph);
+  }
+
+  // Organic ragged peeling plaster patches exposing rough warm stone rubble & dusty mortar
+  const stoneShades = ['#b5a58d', '#9e8d75', '#877863', '#c4b49c', '#a9957a', '#7c7060'];
+  const drawRaggedBlob = (ctx, x, y, rx, ry, verts = 11) => {
+    ctx.beginPath();
+    for (let k = 0; k < verts; k++) {
+      const ang = (k / verts) * Math.PI * 2;
+      const jit = 0.62 + rng() * 0.68;
+      const px = x + Math.cos(ang) * rx * jit;
+      const py = y + Math.sin(ang) * ry * jit;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+  const drawPeeledPatch = (uCenter, yCenter, radU, radY, blobs = 5) => {
+    ectx.save();
+    ebctx.save();
+    // Pre-generate sub-blob offsets once so diffuse and bump match identically
+    const specs = [];
+    for (let b = 0; b < blobs; b++) {
+      const ang = (b / blobs) * Math.PI * 2 + rng() * 0.9;
+      const dist = b === 0 ? 0 : 0.28 + rng() * 0.48;
+      const bx = cx(uCenter) + Math.cos(ang) * cu(radU) * dist;
+      const by = cy(yCenter) + Math.sin(ang) * cv(radY) * dist;
+      const rx = cu(radU) * (0.36 + rng() * 0.36);
+      const ry = cv(radY) * (0.32 + rng() * 0.34);
+      specs.push({ bx, by, rx, ry });
+    }
+    const buildPath = (ctx) => {
+      ctx.beginPath();
+      for (const s of specs) {
+        const verts = 10;
+        for (let k = 0; k < verts; k++) {
+          const ang = (k / verts) * Math.PI * 2;
+          const jit = 0.66 + 0.34 * Math.sin(ang * 3 + s.bx * 0.1) + 0.24 * Math.cos(ang * 5 - s.by * 0.08);
+          const px = s.bx + Math.cos(ang) * s.rx * jit;
+          const py = s.by + Math.sin(ang) * s.ry * jit;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+    };
+    // Thin crusty shadow lip around peeling lime edge
+    buildPath(ectx);
+    ectx.fillStyle = 'rgba(138,124,104,0.38)';
+    ectx.fill();
+    // Clip and paint soft dusty exposed rubble masonry (low-contrast, sun-bleached)
+    buildPath(ectx);
+    ectx.clip();
+    ectx.fillStyle = '#c4b69e';
+    ectx.fillRect(cx(uCenter - radU * 1.5), cy(yCenter + radY * 1.5), cu(radU * 3.0), cv(radY * 3.0));
+    const xMin = cx(uCenter - radU * 1.5);
+    const xMax = cx(uCenter + radU * 1.5);
+    const yMin = cy(yCenter + radY * 1.5);
+    const yMax = cy(yCenter - radY * 1.5);
+    for (let sy = yMin; sy < yMax; sy += 13 + rng() * 10) {
+      let sx = xMin + (rng() - 0.5) * 18;
+      while (sx < xMax) {
+        const sw = 12 + rng() * 32;
+        const sh = 9 + rng() * 10;
+        ectx.fillStyle = stoneShades[Math.floor(rng() * stoneShades.length)];
+        drawRaggedBlob(ectx, sx + sw * 0.5, sy + sh * 0.5, sw * 0.52, sh * 0.52, 7);
+        ectx.fill();
+        sx += sw * 0.92;
+      }
+    }
+    // Translucent lime-dust & chalky mortar wash so peeled areas blend naturally
+    ectx.fillStyle = 'rgba(232,224,208,0.28)';
+    ectx.fillRect(xMin, yMin, xMax - xMin, yMax - yMin);
+    ectx.restore();
+
+    // Recessed bump depression for peeled patch
+    buildPath(ebctx);
+    ebctx.fillStyle = '#6c6c6c';
+    ebctx.fill();
+    ebctx.restore();
+  };
+
+  // Peeling patches matching image_2.png composition (horizontal floor belt, ragged top rim, scattered flakes)
+  drawPeeledPatch(0.95, 22.38, 0.78, 0.42, 5);
+  drawPeeledPatch(2.38, 22.30, 0.68, 0.36, 4);
+  drawPeeledPatch(3.85, 22.18, 0.85, 0.48, 6);
+  drawPeeledPatch(4.65, 22.52, 0.56, 0.40, 4);
+  drawPeeledPatch(5.85, 22.24, 0.72, 0.36, 4);
+  drawPeeledPatch(7.42, 22.55, 0.62, 0.34, 4);
+  // Weathering along broken upper wall crest (y > 24.7 m)
+  drawPeeledPatch(0.85, 25.35, 0.88, 0.46, 6);
+  drawPeeledPatch(1.88, 24.92, 0.55, 0.52, 5);
+  drawPeeledPatch(3.48, 25.18, 0.72, 0.50, 5);
+  drawPeeledPatch(4.55, 24.95, 0.68, 0.48, 5);
+  drawPeeledPatch(5.78, 25.18, 0.68, 0.38, 4);
+  drawPeeledPatch(6.88, 24.98, 0.65, 0.46, 5);
+  drawPeeledPatch(8.18, 24.90, 0.72, 0.52, 5);
+  // Subtle patches around upper openings & lower wall
+  drawPeeledPatch(1.42, 23.62, 0.42, 0.46, 4);
+  drawPeeledPatch(3.38, 23.42, 0.36, 0.42, 4);
+  drawPeeledPatch(4.92, 23.58, 0.36, 0.46, 4);
+  drawPeeledPatch(6.48, 24.22, 0.38, 0.34, 3);
+  drawPeeledPatch(3.72, 20.68, 0.38, 0.36, 3);
+  drawPeeledPatch(4.35, 19.72, 0.44, 0.38, 4);
+  drawPeeledPatch(1.12, 19.28, 0.46, 0.44, 4);
+  drawPeeledPatch(7.18, 19.65, 0.52, 0.42, 4);
+  drawPeeledPatch(6.72, 18.65, 0.62, 0.38, 5);
+  drawPeeledPatch(1.68, 18.35, 0.58, 0.34, 4);
+  // Scattered small flaky lime losses across intact plaster
+  for (let i = 0; i < 48; i++) {
+    drawPeeledPatch(0.35 + rng() * 8.0, 18.2 + rng() * 7.2, 0.09 + rng() * 0.19, 0.07 + rng() * 0.16, 2);
+  }
+
+  // Subtle green lichen/moss streaks & ground-contact dampness along base (y < 18.8 m)
+  const dampGrad = ectx.createLinearGradient(0, cy(19.0), 0, ch);
+  dampGrad.addColorStop(0, 'rgba(84,78,60,0)');
+  dampGrad.addColorStop(0.55, 'rgba(82,78,56,0.28)');
+  dampGrad.addColorStop(1, 'rgba(60,64,40,0.62)');
+  ectx.fillStyle = dampGrad;
+  ectx.fillRect(0, cy(19.0), cw, ch - cy(19.0));
+
+  for (let i = 0; i < 38; i++) {
+    const mx = rng() * cw;
+    const my = cy(18.9) + rng() * (ch - cy(18.9));
+    ectx.fillStyle = `rgba(88,108,52,${0.12 + rng() * 0.20})`;
+    ectx.beginPath();
+    ectx.ellipse(mx, my, 10 + rng() * 26, 6 + rng() * 14, 0, 0, Math.PI * 2);
+    ectx.fill();
+  }
+
+  const c18EastMap = new THREE.CanvasTexture(ec);
+  c18EastMap.colorSpace = THREE.SRGBColorSpace;
+  c18EastMap.anisotropy = 8;
+  const c18EastBump = new THREE.CanvasTexture(eb);
+  c18EastBump.anisotropy = 4;
+
+  // 2. Rough weathered Sobrarbe rubble masonry for sides, inner faces & window reveals
+  const c18StonePair = generateStonePair(
+    18021,
+    {
+      mortar: '#887c6c',
+      stones: [
+        [138, 125, 106],
+        [116, 105, 90],
+        [156, 142, 120],
+        [98, 92, 84],
+        [128, 112, 92],
+      ],
+    },
+    { rows: 16, gap: 3.2, ashlar: false }
+  );
+
+  // 3. Interior rocky rubble / debris ground (escombros: stone, mortar dust, broken red tiles)
+  const rbc = makeCanvas(512, 512);
+  const rbb = makeCanvas(512, 512);
+  const rbctx = rbc.getContext('2d');
+  const rbbctx = rbb.getContext('2d');
+  rbctx.fillStyle = '#6f6556';
+  rbctx.fillRect(0, 0, 512, 512);
+  rbbctx.fillStyle = '#404040';
+  rbbctx.fillRect(0, 0, 512, 512);
+  // Dusty mortar grit speckle
+  for (let i = 0; i < 4500; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const s = 1 + rng() * 3.5;
+    const v = 78 + Math.floor(rng() * 88);
+    rbctx.fillStyle = `rgb(${v + 12},${v + 5},${v - 8})`;
+    rbctx.fillRect(x, y, s, s);
+    rbbctx.fillStyle = `rgb(${v},${v},${v})`;
+    rbbctx.fillRect(x, y, s, s);
+  }
+  // Dense angular fallen limestone fragments & broken terracotta tile shards
+  const debPal = ['#9c9180', '#b4a895', '#786e60', '#5b5348', '#8d8272', '#a89a84'];
+  const tilePal = ['#9e5a3e', '#b26c4c', '#7f4b36'];
+  for (let i = 0; i < 240; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const rw = 8 + rng() * 26;
+    const rh = 6 + rng() * 18;
+    const rot = rng() * Math.PI;
+    const isTile = rng() > 0.84;
+    const col = isTile
+      ? tilePal[Math.floor(rng() * tilePal.length)]
+      : debPal[Math.floor(rng() * debPal.length)];
+    for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) {
+      if (x + ox < -40 || x + ox > 552 || y + oy < -40 || y + oy > 552) continue;
+      rbctx.save();
+      rbctx.translate(x + ox, y + oy);
+      rbctx.rotate(rot);
+      rbctx.fillStyle = 'rgba(28,24,18,0.45)';
+      rbctx.fillRect(-rw * 0.5 + 2, -rh * 0.5 + 2, rw, rh);
+      rbctx.fillStyle = col;
+      rbctx.fillRect(-rw * 0.5, -rh * 0.5, rw, rh);
+      rbctx.restore();
+
+      rbbctx.save();
+      rbbctx.translate(x + ox, y + oy);
+      rbbctx.rotate(rot);
+      const bv = Math.floor(155 + rng() * 88);
+      rbbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      rbbctx.fillRect(-rw * 0.5, -rh * 0.5, rw, rh);
+      rbbctx.restore();
+    }
+  }
+  const c18RubbleMap = configureRepeat(new THREE.CanvasTexture(rbc), true);
+  const c18RubbleBump = configureRepeat(new THREE.CanvasTexture(rbb), false);
+
+  // 4. Lush Pyrenean front lawn grass matching image_2.png
+  const lc = makeCanvas(512, 512);
+  const lctx = lc.getContext('2d');
+  lctx.fillStyle = '#4e6d2c';
+  lctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 85; i++) {
+    const lx = rng() * 512;
+    const ly = rng() * 512;
+    const lr = 24 + rng() * 68;
+    const lg = lctx.createRadialGradient(lx, ly, 4, lx, ly, lr);
+    lg.addColorStop(
+      0,
+      rng() > 0.45 ? 'rgba(105,137,56,0.34)' : 'rgba(56,82,32,0.36)'
+    );
+    lg.addColorStop(1, 'rgba(78,109,44,0)');
+    lctx.fillStyle = lg;
+    for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) {
+      lctx.fillRect(lx + ox - lr, ly + oy - lr, lr * 2, lr * 2);
+    }
+  }
+  for (let i = 0; i < 6500; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 512;
+    const rPick = rng();
+    lctx.fillStyle =
+      rPick > 0.65
+        ? 'rgba(116,148,62,0.42)'
+        : rPick > 0.25
+        ? 'rgba(62,92,36,0.40)'
+        : 'rgba(134,126,74,0.28)';
+    lctx.fillRect(gx, gy, 1.5 + rng() * 2.5, 3 + rng() * 5);
+  }
+  const c18LawnMap = configureRepeat(new THREE.CanvasTexture(lc), true);
+
+  return {
+    c18EastPlasterMat: new THREE.MeshStandardMaterial({
+      map: c18EastMap,
+      bumpMap: c18EastBump,
+      bumpScale: 0.14,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c18RuinStoneMat: new THREE.MeshStandardMaterial({
+      map: c18StonePair.map,
+      bumpMap: c18StonePair.bumpMap,
+      bumpScale: 0.16,
+      roughness: 0.96,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    }),
+    c18DarkCrestMat: new THREE.MeshStandardMaterial({
+      color: 0x3b3632,
+      roughness: 0.97,
+      metalness: 0.02,
+    }),
+    c18RubbleGroundMat: new THREE.MeshStandardMaterial({
+      map: c18RubbleMap,
+      bumpMap: c18RubbleBump,
+      bumpScale: 0.22,
+      roughness: 0.98,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    }),
+    c18GardenLawnMat: new THREE.MeshStandardMaterial({
+      map: c18LawnMap,
+      roughness: 0.95,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    }),
+    c18WeatheredWoodMat: new THREE.MeshStandardMaterial({
+      color: 0x675746,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c18ConcretePlanterMat: new THREE.MeshStandardMaterial({
+      color: 0xa9a59b,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c18IrisLeafMat: new THREE.MeshStandardMaterial({
+      color: 0x3b6327,
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+    }),
+    c18IrisPetalMat: new THREE.MeshStandardMaterial({
+      color: 0x5c3aa6,
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    }),
+    c18IrisPetalBrightMat: new THREE.MeshStandardMaterial({
+      color: 0x7c56cc,
+      roughness: 0.70,
+      side: THREE.DoubleSide,
     }),
   };
 }
