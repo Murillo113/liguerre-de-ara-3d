@@ -29,8 +29,10 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-25` | C/ Única, nº 10B | Modelada en 3D (hastial Este encalado con balcón de forja sobre ménsulas y pináculo, fachada Sur de piedra con mortero ocre, 4 huecos remetidos, antena UHF y tubo inoxidable) | [`src/houses/c25.js`](src/houses/c25.js) |
 | `C-26` | Casa en Afueras (*La Cabañera*) | Modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, pérgola, camino amurallado a ambos lados y crucero hacia la iglesia) | [`src/houses/c26.js`](src/houses/c26.js) |
 | `C-27` | Iglesia de la Asunción | Modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa y campanas, pórtico abovedado encalado, sacristía, contrafuertes y murete) | [`src/houses/c27.js`](src/houses/c27.js) |
+| `C-31` | Casa en Afueras | Modelada en 3D (mampostería oscura con piedras ocres, cubierta de teja árabe terracota, anejo delantero con contraventanas de madera miel, frontón triangular superior, terraza sur con banco y jardinera, velux y chimenea cilíndrica) | [`src/houses/c31.js`](src/houses/c31.js) |
 | `C-32` | Borda / Nave (C/ Única, nº 4A) | Modelada en 3D (mampostería gris-beige, hastial Norte a dos aguas con 6 huecos, balcón de forja, persianas marrones, chimenea *espantabrujas*, muro lateral y borda trasera) | [`src/houses/c32.js`](src/houses/c32.js) |
 | `C-33` | Borda / Nave (Afueras, nº 1) | Modelada en 3D (caliza miel, tejado claro crema-arena, balcones gemelos, puerta con vidrio lateral, *espantabrujas*, terraza plana Sur/Sureste de grava, patio empedrado, césped con vallas y gran nogal) | [`src/houses/c33.js`](src/houses/c33.js) |
+| `C-34` | Borda en Afueras | Modelada en 3D (piedra gris-ocre, cubierta de losa de pizarra envejecida a dos aguas y amplio portalón en arco de piedra) | [`src/houses/c34.js`](src/houses/c34.js) |
 | Resto (`C-07`, `C-09`, `C-11`…) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
 ## Controles

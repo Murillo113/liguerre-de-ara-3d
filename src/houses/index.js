@@ -18,8 +18,10 @@ import { buildHouseC24 } from './c24.js';
 import { buildHouseC25 } from './c25.js';
 import { buildHouseC26 } from './c26.js';
 import { buildHouseC27 } from './c27.js';
+import { buildHouseC31 } from './c31.js';
 import { buildHouseC32 } from './c32.js';
 import { buildHouseC33 } from './c33.js';
+import { buildHouseC34 } from './c34.js';
 
 /**
  * Registro central de casas modeladas a mano en 3D.
@@ -47,8 +49,10 @@ const CUSTOM_HOUSES = {
   'C-25': buildHouseC25,
   'C-26': buildHouseC26,
   'C-27': buildHouseC27,
+  'C-31': buildHouseC31,
   'C-32': buildHouseC32,
   'C-33': buildHouseC33,
+  'C-34': buildHouseC34,
 };
 
 export function hasCustomHouseModel(building) {
