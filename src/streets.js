@@ -364,7 +364,7 @@ function addDryStoneWall(group, pts, hStart, hEnd, thickness, buryDepth, wallMat
  * - Instanced decorative mid-bay double-C/S-scroll rings
  * - Subtle low concrete/stone ground footing ribbon & collision strips
  */
-function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat, collisionPolys) {
+function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat, collisionPolys, withScrolls = true, buildingId = 'ENT-FENCE') {
   const bayNodes = sampleCatmullRom(fencePts, 2.3);
   const railTopH = 1.06;
   const railBotH = 0.14;
@@ -438,23 +438,25 @@ function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat
     }
 
     // Double-C / S-scroll wrought-iron filigree ornament centered in each bay
-    const midX = (px + qx) * 0.5;
-    const midZ = (pz + qz) * 0.5;
-    const midY = (py + qy) * 0.5 + 0.56;
-    for (const sOff of [-0.052, 0.052]) {
-      const rx = midX + (dx / segLen) * sOff;
-      const rz = midZ + (dz / segLen) * sOff;
-      dummy.position.set(rx, midY + (sOff > 0 ? 0.04 : -0.04), rz);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      scrollMatrices.push(dummy.matrix.clone());
+    if (withScrolls) {
+      const midX = (px + qx) * 0.5;
+      const midZ = (pz + qz) * 0.5;
+      const midY = (py + qy) * 0.5 + 0.56;
+      for (const sOff of [-0.052, 0.052]) {
+        const rx = midX + (dx / segLen) * sOff;
+        const rz = midZ + (dz / segLen) * sOff;
+        dummy.position.set(rx, midY + (sOff > 0 ? 0.04 : -0.04), rz);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        scrollMatrices.push(dummy.matrix.clone());
+      }
     }
 
     // Thin collision strip (0.30 m wide)
     const cNx = (-dz / segLen) * 0.15;
     const cNz = (dx / segLen) * 0.15;
-    registerCollisionPoly(collisionPolys, 'ENT-FENCE', {
+    registerCollisionPoly(collisionPolys, buildingId, {
       exterior: [
         [px + cNx, pz + cNz],
         [qx + cNx, qz + cNz],
@@ -482,12 +484,227 @@ function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat
   picketInst.instanceMatrix.needsUpdate = true;
   group.add(picketInst);
 
-  // One InstancedMesh for all decorative bay scroll rings
-  const scrollGeo = new THREE.TorusGeometry(0.055, 0.009, 6, 12);
-  const scrollInst = new THREE.InstancedMesh(scrollGeo, fenceMat, scrollMatrices.length);
-  scrollMatrices.forEach((m, idx) => scrollInst.setMatrixAt(idx, m));
-  scrollInst.instanceMatrix.needsUpdate = true;
-  group.add(scrollInst);
+  // One InstancedMesh for all decorative bay scroll rings (when enabled)
+  if (scrollMatrices.length > 0) {
+    const scrollGeo = new THREE.TorusGeometry(0.055, 0.009, 6, 12);
+    const scrollInst = new THREE.InstancedMesh(scrollGeo, fenceMat, scrollMatrices.length);
+    scrollMatrices.forEach((m, idx) => scrollInst.setMatrixAt(idx, m));
+    scrollInst.instanceMatrix.needsUpdate = true;
+    group.add(scrollInst);
+  }
+}
+
+/**
+ * Adds a rustic round-post wooden garden fence (valla de madera) atop a low stone base wall,
+ * with sloped garden-side rails and a dark-green metal mailbox on the Northernmost post (image_4.png).
+ */
+function addWoodenPostFence(group, pts, wallTopH, getElevation, woodMat, collisionPolys) {
+  const railNodes = sampleCatmullRom(pts, 2.2);
+  const postMatrices = [];
+  const dummy = new THREE.Object3D();
+  const stakeGeo = new THREE.CylinderGeometry(0.042, 0.046, 0.94, 7);
+
+  for (let i = 0; i < railNodes.length - 1; i++) {
+    const [px, pz] = railNodes[i].vals;
+    const [qx, qz] = railNodes[i + 1].vals;
+    const py = getElevation(px, pz) + wallTopH;
+    const qy = getElevation(qx, qz) + wallTopH;
+    const dx = qx - px;
+    const dz = qz - pz;
+    const dy = qy - py;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.1) continue;
+
+    // Two sloped horizontal wooden rails tucked slightly on the garden (West/-X) side
+    const gNx = -dz / segLen;
+    const gNz = dx / segLen;
+    // Ensure offset points West (toward C-25 garden)
+    const sideSign = gNx < 0 ? 1 : -1;
+    const rOffX = gNx * sideSign * 0.06;
+    const rOffZ = gNz * sideSign * 0.06;
+    for (const rH of [0.24, 0.70]) {
+      const a = new THREE.Vector3(px + rOffX, py + rH, pz + rOffZ);
+      const b = new THREE.Vector3(qx + rOffX, qy + rH, qz + rOffZ);
+      const diff = new THREE.Vector3().subVectors(b, a);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(diff.length() + 0.04, 0.075, 0.04), woodMat);
+      rail.position.copy(a).addScaledVector(diff, 0.5);
+      rail.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), diff.normalize());
+      rail.castShadow = true;
+      group.add(rail);
+    }
+
+    // Round wooden stakes spaced ~0.18 m along the segment
+    const count = Math.max(2, Math.floor(segLen / 0.18));
+    for (let s = 0; s < count; s++) {
+      const f = s / count;
+      const sx = px + dx * f;
+      const sz = pz + dz * f;
+      const sy = py + dy * f;
+      dummy.position.set(sx, sy + 0.41, sz);
+      dummy.rotation.set(0, (i * 17 + s * 3) * 0.37, 0);
+      dummy.scale.set(1, 0.96 + ((i * 7 + s * 13) % 9) * 0.01, 1);
+      dummy.updateMatrix();
+      postMatrices.push(dummy.matrix.clone());
+    }
+
+    // Thin collision strip (already sits above dry-stone base, registered cleanly)
+    const cNx = (-dz / segLen) * 0.14;
+    const cNz = (dx / segLen) * 0.14;
+    registerCollisionPoly(collisionPolys, 'SOUTH-WOOD-FENCE', {
+      exterior: [
+        [px + cNx, pz + cNz],
+        [qx + cNx, qz + cNz],
+        [qx - cNx, qz - cNz],
+        [px - cNx, pz - cNz],
+      ],
+      holes: [],
+    });
+  }
+
+  // Final end stake + dark-green metal mailbox mounted on Northernmost post (image_4.png)
+  const [ex, ez] = railNodes[railNodes.length - 1].vals;
+  const ey = getElevation(ex, ez) + wallTopH;
+  dummy.position.set(ex, ey + 0.41, ez);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  postMatrices.push(dummy.matrix.clone());
+
+  const stakeInst = new THREE.InstancedMesh(stakeGeo, woodMat, postMatrices.length);
+  stakeInst.castShadow = true;
+  stakeInst.receiveShadow = true;
+  postMatrices.forEach((m, idx) => stakeInst.setMatrixAt(idx, m));
+  stakeInst.instanceMatrix.needsUpdate = true;
+  group.add(stakeInst);
+
+  const mbMat = new THREE.MeshStandardMaterial({ color: 0x224a2b, roughness: 0.52, metalness: 0.35 });
+  const mb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.30, 0.12), mbMat);
+  mb.position.set(ex + 0.09, ey + 0.66, ez);
+  mb.castShadow = true;
+  group.add(mb);
+}
+
+/**
+ * Adds a dark-green garden wire-mesh border fence with slender tubular posts.
+ */
+function addGreenWireFence(group, pts, getElevation, meshMat, postMat, collisionPolys) {
+  const nodes = sampleCatmullRom(pts, 1.8);
+  const fH = 1.05;
+  const postGeo = new THREE.CylinderGeometry(0.025, 0.028, 1.15, 6);
+  for (let i = 0; i < nodes.length; i++) {
+    const [px, pz] = nodes[i].vals;
+    const py = getElevation(px, pz);
+    const post = new THREE.Mesh(postGeo, postMat);
+    post.position.set(px, py + 0.575, pz);
+    post.castShadow = true;
+    group.add(post);
+    if (i === nodes.length - 1) break;
+
+    const [qx, qz] = nodes[i + 1].vals;
+    const qy = getElevation(qx, qz);
+    const segL = Math.hypot(qx - px, qz - pz);
+    if (segL < 0.08) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          px, py + 0.05, pz,
+          qx, qy + 0.05, qz,
+          qx, qy + fH, qz,
+          px, py + 0.05, pz,
+          qx, qy + fH, qz,
+          px, py + fH, pz,
+        ],
+        3
+      )
+    );
+    geo.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute([0, 0, segL / 1.5, 0, segL / 1.5, 1, 0, 0, segL / 1.5, 1, 0, 1], 2)
+    );
+    geo.computeVertexNormals();
+    group.add(new THREE.Mesh(geo, meshMat));
+
+    const cNx = (-(qz - pz) / segL) * 0.12;
+    const cNz = ((qx - px) / segL) * 0.12;
+    registerCollisionPoly(collisionPolys, 'SOUTH-MESH-FENCE', {
+      exterior: [
+        [px + cNx, pz + cNz],
+        [qx + cNx, qz + cNz],
+        [qx - cNx, qz - cNz],
+        [px - cNx, pz - cNz],
+      ],
+      holes: [],
+    });
+  }
+}
+
+/**
+ * Adds a classic black cast-iron village lamppost with tapered hexagonal glass lantern
+ * and a compact lush dark-green ivy mound draped around its base (image_3.png / image_4.png).
+ */
+function addClassicStreetlamp(group, x, z, getElevation) {
+  const gy = getElevation(x, z);
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1d2022, roughness: 0.48, metalness: 0.65 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f0e4,
+    emissive: 0xffe2a8,
+    emissiveIntensity: 0.25,
+    roughness: 0.25,
+  });
+  const lg = new THREE.Group();
+  lg.position.set(x, gy, z);
+  const basePed = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.14, 0.95, 8), ironMat);
+  basePed.position.y = 0.475;
+  basePed.castShadow = true;
+  lg.add(basePed);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.072, 2.65, 8), ironMat);
+  shaft.position.y = 2.25;
+  shaft.castShadow = true;
+  lg.add(shaft);
+  const globe = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.12, 0.36, 6), glassMat);
+  globe.position.y = 3.72;
+  lg.add(globe);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 6), ironMat);
+  cap.position.y = 3.98;
+  lg.add(cap);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), ironMat);
+  finial.position.y = 4.09;
+  lg.add(finial);
+
+  // Draped multi-tone dark-green ivy/shrub mound around lamppost base & right stone wall
+  const ivyMats = [
+    new THREE.MeshStandardMaterial({ color: 0x26481f, roughness: 0.94 }),
+    new THREE.MeshStandardMaterial({ color: 0x315927, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ color: 0x3f692e, roughness: 0.90 }),
+  ];
+  const ivySpecs = [
+    [-0.14, 0.34, 0.28, 0.36, 0],
+    [0.12, 0.38, -0.05, 0.38, 1],
+    [-0.08, 0.62, 0.14, 0.32, 2],
+    [0.22, 0.56, -0.34, 0.40, 0],
+    [0.05, 0.78, -0.45, 0.36, 1],
+    [0.26, 0.42, -0.68, 0.42, 0],
+    [0.18, 0.88, -0.78, 0.40, 2],
+    [0.02, 0.62, -0.96, 0.38, 1],
+    [0.34, 0.72, -1.06, 0.36, 0],
+    [-0.06, 0.42, -0.48, 0.32, 2],
+    [0.16, 1.04, -0.58, 0.29, 1],
+    [0.20, 0.30, 0.22, 0.30, 0],
+    [-0.10, 0.84, -0.18, 0.24, 2],
+    [0.26, 0.94, -0.92, 0.32, 0],
+  ];
+  const ivyGeo = new THREE.IcosahedronGeometry(1, 1);
+  for (const [ix, iy, iz, r, mIdx] of ivySpecs) {
+    const mound = new THREE.Mesh(ivyGeo, ivyMats[mIdx]);
+    mound.position.set(ix, iy, iz);
+    mound.scale.set(r * 1.08, r * 0.84, r * 1.16);
+    mound.castShadow = true;
+    mound.receiveShadow = true;
+    lg.add(mound);
+  }
+  group.add(lg);
 }
 
 /**
@@ -861,6 +1078,245 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
       streetMat,
       { vTile: 4.2 }
     )
+  );
+
+  // =========================================================================
+  // 4. SOUTHERN STONE APPROACH PATH (2D), C-25 WOODEN FENCE, WALLS & LAMPPOST
+  // =========================================================================
+  // 2D: Southern lane curving from far South past C-25 & C-16 up into Placeta de C-13
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-34.5, 92.8, 2.3, 2.3],
+        [-29.2, 89.2, 2.25, 2.25],
+        [-25.6, 85.2, 2.2, 2.2],
+        [-22.9, 80.8, 2.15, 2.15],
+        [-21.2, 76.0, 2.1, 2.1],
+        [-21.1, 70.6, 2.05, 2.05],
+        [-21.4, 65.0, 2.0, 2.05],
+        [-21.6, 59.5, 1.95, 2.0],
+        [-21.2, 53.5, 2.2, 2.3],
+        [-19.5, 47.0, 2.4, 2.2],
+        [-16.2, 41.0, 2.8, 2.0],
+        [-12.0, 36.5, 3.0, 2.6],
+      ],
+      getElevation,
+      streetMat
+    )
+  );
+
+  // Left (West) lateral boundary:
+  // 1) Low mossy dry-stone base + rustic peeled-pine wooden picket fence bordering C-25 garden
+  const southRubbleMat = new THREE.MeshStandardMaterial({
+    color: 0xa6a296,
+    map: materials.entranceDryStone.map,
+    bumpMap: materials.entranceDryStone.bumpMap,
+    bumpScale: 0.18,
+    roughness: 0.96,
+    metalness: 0.01,
+  });
+  const woodFenceMat = new THREE.MeshStandardMaterial({
+    map: materials.c16WoodFenceMat.map,
+    bumpMap: materials.c16WoodFenceMat.bumpMap,
+    bumpScale: 0.09,
+    roughness: 0.90,
+    metalness: 0.01,
+  });
+  const southWestWoodPts = [
+    [-31.2, 88.2],
+    [-27.8, 84.4],
+    [-25.1, 80.2],
+    [-23.6, 76.0],
+    [-23.3, 72.8],
+  ];
+  addDryStoneWall(
+    group,
+    southWestWoodPts,
+    0.50,
+    0.50,
+    0.42,
+    1.4,
+    southRubbleMat,
+    southRubbleMat,
+    getElevation,
+    collisionPolys,
+    'SOUTH-WALL-W1'
+  );
+  addWoodenPostFence(group, southWestWoodPts, 0.50, getElevation, woodFenceMat, collisionPolys);
+
+  // C-25 lush green lawn split into two non-overlapping convex Coons sheets at yOffset = 0.055:
+  // 1) South garden lawn (strictly East of C-25 at x=-35.28, hugging southWestWoodPts inland)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-35.2, 74.8], [-23.6, 74.8]],
+      [[-35.2, 88.2], [-31.35, 88.2]],
+      [[-35.2, 74.8], [-35.2, 88.2]],
+      [[-23.6, 74.8], [-23.75, 76.0], [-25.25, 80.2], [-27.95, 84.4], [-31.35, 88.2]],
+      14,
+      16,
+      0.055,
+      getElevation,
+      materials.entranceShortGrass,
+      4.5
+    )
+  );
+  // 2) North green-mesh lawn strip (strictly East of C-23 concrete yard ending at x=-29.80)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-29.75, 67.2], [-23.65, 67.2]],
+      [[-29.75, 74.9], [-23.6, 74.9]],
+      [[-29.75, 67.2], [-29.75, 74.9]],
+      [[-23.65, 67.2], [-23.45, 72.8], [-23.6, 74.9]],
+      8,
+      10,
+      0.055,
+      getElevation,
+      materials.entranceShortGrass,
+      4.5
+    )
+  );
+
+  // Garden flowering shrubs inside C-25 lawn + rustic stone barbecue (image_3.png / image_4.png)
+  const shrubMats = [
+    new THREE.MeshStandardMaterial({ color: 0x356127, roughness: 0.94 }),
+    new THREE.MeshStandardMaterial({ color: 0x457330, roughness: 0.92 }),
+  ];
+  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xc95f86, roughness: 0.88 });
+  const whiteBlossomMat = new THREE.MeshStandardMaterial({ color: 0xeae6dc, roughness: 0.88 });
+  const shrubPuffGeo = new THREE.IcosahedronGeometry(1, 1);
+  for (const [bx, bz, r, blossom] of [
+    [-25.6, 75.5, 0.62, pinkMat],
+    [-26.9, 78.6, 0.56, null],
+    [-28.8, 82.0, 0.60, whiteBlossomMat],
+    [-24.7, 72.1, 0.62, null],
+    [-24.4, 68.7, 0.52, whiteBlossomMat],
+    [-31.8, 76.2, 0.64, whiteBlossomMat],
+  ]) {
+    const by = getElevation(bx, bz);
+    for (const [ox, oy, oz, sr, mIdx] of [
+      [0, r * 0.60, 0, r, 0],
+      [r * 0.42, r * 0.46, -r * 0.25, r * 0.68, 1],
+      [-r * 0.36, r * 0.42, r * 0.28, r * 0.64, 1],
+      [r * 0.14, r * 0.92, r * 0.12, r * 0.54, 0],
+    ]) {
+      const puff = new THREE.Mesh(shrubPuffGeo, shrubMats[mIdx]);
+      puff.position.set(bx + ox, by + oy, bz + oz);
+      puff.scale.set(sr * 1.06, sr * 0.82, sr * 1.06);
+      puff.castShadow = true;
+      puff.receiveShadow = true;
+      group.add(puff);
+    }
+    if (blossom) {
+      for (const [fx, fy, fz, fr] of [
+        [r * 0.25, r * 0.98, -r * 0.12, r * 0.26],
+        [-r * 0.22, r * 0.86, r * 0.22, r * 0.20],
+      ]) {
+        const fl = new THREE.Mesh(shrubPuffGeo, blossom);
+        fl.position.set(bx + fx, by + fy, bz + fz);
+        fl.scale.setScalar(fr);
+        group.add(fl);
+      }
+    }
+  }
+  // Modest rustic stone garden barbecue (clear of C-23 wall ending at x=-30.50, z=74.67)
+  {
+    const bbqX = -28.6;
+    const bbqZ = 74.9;
+    const bbqY = getElevation(bbqX, bbqZ);
+    const bbq = new THREE.Group();
+    bbq.position.set(bbqX, bbqY, bbqZ);
+    bbq.rotation.y = 0.25;
+    const addBbqBox = (w, h, d, mat, ox, oy, oz) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(ox, oy, oz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      bbq.add(m);
+    };
+    const fireMat = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.95 });
+    addBbqBox(1.35, 0.88, 0.72, southRubbleMat, 0, 0.44, 0);
+    addBbqBox(1.44, 0.08, 0.80, footingMat, 0, 0.90, 0);
+    addBbqBox(0.24, 0.72, 0.68, southRubbleMat, -0.52, 1.30, 0);
+    addBbqBox(0.24, 0.72, 0.68, southRubbleMat, 0.52, 1.30, 0);
+    addBbqBox(0.84, 0.64, 0.14, fireMat, 0, 1.28, -0.24);
+    addBbqBox(0.90, 0.70, 0.70, southRubbleMat, 0, 1.98, 0);
+    addBbqBox(0.46, 0.85, 0.46, southRubbleMat, 0, 2.75, 0);
+    group.add(bbq);
+  }
+
+  // 2) Green wire-mesh garden border (image_3.png left)
+  const postGreenMat = new THREE.MeshStandardMaterial({ color: 0x224c28, roughness: 0.55, metalness: 0.35 });
+  addGreenWireFence(
+    group,
+    [
+      [-23.3, 72.8],
+      [-23.5, 67.2],
+    ],
+    getElevation,
+    materials.c16GreenMeshMat,
+    postGreenMat,
+    collisionPolys
+  );
+
+  // 3) Low rustic mossy dry-stone wall opposite C-16 (image.png left)
+  addDryStoneWall(
+    group,
+    [
+      [-23.5, 67.2],
+      [-23.5, 61.5],
+      [-23.4, 56.5],
+      [-23.0, 52.0],
+    ],
+    0.58,
+    0.54,
+    0.44,
+    1.5,
+    southRubbleMat,
+    southRubbleMat,
+    getElevation,
+    collisionPolys,
+    'SOUTH-WALL-W2'
+  );
+
+  // Right (East) lateral boundary:
+  // 1) Plain black wrought-iron guardrail aligned flush with PNOA road East edge (no scrolls)
+  addWroughtIronFence(
+    group,
+    [
+      [-27.4, 90.0],
+      [-23.5, 85.8],
+      [-20.8, 81.2],
+      [-19.2, 76.2],
+      [-19.3, 70.4],
+    ],
+    getElevation,
+    materials.fenceIronMat,
+    footingMat,
+    collisionPolys,
+    false,
+    'SOUTH-RAIL-E1'
+  );
+
+  // 2) Landmark black cast-iron streetlamp + ivy mound at (-19.35, 70.0)
+  addClassicStreetlamp(group, -19.35, 70.0, getElevation);
+
+  // 3) Low rustic mossy dry-stone wall connecting lamppost up to C-16 SW corner wall
+  addDryStoneWall(
+    group,
+    [
+      [-19.3, 70.4],
+      [-19.40, 66.5],
+      [-19.45, 62.95],
+    ],
+    0.62,
+    0.68,
+    0.44,
+    1.5,
+    southRubbleMat,
+    southRubbleMat,
+    getElevation,
+    collisionPolys,
+    'SOUTH-WALL-E1'
   );
 
   return { group };

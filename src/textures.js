@@ -372,6 +372,7 @@ export function createMaterialLibrary() {
     ...createVillageGroundMaterials(),
     ...createC08Materials(),
     ...createC23Materials(),
+    ...createC16Materials(),
   };
 }
 
@@ -6683,6 +6684,253 @@ function createC23Materials() {
       color: 0xb96843,
       roughness: 0.80,
       metalness: 0.02,
+    }),
+  };
+}
+
+/**
+ * Generates procedural materials for Casa C-16 (C/ Única, nº 14) and the Southern lane:
+ * warm weathered sandy-ochre plaster, unplastered exposed hollow red-terracotta brick
+ * balcony parapet, pale concrete, rust-brown iron, slatted roll-up blind, weathered
+ * peeled-pine round-post garden fence (C-25), and transparent green wire mesh.
+ */
+function createC16Materials() {
+  const rng = mulberry32(141894);
+  const sz = 512;
+
+  // 1. Warm weathered sandy-ochre rough-troweled plaster
+  const sc = makeCanvas(sz, sz);
+  const sb = makeCanvas(sz, sz);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#c7aa7c';
+  sctx.fillRect(0, 0, sz, sz);
+  sbctx.fillStyle = '#808080';
+  sbctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 75; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const r = 34 + rng() * 88;
+    const g = sctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    const tone = rng();
+    g.addColorStop(
+      0,
+      tone > 0.55
+        ? 'rgba(218, 194, 152, 0.16)'
+        : tone > 0.2
+        ? 'rgba(176, 146, 102, 0.15)'
+        : 'rgba(138, 118, 86, 0.12)'
+    );
+    g.addColorStop(1, 'rgba(199, 170, 124, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  // Organic soft troweled plaster mottling (soft radial gradients, no stripes or hard spots)
+  for (let i = 0; i < 65; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const r = 28 + rng() * 68;
+    const g = sctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    if (rng() > 0.5) {
+      g.addColorStop(0, `rgba(218, 196, 158, ${0.06 + rng() * 0.04})`);
+      g.addColorStop(1, 'rgba(218, 196, 158, 0)');
+    } else {
+      g.addColorStop(0, `rgba(148, 122, 86, ${0.06 + rng() * 0.04})`);
+      g.addColorStop(1, 'rgba(148, 122, 86, 0)');
+    }
+    sctx.fillStyle = g;
+    sctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 7000; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const gs = 1.0 + rng() * 1.9;
+    const a = 0.05 + rng() * 0.08;
+    sctx.fillStyle = rng() > 0.5 ? `rgba(232,212,174,${a})` : `rgba(128,104,70,${a})`;
+    sctx.fillRect(gx, gy, gs, gs);
+    const bv = rng() > 0.5 ? 140 + Math.floor(rng() * 32) : 96 + Math.floor(rng() * 28);
+    sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    sbctx.fillRect(gx, gy, gs, gs);
+  }
+  const c16SandyMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c16SandyBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 2. Unplastered weathered exposed hollow red-terracotta brick (balcony parapet)
+  const bc = makeCanvas(sz, sz);
+  const bb = makeCanvas(sz, sz);
+  const bctx = bc.getContext('2d');
+  const bbctx = bb.getContext('2d');
+  bctx.fillStyle = '#9e988e';
+  bctx.fillRect(0, 0, sz, sz);
+  bbctx.fillStyle = '#484848';
+  bbctx.fillRect(0, 0, sz, sz);
+  const brickPal = [
+    [156, 74, 56],
+    [138, 62, 48],
+    [168, 86, 64],
+    [122, 56, 44],
+  ];
+  const brRows = 12;
+  const brCols = 4;
+  const brRH = sz / brRows;
+  const brCW = sz / brCols;
+  for (let r = 0; r < brRows; r++) {
+    const off = (r % 2) * (brCW * 0.5);
+    for (let c = -1; c <= brCols; c++) {
+      const col = brickPal[Math.floor(rng() * brickPal.length)];
+      const sh = 0.88 + rng() * 0.22;
+      const rr = Math.min(255, Math.round(col[0] * sh));
+      const gg = Math.min(255, Math.round(col[1] * sh));
+      const bbv = Math.min(255, Math.round(col[2] * sh));
+      const bx = c * brCW + off + 4;
+      const by = r * brRH + 4;
+      const bw = brCW - 8;
+      const bh = brRH - 8;
+      bctx.fillStyle = `rgb(${rr},${gg},${bbv})`;
+      bctx.fillRect(bx, by, bw, bh);
+      // Hollow-brick horizontal scoring & occasional chipped mortar smudge
+      bctx.fillStyle = 'rgba(48, 22, 16, 0.28)';
+      bctx.fillRect(bx + 2, by + bh * 0.34, bw - 4, 2);
+      bctx.fillRect(bx + 2, by + bh * 0.68, bw - 4, 2);
+      if (rng() > 0.68) {
+        bctx.fillStyle = `rgba(176, 168, 152, ${0.28 + rng() * 0.26})`;
+        bctx.fillRect(bx + rng() * (bw * 0.5), by + rng() * (bh * 0.5), 16 + rng() * 28, 10 + rng() * 14);
+      }
+      const bv = Math.round(158 + rng() * 58);
+      bbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bbctx.fillRect(bx, by, bw, bh);
+    }
+  }
+  const c16BrickMap = configureRepeat(new THREE.CanvasTexture(bc), true);
+  const c16BrickBump = configureRepeat(new THREE.CanvasTexture(bb), false);
+
+  // 3. Horizontal slatted tan-wood persiana enrollable (balcony doorway)
+  const shc = makeCanvas(256, 256);
+  const shctx = shc.getContext('2d');
+  shctx.fillStyle = '#8b6f4a';
+  shctx.fillRect(0, 0, 256, 256);
+  for (let sy = 0; sy < 256; sy += 10) {
+    shctx.fillStyle = sy % 20 === 0 ? '#a98960' : '#9c7d56';
+    shctx.fillRect(0, sy, 256, 7);
+    shctx.fillStyle = '#4c3a25';
+    shctx.fillRect(0, sy + 7, 256, 3);
+  }
+  const c16ShutterTex = new THREE.CanvasTexture(shc);
+  c16ShutterTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 4. Weathered grey-brown peeled-pine rustic wood fence grain (C-25 garden)
+  const wc = makeCanvas(sz, sz);
+  const wb = makeCanvas(sz, sz);
+  const wctx = wc.getContext('2d');
+  const wbctx = wb.getContext('2d');
+  wctx.fillStyle = '#73624f';
+  wctx.fillRect(0, 0, sz, sz);
+  wbctx.fillStyle = '#808080';
+  wbctx.fillRect(0, 0, sz, sz);
+  for (let x = 0; x < sz; x += 2) {
+    const shade = (rng() - 0.5) * 32;
+    const r = Math.min(255, Math.max(0, Math.round(115 + shade)));
+    const g = Math.min(255, Math.max(0, Math.round(98 + shade * 0.92)));
+    const b = Math.min(255, Math.max(0, Math.round(79 + shade * 0.85)));
+    wctx.fillStyle = `rgb(${r},${g},${b})`;
+    wctx.fillRect(x, 0, 2, sz);
+    const bv = Math.min(255, Math.max(0, Math.round(128 + shade * 1.4)));
+    wbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    wbctx.fillRect(x, 0, 2, sz);
+  }
+  for (let i = 0; i < 45; i++) {
+    const kx = rng() * sz;
+    const ky = rng() * sz;
+    wctx.fillStyle = rng() > 0.45 ? 'rgba(54,44,34,0.36)' : 'rgba(156,144,126,0.20)';
+    wctx.beginPath();
+    wctx.ellipse(kx, ky, 4 + rng() * 6, 12 + rng() * 24, 0, 0, Math.PI * 2);
+    wctx.fill();
+  }
+  const c16WoodMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+  const c16WoodBump = configureRepeat(new THREE.CanvasTexture(wb), false);
+
+  // 5. Transparent diamond/grid dark-green garden wire mesh (image_3.png left border)
+  const gmc = makeCanvas(128, 128);
+  const gmctx = gmc.getContext('2d');
+  gmctx.clearRect(0, 0, 128, 128);
+  gmctx.strokeStyle = '#2d5e34';
+  gmctx.lineWidth = 4;
+  for (let i = -128; i <= 256; i += 24) {
+    gmctx.beginPath();
+    gmctx.moveTo(i, 0);
+    gmctx.lineTo(i + 128, 128);
+    gmctx.stroke();
+    gmctx.beginPath();
+    gmctx.moveTo(i + 128, 0);
+    gmctx.lineTo(i, 128);
+    gmctx.stroke();
+  }
+  const c16GreenMeshTex = configureRepeat(new THREE.CanvasTexture(gmc), true);
+  c16GreenMeshTex.repeat.set(3, 1.5);
+
+  // 6. Weathered concrete texture & bump map for C-16 SW dwarf wall, coping & curb
+  const ccSz = 256;
+  const cc = makeCanvas(ccSz, ccSz);
+  const cb = makeCanvas(ccSz, ccSz);
+  const cctx = cc.getContext('2d');
+  const cbctx = cb.getContext('2d');
+  cctx.fillStyle = '#9f9a90';
+  cctx.fillRect(0, 0, ccSz, ccSz);
+  cbctx.fillStyle = '#808080';
+  cbctx.fillRect(0, 0, ccSz, ccSz);
+  for (let i = 0; i < 40; i++) {
+    const cx = rng() * ccSz;
+    const cy = rng() * ccSz;
+    const r = 18 + rng() * 44;
+    const g = cctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    const dark = rng() > 0.45;
+    g.addColorStop(0, dark ? 'rgba(98, 94, 84, 0.16)' : 'rgba(182, 177, 166, 0.14)');
+    g.addColorStop(1, 'rgba(159, 154, 144, 0)');
+    cctx.fillStyle = g;
+    cctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 3200; i++) {
+    const gx = rng() * ccSz;
+    const gy = rng() * ccSz;
+    const gs = 1 + rng() * 1.6;
+    const a = 0.05 + rng() * 0.08;
+    cctx.fillStyle = rng() > 0.5 ? `rgba(210,206,196,${a})` : `rgba(82,78,70,${a})`;
+    cctx.fillRect(gx, gy, gs, gs);
+    const bv = rng() > 0.5 ? 142 + Math.floor(rng() * 34) : 92 + Math.floor(rng() * 32);
+    cbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    cbctx.fillRect(gx, gy, gs, gs);
+  }
+  const c16ConcreteMap = configureRepeat(new THREE.CanvasTexture(cc), true);
+  const c16ConcreteBump = configureRepeat(new THREE.CanvasTexture(cb), false);
+
+  return {
+    c16SandyPlaster: { map: c16SandyMap, bumpMap: c16SandyBump },
+    c16ExposedBrick: { map: c16BrickMap, bumpMap: c16BrickBump },
+    c16ConcreteMat: new THREE.MeshStandardMaterial({
+      map: c16ConcreteMap,
+      bumpMap: c16ConcreteBump,
+      bumpScale: 0.04,
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+    c16RustIronMat: new THREE.MeshStandardMaterial({
+      color: 0x6b412e,
+      roughness: 0.68,
+      metalness: 0.28,
+    }),
+    c16ShutterBlindMat: new THREE.MeshStandardMaterial({
+      map: c16ShutterTex,
+      roughness: 0.80,
+      metalness: 0.02,
+    }),
+    c16WoodFenceMat: { map: c16WoodMap, bumpMap: c16WoodBump },
+    c16GreenMeshMat: new THREE.MeshStandardMaterial({
+      map: c16GreenMeshTex,
+      alphaTest: 0.25,
+      transparent: true,
+      roughness: 0.6,
+      metalness: 0.25,
+      side: THREE.DoubleSide,
     }),
   };
 }

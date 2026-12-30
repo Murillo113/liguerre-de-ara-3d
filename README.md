@@ -21,6 +21,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-13` | C/ Única, nº 16 | Modelada en 3D (caliza luminosa, doble escalinata de sillería, balcones con ménsulas, buhardilla y pajar con escalera exterior) | [`src/houses/c13.js`](src/houses/c13.js) |
 | `C-14` | C/ Única, nº 21 | Modelada en 3D (piedra del Sobrarbe, portada con remates redondeados, banco en pendiente, *espantabrujas*, lado Norte sin cables con garaje abierto y coche, puente de madera, apartamentos Sur con terraza azul/Velux, jardín con hiedra y gran árbol) | [`src/houses/c14.js`](src/houses/c14.js) |
 | `C-15` | C/ Única, nº 4 (*Casa Tomás*) | Modelada en 3D (revoco blanco-marfil, zócalo salmón, porche con columnas, balcón corrido, cobertizo trasero con portón de madera y paso cubierto transitable) | [`src/houses/c15.js`](src/houses/c15.js) |
+| `C-16` | C/ Única, nº 14 | Modelada en 3D (revoco arenoso-ocre, porche con arco y escalera exterior de 7 peldaños, balcón volado de ladrillo visto con barandilla óxido, cubierta asimétrica con antena TV, murete y acceso Sur empedrado con valla de madera junto a `C-25`) | [`src/houses/c16.js`](src/houses/c16.js) |
 | `C-17` | Borda / Nave (C/ Única, nº 19) | Modelada en 3D (mampostería rústica con viga de madera, ventanuco, bloques de hormigón, cochera abierta con cubierta ondulada y coche azul, farol de forja, pared Norte ciega y murete con talud verde) | [`src/houses/c17.js`](src/houses/c17.js) |
 | `C-20` | C/ Única, nº 17 | Modelada en 3D (revoco blanco-crema, zócalo gris, terraza elevada Sur con barandilla metálica, persiana beige, canecillos, chimenea metálica, antena TV, ventanas profundas, farol Norte, portón en arco, árbol SE y empedrado de plaza) | [`src/houses/c20.js`](src/houses/c20.js) |
 | `C-23` | C/ Única, nº 10 (*Borda Diego*) | Modelada en 3D (garaje de piedra gris-ocre con cartel colgante, escalera exterior transitable de revoco crema, porche cubierto, ala de piedra dorada con chimenea, cancela de forja y jardín con pérgola) | [`src/houses/c23.js`](src/houses/c23.js) |
@@ -66,6 +67,7 @@ src/
     c13.js         # Casa C-13 (C/ Única, nº 16)
     c14.js         # Casa C-14 (C/ Única, nº 21)
     c15.js         # Casa C-15 (C/ Única, nº 4 — Casa Tomás)
+    c16.js         # Casa C-16 (C/ Única, nº 14 y acceso Sur junto a C-25)
     c17.js         # Borda C-17 (C/ Única, nº 19)
     c20.js         # Casa C-20 (C/ Única, nº 17)
     c23.js         # Casa C-23 (C/ Única, nº 10 — Borda Diego)
