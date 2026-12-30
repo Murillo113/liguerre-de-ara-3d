@@ -378,7 +378,7 @@ function addGroundedHedgeCluster(parent, u, baseY, v, count, spreadU, spreadV, m
  *   with visible hanging bronze bells, small North/West vents, and ~40° pyramidal losa cap
  * - Open whitewashed vaulted entry porch (pórtico) facing East with hipped losa roof & arched door
  * - NE lean-to side chapel, West gable arched wooden door + stone ramp + NW corner vestibule
- * - Low dry-stone churchyard wall (murete) & stone wayside cross (crucero) along SE lane
+ * - Low dry-stone churchyard wall (murete) along SE lane
  */
 export function buildHouseC27(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
   const wallsMap = new Map();
@@ -971,7 +971,7 @@ export function buildHouseC27(group, b, getElevation, materials, clickableMeshes
   addClimbingVinePanel(churchRoot, 13.62, 5.75, 14.70, 0.90, 2.45, Math.PI / 2, materials.c27IvyCard);
 
   // =========================================================================
-  // 6. LOW DRY-STONE CHURCHYARD WALL (MURETE) + WAYSIDE CROSS (CRUCERO)
+  // 6. LOW DRY-STONE CHURCHYARD WALL (MURETE)
   // =========================================================================
   const wallPts = [
     [0.0, -0.35],
@@ -1044,44 +1044,6 @@ export function buildHouseC27(group, b, getElevation, materials, clickableMeshes
     });
   }
 
-  // Iconic stone wayside cross (crucero) beside South-East road edge (image_2.png)
-  const crossU = 11.4;
-  const crossV = -1.6;
-  const crossG = gAt(crossU, crossV);
-  const crucero = new THREE.Group();
-  crucero.position.set(crossU, crossG, -crossV);
-  const pedGeo = new THREE.CylinderGeometry(0.24, 0.58, 0.90, 10);
-  const pedUv = pedGeo.attributes.uv;
-  for (let i = 0; i < pedUv.count; i++) pedUv.setXY(i, pedUv.getX(i) * 1.4, pedUv.getY(i) * 0.6);
-  pedUv.needsUpdate = true;
-  const ped = new THREE.Mesh(pedGeo, naveStoneMat);
-  ped.position.y = 0.23; // buried ~0.22 m into street grade
-  ped.castShadow = true;
-  ped.receiveShadow = true;
-  crucero.add(ped);
-  // Tapered octagonal rough-stone monolith shaft
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.145, 1.82, 8), materials.c27CutStone);
-  shaft.position.y = 0.68 + 0.91;
-  shaft.castShadow = true;
-  crucero.add(shaft);
-  const capCross = new THREE.Mesh(createBoxGeoUV(0.26, 0.10, 0.26, 1.2), materials.c27CutStone);
-  capCross.position.y = 2.52;
-  crucero.add(capCross);
-  // Slender wrought-iron cross with tiny diagonal corner struts
-  const ironV = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.80, 0.042), materials.iron);
-  ironV.position.y = 2.95;
-  crucero.add(ironV);
-  const ironH = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.042, 0.042), materials.iron);
-  ironH.position.y = 3.09;
-  crucero.add(ironH);
-  for (const sx of [-1, 1]) {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.022), materials.iron);
-    strut.position.set(sx * 0.065, 3.025, 0);
-    strut.rotation.z = sx * (Math.PI / 4);
-    crucero.add(strut);
-  }
-  churchRoot.add(crucero);
-
   // =========================================================================
   // 7. COLLISIONS & CLICKABLE FACES (walkable entry porch kept open!)
   // =========================================================================
@@ -1115,7 +1077,7 @@ export function buildHouseC27(group, b, getElevation, materials, clickableMeshes
     buildingMaxY: tCapTopY,
     lanternRefs: [],
     customStyleLabel:
-      'Iglesia de la Asunción modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa, pórtico abovedado encalado, contrafuertes y crucero)',
+      'Iglesia de la Asunción modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa, pórtico abovedado encalado, contrafuertes y murete)',
     customFocus: {
       x: 18.5,
       z: -84.0,

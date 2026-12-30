@@ -716,7 +716,7 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
   addYardTree(group, 64.8, -84.2, getElevation, 3.8, 0.28, 3.1, bgLeafMat, materials.c26TimberLintel, 2.7);
   addYardTree(group, 73.2, -79.8, getElevation, 3.2, 0.24, 2.7, bgLeafMat, materials.c26TimberLintel, 4.1);
 
-  // --- 6. WALKABLE FRONT STREET APRON, DRAINAGE GRATE & CURB MARKER ---
+  // --- 6. WALKABLE FRONT STREET APRON & CURB MARKER ---
   const apNX = 10;
   const apNZ = 6;
   const apVerts = [];
@@ -752,14 +752,6 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
   const apMesh = new THREE.Mesh(apGeo, apMat);
   apMesh.receiveShadow = true;
   group.add(apMesh);
-
-  // Dark iron slotted drainage trench grate along foreground edge of apron
-  const [drX, drZ] = toWorld(0.5, 6.25);
-  const drHold = new THREE.Group();
-  drHold.position.set(drX, getElevation(drX, drZ) + 0.06, drZ);
-  drHold.rotation.y = yawFront;
-  addBox(drHold, 3.8, 0.04, 0.36, materials.c26DrainGrate, 0, 0, 0, false, true);
-  group.add(drHold);
 
   // Low stone/timber curb marker with weathered yellow top edge on right bank
   const [cmX, cmZ] = [60.5, -67.2];
@@ -858,6 +850,121 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
   addPyreneanCopingWall(group, wallStreet2, 0.94, 0.44, wallDryStoneMat, wallCopingMat, getElevation, collisionPolys, b.id, true);
   addPyreneanCopingWall(group, wallChurchApproach, 0.94, 0.44, wallDryStoneMat, wallCopingMat, getElevation, collisionPolys, b.id, true);
 
+  // Continuous stone wall on the left (SW / South) side of the lane up to the church junction
+  const wallStreetLeft = [
+    [50.1, -63.8],
+    [49.8, -64.9],
+    [48.9, -66.1],
+    [46.1, -69.1],
+    [41.3, -74.8],
+    [35.9, -80.7],
+    [30.8, -86.3],
+    [28.5, -89.6],
+    [26.3, -93.0],
+    [24.3, -96.7],
+    [22.8, -99.8],
+  ];
+  addPyreneanCopingWall(group, wallStreetLeft, 0.94, 0.44, wallDryStoneMat, wallCopingMat, getElevation, collisionPolys, b.id, true);
+
+  // Low rustic ivy/shrub domes hugging the outer SW meadow side of wallStreetLeft before the crucero
+  const leftIvyRng = (seed) => {
+    const x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  for (let i = 3; i < 6; i++) {
+    const pA = wallStreetLeft[i];
+    const pB = wallStreetLeft[i + 1];
+    const dx = pB[0] - pA[0];
+    const dz = pB[1] - pA[1];
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.1) continue;
+    // Outward SW normal (toward meadow, away from road)
+    const outX = dz / segLen;
+    const outZ = -dx / segLen;
+    const clusters = Math.max(3, Math.round(segLen * 0.7));
+    for (let s = 0; s < clusters; s++) {
+      const t = (s + 0.5) / clusters;
+      const sx = pA[0] + dx * t + outX * 0.45;
+      const sz = pA[1] + dz * t + outZ * 0.45;
+      const sg = getElevation(sx, sz);
+      for (let k = 0; k < 2; k++) {
+        const seed = 2600 + i * 31 + s * 7 + k;
+        const r1 = leftIvyRng(seed);
+        const r2 = leftIvyRng(seed + 11);
+        const r3 = leftIvyRng(seed + 23);
+        const dome = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.32 + r1 * 0.22, 1),
+          (s + k) % 3 === 0 ? materials.c27IvyRust : materials.c27IvyGreen
+        );
+        dome.scale.set(1.18 + r2 * 0.4, 0.62 + r3 * 0.28, 0.85 + r1 * 0.25);
+        dome.position.set(
+          sx + (r2 - 0.5) * 0.45,
+          sg + 0.70 + r3 * 0.30,
+          sz + (r1 - 0.5) * 0.45
+        );
+        dome.rotation.set(r1 * 0.5, r2 * Math.PI, r3 * 0.5);
+        dome.castShadow = true;
+        dome.receiveShadow = true;
+        group.add(dome);
+      }
+    }
+  }
+
+  // Relocated stone wayside cross (crucero) halfway along the lane on the left (SW/South) side
+  const crossX = 30.45;
+  const crossZ = -88.10;
+  const crossG = getElevation(crossX, crossZ);
+  const crossPedMat = new THREE.MeshStandardMaterial({
+    map: materials.c27ChurchStone.map,
+    bumpMap: materials.c27ChurchStone.bumpMap,
+    bumpScale: 0.13,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const crucero = new THREE.Group();
+  crucero.position.set(crossX, crossG, crossZ);
+  crucero.rotation.y = Math.PI * 0.22;
+  const pedGeo = new THREE.CylinderGeometry(0.24, 0.58, 0.90, 10);
+  const pedUv = pedGeo.attributes.uv;
+  for (let i = 0; i < pedUv.count; i++) pedUv.setXY(i, pedUv.getX(i) * 1.4, pedUv.getY(i) * 0.6);
+  pedUv.needsUpdate = true;
+  const ped = new THREE.Mesh(pedGeo, crossPedMat);
+  ped.position.y = 0.23; // buried ~0.22 m into street grade
+  ped.castShadow = true;
+  ped.receiveShadow = true;
+  crucero.add(ped);
+  // Tapered octagonal rough-stone monolith shaft
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.145, 1.82, 8), materials.c27CutStone);
+  shaft.position.y = 0.68 + 0.91;
+  shaft.castShadow = true;
+  crucero.add(shaft);
+  const capCross = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.10, 0.26), materials.c27CutStone);
+  capCross.position.y = 2.52;
+  crucero.add(capCross);
+  // Slender wrought-iron cross with tiny diagonal corner struts
+  const ironV = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.80, 0.042), materials.iron);
+  ironV.position.y = 2.95;
+  crucero.add(ironV);
+  const ironH = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.042, 0.042), materials.iron);
+  ironH.position.y = 3.09;
+  crucero.add(ironH);
+  for (const sx of [-1, 1]) {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.022), materials.iron);
+    strut.position.set(sx * 0.065, 3.025, 0);
+    strut.rotation.z = sx * (Math.PI / 4);
+    crucero.add(strut);
+  }
+  group.add(crucero);
+  registerCollisionPoly(collisionPolys, b.id, {
+    exterior: [
+      [crossX - 0.42, crossZ - 0.42],
+      [crossX + 0.42, crossZ - 0.42],
+      [crossX + 0.42, crossZ + 0.42],
+      [crossX - 0.42, crossZ + 0.42],
+    ],
+    holes: [],
+  });
+
   // Square capped stone end pillar at C-26 West garden entrance
   const pilX = 50.66;
   const pilZ = -75.1;
@@ -877,6 +984,6 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
       pitch: 0.04,
     },
     customStyleLabel:
-      'Arquitectura real modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete y muro de piedra hasta la iglesia)',
+      'Arquitectura real modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, camino amurallado a ambos lados y crucero hacia la iglesia)',
   };
 }

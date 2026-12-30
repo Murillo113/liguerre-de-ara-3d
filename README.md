@@ -25,8 +25,8 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-20` | C/ Única, nº 17 | Modelada en 3D (revoco blanco-crema, zócalo gris, terraza elevada Sur con barandilla metálica, persiana beige, canecillos, chimenea metálica, antena TV, ventanas profundas, farol Norte, portón en arco, árbol SE y empedrado de plaza) | [`src/houses/c20.js`](src/houses/c20.js) |
 | `C-23` | C/ Única, nº 10 (*Borda Diego*) | Modelada en 3D (garaje de piedra gris-ocre con cartel colgante, escalera exterior transitable de revoco crema, porche cubierto, ala de piedra dorada con chimenea, cancela de forja y jardín con pérgola) | [`src/houses/c23.js`](src/houses/c23.js) |
 | `C-24` | Casa Rural / Local (C/ Única, nº 15) | Modelada en 3D (mampostería rústica, cubierta unificada, escalera exterior transitable de piedra y portada acristalada) | [`src/houses/c24.js`](src/houses/c24.js) |
-| `C-26` | Casa en Afueras (*La Cabañera*) | Modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, pérgola y muro de piedra hasta la iglesia) | [`src/houses/c26.js`](src/houses/c26.js) |
-| `C-27` | Iglesia de la Asunción | Modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa y campanas, pórtico abovedado encalado, sacristía, contrafuertes, murete y crucero) | [`src/houses/c27.js`](src/houses/c27.js) |
+| `C-26` | Casa en Afueras (*La Cabañera*) | Modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, pérgola, camino amurallado a ambos lados y crucero hacia la iglesia) | [`src/houses/c26.js`](src/houses/c26.js) |
+| `C-27` | Iglesia de la Asunción | Modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa y campanas, pórtico abovedado encalado, sacristía, contrafuertes y murete) | [`src/houses/c27.js`](src/houses/c27.js) |
 | Resto (`C-07`, `C-09`, `C-11`…) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
 ## Controles
