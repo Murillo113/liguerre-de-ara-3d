@@ -588,7 +588,12 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
 
     let actualSpeed = 0;
     if (isGroundMode) {
-      const refY = Math.max(state.currentGroundY, state.footY);
+      let refY = Math.max(state.currentGroundY, state.footY);
+      const stepDist = Math.hypot(state.pos.x - prevX, state.pos.z - prevZ);
+      if (stepDist > 0.25) {
+        const midY = getElevation((prevX + state.pos.x) * 0.5, (prevZ + state.pos.z) * 0.5, refY);
+        if (midY > refY) refY = midY;
+      }
       const groundY = getElevation(state.pos.x, state.pos.z, refY);
       state.currentGroundY = groundY;
       state.landImpact = Math.max(0, state.landImpact - safeDt * 5.2);

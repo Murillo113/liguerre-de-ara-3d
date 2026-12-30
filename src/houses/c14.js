@@ -2050,6 +2050,47 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       bh.add(bc);
       p6Dec.add(bh);
     }
+
+    // 10. Walkable surfaces for lower stone patio, both South staircases (s=0.19 & s=0.64), and upper terrace
+    const p6Pt = (u, d) => [sp2[0] + u * pux + d * snx, sp2[1] + u * puz + d * snz];
+    const patioTopY = patioY + 0.03;       // 9.55 (top of 0.12 m lower stone patio slab)
+    const deckTopY = porchDeckY + 0.08;    // 12.10 (top of 0.16 m upper terrace & landing slabs)
+    const dStairTop = 1.80;                // matches step k=0..10 tread tops within < 0.5 cm
+    const dStairBot = 3.43;                // front edge of bottom step meeting garden lawn
+    const stairBotY = 9.60;                // seamlessly below/flush with lawn terrainY (9.64–9.78)
+
+    // Lower stone patio deck under terrace (keeps feet on slab at East end where terrain dips to 9.34)
+    walkSurfaces.push(
+      makeWalkQuad(
+        [p6Pt(-0.05, -0.05), p6Pt(sLen + 0.05, -0.05), p6Pt(sLen + 0.05, 3.55), p6Pt(-0.05, 3.55)],
+        () => patioTopY
+      ),
+      // Full elevated upper terrace connecting both staircases and all upper balcony doors
+      makeWalkQuad(
+        [
+          p6Pt(0.015 * sLen, -0.05),
+          p6Pt(0.975 * sLen, -0.05),
+          p6Pt(0.975 * sLen, 1.92),
+          p6Pt(0.015 * sLen, 1.92),
+        ],
+        () => deckTopY
+      )
+    );
+
+    // Both exterior stone staircases (s=0.19 left, s=0.64 right/center)
+    for (const stS of [0.19, 0.64]) {
+      const stU = stS * sLen;
+      walkSurfaces.push(
+        makeWalkQuad(
+          [p6Pt(stU - 0.66, 1.72), p6Pt(stU + 0.66, 1.72), p6Pt(stU + 0.66, 3.68), p6Pt(stU - 0.66, 3.68)],
+          (wx, wz) => {
+            const dOut = (wx - sp2[0]) * snx + (wz - sp2[1]) * snz;
+            const t = Math.max(0, Math.min(1, (dStairBot - dOut) / (dStairBot - dStairTop)));
+            return stairBotY + t * (deckTopY - stairBotY);
+          }
+        )
+      );
+    }
   }
 
   // --- NORTH FACADE (ZERO ELECTRICAL CABLES / BOXES) ---
