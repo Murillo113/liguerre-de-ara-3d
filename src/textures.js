@@ -373,6 +373,7 @@ export function createMaterialLibrary() {
     ...createC08Materials(),
     ...createC23Materials(),
     ...createC16Materials(),
+    ...createC32Materials(),
   };
 }
 
@@ -7164,6 +7165,142 @@ function createC16Materials() {
       roughness: 0.6,
       metalness: 0.25,
       side: THREE.DoubleSide,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Borda / Casa C-32 (C/ Única, nº 4A):
+ * weathered pale grey-beige Sobrarbe limestone rubble, aged grey-ochre curved clay tiles,
+ * dark chocolate-brown horizontal-slat shutters, rough-hewn dark timber lintels, cut stone,
+ * lime-plastered espantabrujas chimney, zinc downspout, and verge cap tiles.
+ */
+function createC32Materials() {
+  const rng = mulberry32(320400);
+
+  // 1. Bright weathered pale grey-beige Sobrarbe limestone rubble masonry
+  const c32Stone = generateStonePair(
+    3204,
+    {
+      mortar: '#cec8ba',
+      stones: [
+        [198, 195, 186],
+        [214, 208, 194],
+        [228, 222, 208],
+        [176, 177, 171],
+        [190, 182, 166],
+        [162, 160, 152],
+      ],
+    },
+    { rows: 22, gap: 2.8, ashlar: false }
+  );
+
+  // 2. Aged grey-tan / muted ochre Pyrenean curved clay tiles (teja árabe envejecida)
+  const rc = makeCanvas(512, 512);
+  const rb = makeCanvas(512, 512);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#574e44';
+  rctx.fillRect(0, 0, 512, 512);
+  rbctx.fillStyle = '#404040';
+  rbctx.fillRect(0, 0, 512, 512);
+  const tileCols = 14;
+  const tileRows = 16;
+  const tw = 512 / tileCols;
+  const th = 512 / tileRows;
+  const palette = [
+    [124, 109, 92],  // #7c6d5c
+    [156, 135, 108], // #9c876c
+    [100, 89, 76],   // #64594c
+    [140, 120, 97],
+  ];
+  for (let r = 0; r < tileRows; r++) {
+    const ry = r * th;
+    for (let c = 0; c < tileCols; c++) {
+      const rx = c * tw + ((r % 2) * tw * 0.14);
+      const base = palette[Math.floor(rng() * palette.length)];
+      const tone = 0.86 + rng() * 0.28;
+      const rr = Math.min(255, Math.round(base[0] * tone));
+      const gg = Math.min(255, Math.round(base[1] * tone));
+      const bb = Math.min(255, Math.round(base[2] * tone));
+      const grad = rctx.createLinearGradient(rx, 0, rx + tw, 0);
+      grad.addColorStop(0, `rgb(${Math.round(rr * 0.62)},${Math.round(gg * 0.62)},${Math.round(bb * 0.62)})`);
+      grad.addColorStop(0.45, `rgb(${rr},${gg},${bb})`);
+      grad.addColorStop(0.85, `rgb(${Math.round(rr * 0.84)},${Math.round(gg * 0.84)},${Math.round(bb * 0.84)})`);
+      grad.addColorStop(1, `rgb(${Math.round(rr * 0.54)},${Math.round(gg * 0.54)},${Math.round(bb * 0.54)})`);
+      rctx.fillStyle = grad;
+      rctx.fillRect(rx, ry, tw - 1.5, th - 2);
+      if (rng() > 0.72) {
+        rctx.fillStyle = `rgba(104, 112, 82, ${0.14 + rng() * 0.18})`;
+        rctx.fillRect(rx + 2, ry + 2, tw * 0.58, th * 0.52);
+      }
+      if (rng() > 0.76) {
+        rctx.fillStyle = `rgba(68, 66, 62, ${0.20 + rng() * 0.22})`;
+        rctx.fillRect(rx + tw * 0.24, ry + 1, tw * 0.48, th * 0.72);
+      }
+      rctx.fillStyle = 'rgba(26, 20, 14, 0.48)';
+      rctx.fillRect(rx, ry + th - 2.6, tw, 2.6);
+
+      const bgrad = rbctx.createLinearGradient(rx, 0, rx + tw, 0);
+      bgrad.addColorStop(0, '#383838');
+      bgrad.addColorStop(0.5, '#d6d6d6');
+      bgrad.addColorStop(1, '#303030');
+      rbctx.fillStyle = bgrad;
+      rbctx.fillRect(rx, ry, tw - 1.5, th - 2);
+    }
+  }
+  const c32RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c32RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 3. Chocolate-brown horizontal-slat wooden roller blind / shutter (256x256)
+  const shc = makeCanvas(256, 256);
+  const shctx = shc.getContext('2d');
+  shctx.fillStyle = '#684333';
+  shctx.fillRect(0, 0, 256, 256);
+  for (let sy = 0; sy < 256; sy += 8) {
+    shctx.fillStyle = sy % 16 === 0 ? '#7a503d' : '#684333';
+    shctx.fillRect(0, sy, 256, 5.5);
+    shctx.fillStyle = '#331e15';
+    shctx.fillRect(0, sy + 5.5, 256, 2.5);
+    shctx.fillStyle = 'rgba(182, 134, 102, 0.18)';
+    shctx.fillRect(0, sy, 256, 1.2);
+  }
+  const c32ShutterTex = new THREE.CanvasTexture(shc);
+  c32ShutterTex.colorSpace = THREE.SRGBColorSpace;
+  c32ShutterTex.anisotropy = 4;
+
+  return {
+    c32Stone,
+    c32ClayRoof: { map: c32RoofMap, bumpMap: c32RoofBump },
+    c32ShutterBrown: new THREE.MeshStandardMaterial({
+      map: c32ShutterTex,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+    c32TimberLintel: new THREE.MeshStandardMaterial({
+      color: 0x3f352b,
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+    c32CutStone: new THREE.MeshStandardMaterial({
+      color: 0xbdb7aa,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c32ChimneyPlaster: new THREE.MeshStandardMaterial({
+      color: 0xc9c5bb,
+      roughness: 0.90,
+      metalness: 0.02,
+    }),
+    c32Downspout: new THREE.MeshStandardMaterial({
+      color: 0x8e969b,
+      roughness: 0.50,
+      metalness: 0.45,
+    }),
+    c32VergeTile: new THREE.MeshStandardMaterial({
+      color: 0x91775f,
+      roughness: 0.84,
+      metalness: 0.02,
     }),
   };
 }

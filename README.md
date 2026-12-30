@@ -28,6 +28,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-24` | Casa Rural / Local (C/ Única, nº 15) | Modelada en 3D (mampostería rústica, cubierta unificada, escalera exterior transitable de piedra y portada acristalada) | [`src/houses/c24.js`](src/houses/c24.js) |
 | `C-26` | Casa en Afueras (*La Cabañera*) | Modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, pérgola, camino amurallado a ambos lados y crucero hacia la iglesia) | [`src/houses/c26.js`](src/houses/c26.js) |
 | `C-27` | Iglesia de la Asunción | Modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa y campanas, pórtico abovedado encalado, sacristía, contrafuertes y murete) | [`src/houses/c27.js`](src/houses/c27.js) |
+| `C-32` | Borda / Nave (C/ Única, nº 4A) | Modelada en 3D (mampostería gris-beige, hastial Norte a dos aguas con 6 huecos, balcón de forja, persianas marrones, chimenea *espantabrujas*, muro lateral y borda trasera) | [`src/houses/c32.js`](src/houses/c32.js) |
 | Resto (`C-07`, `C-09`, `C-11`…) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
 ## Controles
@@ -74,6 +75,7 @@ src/
     c24.js         # Casa C-24 (C/ Única, nº 15)
     c26.js         # Casa C-26 (La Cabañera y muro hasta la iglesia)
     c27.js         # Iglesia de la Asunción (C-27)
+    c32.js         # Borda / Casa C-32 (C/ Única, nº 4A)
   buildings.js     # Generador general del Catastro y raycast por pared
   streets.js       # Calles empedradas, plazas y finca vallada de la entrada
   terrain.js       # Terreno real IGN (1 km detalle + 12 km Pirineo)
