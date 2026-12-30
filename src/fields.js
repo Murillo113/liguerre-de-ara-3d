@@ -222,9 +222,482 @@ function appendSlopedPrism(posArr, uvArr, pA, pB, botYA, botYB, topYA, topYB, wi
   }
 }
 
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeForageTex(seed, cfg) {
+  const rng = mulberry32(seed);
+  const sz = 512;
+  const c = document.createElement('canvas');
+  c.width = sz;
+  c.height = sz;
+  const ctx = c.getContext('2d');
+
+  // 1. Base tone
+  ctx.fillStyle = cfg.base;
+  ctx.fillRect(0, 0, sz, sz);
+
+  // 2. Subtle alternating horizontal mowing swaths (even count for seamless wrapping)
+  const swathCount = cfg.swaths ?? 12;
+  const swathH = sz / swathCount;
+  for (let i = 0; i < swathCount; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 252, 224, 0.065)' : 'rgba(22, 32, 12, 0.065)';
+    ctx.fillRect(0, i * swathH, sz, swathH);
+    ctx.fillStyle = 'rgba(255, 255, 235, 0.025)';
+    ctx.fillRect(0, i * swathH, sz, 2.5);
+  }
+
+  // 3. Seamless tile-wrapped organic pasture patches (richer yellowing on agostando shades)
+  const patchCount = cfg.patchCount ?? 95;
+  const minR = cfg.patchMinR ?? 22;
+  const maxR = cfg.patchMaxR ?? 64;
+  for (let i = 0; i < patchCount; i++) {
+    const px = rng() * sz;
+    const py = rng() * sz;
+    const rx = minR + rng() * (maxR - minR);
+    const ry = rx * (0.58 + rng() * 0.58);
+    const col = cfg.patches[Math.floor(rng() * cfg.patches.length)];
+    for (const ox of [-sz, 0, sz]) {
+      for (const oy of [-sz, 0, sz]) {
+        const cx = px + ox;
+        const cy = py + oy;
+        const mr = Math.max(rx, ry);
+        if (cx < -mr || cx > sz + mr || cy < -mr || cy > sz + mr) continue;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(rx / mr, ry / mr);
+        const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, mr);
+        grad.addColorStop(0, col);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, mr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // 4. Fine short multi-angle grass blade strokes for walking-height crispness
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3200; i++) {
+    const bx = rng() * sz;
+    const by = rng() * sz;
+    const ang = -Math.PI * 0.5 + (rng() - 0.5) * 1.5;
+    const len = 4 + rng() * 9.5;
+    ctx.strokeStyle = cfg.blades[Math.floor(rng() * cfg.blades.length)];
+    ctx.lineWidth = 0.8 + rng() * 1.0;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  // 5. Tiny subtle clover flowers or dry straw seedheads
+  for (let i = 0; i < 65; i++) {
+    const fx = rng() * sz;
+    const fy = rng() * sz;
+    ctx.fillStyle = cfg.specks[Math.floor(rng() * cfg.specks.length)];
+    ctx.beginPath();
+    ctx.arc(fx, fy, 1.1 + rng() * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+
+  return new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.96,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+}
+
+/**
+ * Generates 6 natural Pyrenean forage grass materials forming a realistic
+ * agricultural mosaic from lush greens to yellowing (agostándose) hay meadows.
+ */
+function createForageFieldMaterials() {
+  return {
+    forageLushDeep: makeForageTex(41001, {
+      base: '#446828',
+      swaths: 12,
+      patchCount: 95,
+      patches: ['rgba(53,85,30,0.34)', 'rgba(84,123,51,0.30)', 'rgba(46,74,26,0.28)'],
+      blades: ['#34521d', '#426425', '#50762e', '#5d8536', '#3c5d22'],
+      specks: ['#e8e4cc', '#d4c54e'],
+    }),
+    forageFreshSpring: makeForageTex(41002, {
+      base: '#5b8030',
+      swaths: 10,
+      patchCount: 95,
+      patches: ['rgba(74,110,37,0.32)', 'rgba(111,148,60,0.32)', 'rgba(128,160,64,0.24)'],
+      blades: ['#486924', '#587c2d', '#6b9138', '#799e41', '#4d7027'],
+      specks: ['#efe9c8', '#dfc948'],
+    }),
+    forageSoftOlive: makeForageTex(41003, {
+      base: '#61783c',
+      swaths: 12,
+      patchCount: 95,
+      patches: ['rgba(80,102,48,0.32)', 'rgba(120,142,76,0.30)', 'rgba(136,148,80,0.24)'],
+      blades: ['#4f6330', '#5f763a', '#708846', '#7f9550', '#556a34'],
+      specks: ['#e5dfb8', '#cbbd5e'],
+    }),
+    forageYellowingMix: makeForageTex(41004, {
+      base: '#688235',
+      swaths: 10,
+      patchCount: 140,
+      patchMinR: 26,
+      patchMaxR: 72,
+      patches: ['rgba(154,163,66,0.44)', 'rgba(180,174,82,0.42)', 'rgba(134,152,60,0.36)', 'rgba(78,109,41,0.38)'],
+      blades: ['#516f29', '#678235', '#8a983e', '#a9a74b', '#bab058', '#5c782f'],
+      specks: ['#dfd16c', '#cfc166'],
+    }),
+    forageSunAgostado: makeForageTex(41005, {
+      base: '#979447',
+      swaths: 12,
+      patchCount: 140,
+      patchMinR: 26,
+      patchMaxR: 74,
+      patches: ['rgba(185,171,88,0.46)', 'rgba(198,182,104,0.42)', 'rgba(110,130,56,0.42)', 'rgba(136,148,66,0.36)'],
+      blades: ['#74853b', '#8e9244', '#aba252', '#beae60', '#c8b86e', '#657933'],
+      specks: ['#d9ca7c', '#e6da95'],
+    }),
+    forageEmeraldClover: makeForageTex(41006, {
+      base: '#487033',
+      swaths: 12,
+      patchCount: 95,
+      patches: ['rgba(57,93,39,0.34)', 'rgba(93,133,65,0.30)', 'rgba(66,104,46,0.28)'],
+      blades: ['#385a26', '#466c30', '#56803c', '#648d46', '#3d612b'],
+      specks: ['#ece9d6', '#d8cb58'],
+    }),
+  };
+}
+
+function samplePolyline(pts, t) {
+  const ct = Math.max(0, Math.min(1, t));
+  if (pts.length === 1) return [pts[0][0], pts[0][1]];
+  const lens = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    lens.push(l);
+    total += l;
+  }
+  if (total < 1e-6) return [pts[0][0], pts[0][1]];
+  const target = ct * total;
+  let acc = 0;
+  for (let i = 0; i < lens.length; i++) {
+    if (acc + lens[i] >= target || i === lens.length - 1) {
+      const f = lens[i] > 1e-6 ? (target - acc) / lens[i] : 0;
+      return [
+        pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f,
+        pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f,
+      ];
+    }
+    acc += lens[i];
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
+}
+
+/**
+ * Terrain-conforming Coons patch with mowing-swath UVs rotated to match the
+ * parcel orientation (or a shared explicit angle) and guaranteed +Y normals.
+ */
+function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 14.0, uvAngle = null) {
+  const c00 = topPoly[0];
+  const c10 = topPoly[topPoly.length - 1];
+  const c01 = botPoly[0];
+  const c11 = botPoly[botPoly.length - 1];
+  const ang = uvAngle !== null ? uvAngle : Math.atan2(c10[1] - c00[1], c10[0] - c00[0]);
+  const cosA = Math.cos(ang);
+  const sinA = Math.sin(ang);
+
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let j = 0; j <= nz; j++) {
+    const v = j / nz;
+    const lv = samplePolyline(leftPoly, v);
+    const rv = samplePolyline(rightPoly, v);
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const tu = samplePolyline(topPoly, u);
+      const bu = samplePolyline(botPoly, u);
+      const x =
+        (1 - v) * tu[0] + v * bu[0] + (1 - u) * lv[0] + u * rv[0] -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+      const z =
+        (1 - v) * tu[1] + v * bu[1] + (1 - u) * lv[1] + u * rv[1] -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
+      verts.push(x, getElevation(x, z) + yOff, z);
+      uvs.push((x * cosA + z * sinA) / uvScale, (-x * sinA + z * cosA) / uvScale);
+    }
+  }
+
+  const stride = nx + 1;
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const i00 = j * stride + i;
+      const i10 = i00 + 1;
+      const i01 = i00 + stride;
+      const i11 = i01 + 1;
+      const ax = verts[i10 * 3] - verts[i00 * 3];
+      const az = verts[i10 * 3 + 2] - verts[i00 * 3 + 2];
+      const bx = verts[i01 * 3] - verts[i00 * 3];
+      const bz = verts[i01 * 3 + 2] - verts[i00 * 3 + 2];
+      const crossY = bz * ax - bx * az;
+      if (crossY >= 0) {
+        indices.push(i00, i01, i11, i00, i11, i10);
+      } else {
+        indices.push(i00, i11, i01, i00, i10, i11);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  return mesh;
+}
+
+/**
+ * 29 verified agricultural forage field parcels matching the dry-stone wall
+ * grid across NW/North/West/East Ligüerre de Ara (zero folds, yOff = 0.042).
+ */
+const FORAGE_FIELD_PARCELS = [
+  {
+    name: 'P01_CrescentInner', shade: 'forageLushDeep', nx: 14, nz: 12,
+    top: [[-42, -242], [-10, -232], [10, -235], [16, -239]],
+    bot: [[-48, -150], [-36, -138], [-18, -130]],
+    left: [[-42, -242], [-62, -234], [-84, -222], [-102, -206], [-102, -194], [-88, -180], [-70, -165], [-48, -150]],
+    right: [[16, -239], [25, -214], [32, -188], [22, -164], [4, -142], [-18, -130]],
+  },
+  {
+    name: 'P02a_UpperBand', shade: 'forageFreshSpring', nx: 14, nz: 12, uvAngle: 0.25,
+    top: [[-128, -228], [-114, -240], [-88, -252], [-60, -250], [-42, -242]],
+    bot: [[-142, -198], [-122, -202], [-102, -206], [-84, -222], [-62, -234], [-42, -242]],
+    left: [[-128, -228], [-132, -218], [-142, -198]],
+    right: [[-42, -242], [-42, -242]],
+  },
+  {
+    name: 'P02b_MidGreen', shade: 'forageFreshSpring', nx: 14, nz: 12, uvAngle: 0.25,
+    top: [[-142, -198], [-122, -202], [-102, -206], [-102, -194], [-88, -180], [-70, -165], [-48, -150]],
+    bot: [[-156, -174], [-144, -148], [-132, -136], [-118, -124], [-96, -122], [-78, -118], [-64, -114]],
+    left: [[-142, -198], [-156, -174]],
+    right: [[-48, -150], [-56, -132], [-64, -114]],
+  },
+  {
+    name: 'P03a_WedgeWN1', shade: 'forageEmeraldClover', nx: 10, nz: 10, uvAngle: -0.35,
+    top: [[-196, -172], [-168, -188], [-144, -206], [-128, -228]],
+    bot: [[-196, -172], [-156, -174], [-142, -198], [-132, -218], [-128, -228]],
+    left: [[-196, -172], [-196, -172]],
+    right: [[-128, -228], [-128, -228]],
+  },
+  {
+    name: 'P03_WestGreen', shade: 'forageEmeraldClover', nx: 14, nz: 12, uvAngle: -0.35,
+    top: [[-196, -172], [-156, -174], [-144, -148], [-132, -136], [-118, -124]],
+    bot: [[-222, -122], [-202, -90], [-178, -67], [-142, -44], [-137, -48]],
+    left: [[-196, -172], [-218, -148], [-222, -122]],
+    right: [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48]],
+  },
+  {
+    name: 'P04_BigCentralTan', shade: 'forageSunAgostado', nx: 14, nz: 12,
+    top: [[-118, -124], [-96, -122], [-74, -117]],
+    bot: [[-137, -48], [-134, -39], [-115, -27], [-92, -13]],
+    left: [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48]],
+    right: [[-74, -117], [-72, -96], [-69, -81], [-61, -76], [-66, -54], [-74, -36], [-84, -22], [-92, -13]],
+  },
+  {
+    name: 'P05_UpperEastTan', shade: 'forageYellowingMix', nx: 10, nz: 10,
+    top: [[-74, -117], [-64, -114], [-44, -109], [-26, -106], [-12, -102]],
+    bot: [[-69, -81], [-44, -76], [-22, -71], [-12, -68]],
+    left: [[-74, -117], [-72, -96], [-69, -81]],
+    right: [[-12, -102], [-7, -96], [-7, -78], [-12, -68]],
+  },
+  {
+    name: 'P06_MidEastTan', shade: 'forageSunAgostado', nx: 10, nz: 10,
+    top: [[-69, -81], [-44, -76], [-22, -71], [-8, -66]],
+    bot: [[-70, -46], [-50, -44], [-30, -42], [-16, -42]],
+    left: [[-69, -81], [-61, -76], [-66, -54], [-70, -46]],
+    right: [[-8, -66], [-12, -54], [-16, -42]],
+  },
+  {
+    name: 'P07_LowerEastMeadow', shade: 'forageYellowingMix', nx: 10, nz: 10,
+    top: [[-70, -46], [-50, -44], [-30, -42], [-16, -42]],
+    bot: [[-86, -18], [-66, -21], [-46, -22], [-28, -22]],
+    left: [[-70, -46], [-74, -36], [-84, -22], [-86, -18]],
+    right: [[-16, -42], [-22, -32], [-28, -22]],
+  },
+  {
+    name: 'P08_HuertosLeft', shade: 'forageSoftOlive', nx: 10, nz: 10,
+    top: [[-86, -18], [-66, -21], [-52, -22]],
+    bot: [[-92, -13], [-72, -1], [-56, 7]],
+    left: [[-86, -18], [-92, -13]],
+    right: [[-52, -22], [-56, 7]],
+  },
+  {
+    name: 'P09_HuertosRight', shade: 'forageLushDeep', nx: 10, nz: 10,
+    top: [[-52, -22], [-28, -22]],
+    bot: [[-56, 7], [-38, 10], [-24, 5]],
+    left: [[-52, -22], [-56, 7]],
+    right: [[-28, -22], [-24, 5]],
+  },
+  {
+    name: 'P10_NorthTriangle', shade: 'forageYellowingMix', nx: 10, nz: 10,
+    top: [[-48, -150], [-36, -138], [-18, -130]],
+    bot: [[-64, -114], [-44, -109], [-26, -106]],
+    left: [[-48, -150], [-56, -132], [-64, -114]],
+    right: [[-18, -130], [-22, -118], [-26, -106]],
+  },
+  {
+    name: 'P11_NETanField', shade: 'forageSunAgostado', nx: 10, nz: 10,
+    top: [[16, -239], [28, -249], [46, -264]],
+    bot: [[38, -174], [44, -186], [58, -212], [72, -238]],
+    left: [[16, -239], [25, -214], [34, -186], [38, -174]],
+    right: [[46, -264], [62, -250], [72, -238]],
+  },
+  {
+    name: 'P12_UpperNorthEast', shade: 'forageYellowingMix', nx: 14, nz: 12,
+    top: [[-80, -342], [-62, -334], [-34, -308], [0, -278], [26, -262], [46, -264]],
+    bot: [[-86, -252], [-60, -250], [-36, -242], [-10, -232], [10, -235], [28, -249], [46, -264]],
+    left: [[-80, -342], [-93, -330], [-86, -314], [-68, -296], [-82, -274], [-86, -252]],
+    right: [[46, -264], [46, -264]],
+  },
+  {
+    name: 'P13_UpperNorthCenter', shade: 'forageSoftOlive', nx: 14, nz: 12,
+    top: [[-192, -342], [-162, -340], [-132, -334], [-108, -342], [-80, -342]],
+    bot: [[-196, -172], [-168, -188], [-144, -206], [-128, -228], [-114, -240], [-86, -252]],
+    left: [[-192, -342], [-202, -318], [-200, -296], [-194, -268], [-212, -248], [-232, -226], [-204, -198], [-196, -172]],
+    right: [[-80, -342], [-93, -330], [-86, -314], [-68, -296], [-82, -274], [-86, -252]],
+  },
+  {
+    name: 'P14_FarNW_UpperGreen', shade: 'forageLushDeep', nx: 14, nz: 12,
+    top: [[-262, -354], [-226, -354], [-192, -342]],
+    bot: [[-278, -306], [-242, -274], [-212, -248], [-194, -268]],
+    left: [[-262, -354], [-270, -330], [-278, -306]],
+    right: [[-192, -342], [-202, -318], [-200, -296], [-194, -268]],
+  },
+  {
+    name: 'P15_FarNW_InnerRect', shade: 'forageFreshSpring', nx: 10, nz: 10,
+    top: [[-278, -306], [-242, -274]],
+    bot: [[-304, -264], [-286, -256], [-266, -248]],
+    left: [[-278, -306], [-292, -284], [-304, -264]],
+    right: [[-242, -274], [-266, -248]],
+  },
+  {
+    name: 'P16_FarNW_LowerC36', shade: 'forageYellowingMix', nx: 10, nz: 10,
+    top: [[-304, -264], [-266, -248], [-242, -274], [-212, -248]],
+    bot: [[-260, -204], [-232, -226], [-212, -248]],
+    left: [[-304, -264], [-298, -242], [-280, -220], [-260, -204]],
+    right: [[-212, -248], [-212, -248]],
+  },
+  {
+    name: 'P16b_NorthC36', shade: 'forageSoftOlive', nx: 10, nz: 10,
+    top: [[-260, -204], [-232, -226]],
+    bot: [[-246, -184], [-222, -198], [-204, -198]],
+    left: [[-260, -204], [-246, -184]],
+    right: [[-232, -226], [-204, -198]],
+  },
+  {
+    name: 'P17a_WestUpper', shade: 'forageEmeraldClover', nx: 10, nz: 10,
+    top: [[-376, -296], [-344, -286], [-318, -272]],
+    bot: [[-374, -242], [-346, -256], [-312, -262]],
+    left: [[-376, -296], [-374, -242]],
+    right: [[-318, -272], [-312, -262]],
+  },
+  {
+    name: 'P17b_WestLower', shade: 'forageSunAgostado', nx: 10, nz: 10,
+    top: [[-374, -242], [-346, -256], [-312, -262]],
+    bot: [[-346, -214], [-322, -196], [-296, -218]],
+    left: [[-374, -242], [-346, -214]],
+    right: [[-312, -262], [-308, -240], [-296, -218]],
+  },
+  {
+    name: 'P18_SWTriangularTan', shade: 'forageSunAgostado', nx: 10, nz: 10,
+    top: [[-252, -104], [-228, -114], [-208, -86], [-182, -62], [-148, -38]],
+    bot: [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-148, -38]],
+    left: [[-252, -104], [-260, -88]],
+    right: [[-148, -38], [-148, -38]],
+  },
+  {
+    name: 'P19_SWGreenWest', shade: 'forageFreshSpring', nx: 14, nz: 12,
+    top: [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-148, -32]],
+    bot: [[-260, -58], [-232, -38], [-198, -18], [-168, 4]],
+    left: [[-260, -88], [-260, -58]],
+    right: [[-148, -32], [-158, -14], [-168, 4]],
+  },
+  {
+    name: 'P20_SWGreenEast', shade: 'forageEmeraldClover', nx: 14, nz: 12,
+    top: [[-148, -32], [-126, -18], [-98, -2], [-78, 12], [-62, 16]],
+    bot: [[-168, 4], [-146, 20], [-124, 34], [-96, 35], [-62, 35]],
+    left: [[-148, -32], [-158, -14], [-168, 4]],
+    right: [[-62, 16], [-62, 35]],
+  },
+  {
+    name: 'P21_EastPasture', shade: 'forageYellowingMix', nx: 14, nz: 12,
+    top: [[112, -52], [126, -54], [138, -54]],
+    bot: [[84, 22], [104, 42], [134, 32], [156, 8]],
+    left: [[112, -52], [96, -30], [84, -18], [92, 0], [84, 22]],
+    right: [[138, -54], [156, -38], [170, -24], [156, 8]],
+  },
+  {
+    name: 'P22_NorthField1', shade: 'forageSoftOlive', nx: 10, nz: 10,
+    top: [[-8, -66], [10, -60.5], [25, -55.8], [39.8, -51.2]],
+    bot: [[-8, -51], [10, -48.5], [26, -45.5], [35.6, -43.2]],
+    left: [[-8, -66], [-8, -51]],
+    right: [[39.8, -51.2], [37.6, -47.2], [35.6, -43.2]],
+  },
+  {
+    name: 'P23_NorthField2', shade: 'forageFreshSpring', nx: 14, nz: 12,
+    top: [[-7, -80], [14, -82.5], [30.8, -86.3]],
+    bot: [[-8, -66], [10, -60.5], [25, -55.8], [39.8, -51.2]],
+    left: [[-7, -80], [-8, -66]],
+    right: [[30.8, -86.3], [35.9, -80.7], [41.3, -74.8], [46.1, -69.1], [50.1, -63.8], [47.1, -58.7], [44.8, -56.0], [39.8, -51.2]],
+  },
+  {
+    name: 'P24_TopCenterTan', shade: 'forageSunAgostado', nx: 14, nz: 12,
+    top: [[-224, -394], [-166, -394], [-98, -376]],
+    bot: [[-262, -354], [-226, -354], [-192, -342], [-162, -340], [-132, -334]],
+    left: [[-224, -394], [-244, -374], [-262, -354]],
+    right: [[-98, -376], [-114, -356], [-132, -334]],
+  },
+  {
+    name: 'P25_SWFarMeadow', shade: 'forageLushDeep', nx: 10, nz: 10,
+    top: [[-316, -116], [-284, -106], [-252, -104]],
+    bot: [[-326, -62], [-290, -58], [-260, -58]],
+    left: [[-316, -116], [-322, -88], [-326, -62]],
+    right: [[-252, -104], [-260, -88], [-260, -58]],
+  },
+];
+
 /**
  * Builds all 32 batched dry-stone forage field boundary walls (with jumpable
- * collisions) and 62 satellite-matched small leafy broadleaved hedgerow trees.
+ * collisions), 62 satellite-matched small leafy broadleaved hedgerow trees,
+ * 29 mosaic forage grass parcels (6 natural green & yellowing shades), and
+ * instanced 3D wild grass tufts along the walls and tree bases.
  */
 export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, collisionPolys) {
   const group = new THREE.Group();
@@ -404,6 +877,138 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
     if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
     group.add(trunkInst);
     group.add(crownInst);
+  }
+
+  // =========================================================================
+  // 3. 29 MOSAIC FORAGE GRASS PARCELS (6 green & yellowing/agostando shades)
+  // =========================================================================
+  const forageMats = createForageFieldMaterials();
+  const forageGroup = new THREE.Group();
+  forageGroup.name = 'forage_mosaic_grass';
+  for (const p of FORAGE_FIELD_PARCELS) {
+    const mat = forageMats[p.shade];
+    const patch = buildForageCoonsPatch(
+      p.top,
+      p.bot,
+      p.left,
+      p.right,
+      p.nx,
+      p.nz,
+      0.042,
+      getElevation,
+      mat,
+      14.0,
+      p.uvAngle ?? null
+    );
+    patch.name = p.name;
+    forageGroup.add(patch);
+  }
+  group.add(forageGroup);
+
+  // =========================================================================
+  // 4. SINGLE INSTANCEDMESH OF 3D WILD GRASS TUFTS ALONG WALLS & TREE BASES
+  // =========================================================================
+  if (materials.sanVicenteGrassTuft) {
+    const p1 = new THREE.PlaneGeometry(1, 1);
+    const p2 = new THREE.PlaneGeometry(1, 1);
+    p2.rotateY(Math.PI * 0.45);
+    const n1 = p1.toNonIndexed();
+    const n2 = p2.toNonIndexed();
+    const vCount = n1.attributes.position.count + n2.attributes.position.count;
+    const tPos = new Float32Array(vCount * 3);
+    const tNorm = new Float32Array(vCount * 3);
+    const tUv = new Float32Array(vCount * 2);
+    tPos.set(n1.attributes.position.array, 0);
+    tPos.set(n2.attributes.position.array, n1.attributes.position.array.length);
+    tNorm.set(n1.attributes.normal.array, 0);
+    tNorm.set(n2.attributes.normal.array, n1.attributes.normal.array.length);
+    tUv.set(n1.attributes.uv.array, 0);
+    tUv.set(n2.attributes.uv.array, n1.attributes.uv.array.length);
+    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+    tuftGeo.setAttribute('normal', new THREE.BufferAttribute(tNorm, 3));
+    tuftGeo.setAttribute('uv', new THREE.BufferAttribute(tUv, 2));
+
+    const tRng = mulberry32(419001);
+    const tufts = [];
+
+    // Along both sides of dry-stone field walls (spaced ~12–14 m)
+    for (const pts of FIELD_WALL_POLYLINES) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const pA = pts[i];
+        const pB = pts[i + 1];
+        const dx = pB[0] - pA[0];
+        const dz = pB[1] - pA[1];
+        const segLen = Math.hypot(dx, dz);
+        if (segLen < 4.0) continue;
+        const nx = dz / segLen;
+        const nz = -dx / segLen;
+        const count = Math.max(1, Math.round(segLen / 13.0));
+        for (let k = 0; k < count; k++) {
+          const t = (k + 0.18 + tRng() * 0.64) / count;
+          const bx = pA[0] + dx * t;
+          const bz = pA[1] + dz * t;
+          const side = tRng() > 0.5 ? 1 : -1;
+          const off = 0.46 + tRng() * 0.36;
+          const h = 0.26 + tRng() * 0.20;
+          const w = 0.58 + tRng() * 0.37;
+          const tx = bx + nx * side * off;
+          const tz = bz + nz * side * off;
+          tufts.push({
+            x: tx,
+            y: getElevation(tx, tz) + 0.04 + h * 0.38,
+            z: tz,
+            sx: w,
+            sy: h,
+            ry: tRng() * Math.PI * 2,
+            r: 0.72 + tRng() * 0.38,
+            g: 0.96 + tRng() * 0.20,
+            b: 0.45 + tRng() * 0.23,
+          });
+        }
+      }
+    }
+
+    // Clustered near bases of the 62 satellite-matched leafy hedgerow trees
+    for (const [fx, fz] of FIELD_LEAFY_TREES) {
+      const nNear = 2 + (tRng() > 0.6 ? 1 : 0);
+      for (let k = 0; k < nNear; k++) {
+        const ang = tRng() * Math.PI * 2;
+        const rad = 0.8 + tRng() * 1.0;
+        const tx = fx + Math.cos(ang) * rad;
+        const tz = fz + Math.sin(ang) * rad;
+        const h = 0.26 + tRng() * 0.20;
+        const w = 0.58 + tRng() * 0.37;
+        tufts.push({
+          x: tx,
+          y: getElevation(tx, tz) + 0.04 + h * 0.38,
+          z: tz,
+          sx: w,
+          sy: h,
+          ry: tRng() * Math.PI * 2,
+          r: 0.72 + tRng() * 0.38,
+          g: 0.96 + tRng() * 0.20,
+          b: 0.45 + tRng() * 0.23,
+        });
+      }
+    }
+
+    const tuftInst = new THREE.InstancedMesh(tuftGeo, materials.sanVicenteGrassTuft, tufts.length);
+    tuftInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    tufts.forEach((tf, idx) => {
+      dummy.position.set(tf.x, tf.y, tf.z);
+      dummy.rotation.set(0, tf.ry, 0);
+      dummy.scale.set(tf.sx, tf.sy, tf.sx);
+      dummy.updateMatrix();
+      tuftInst.setMatrixAt(idx, dummy.matrix);
+      color.setRGB(tf.r, tf.g, tf.b);
+      tuftInst.setColorAt(idx, color);
+    });
+    tuftInst.instanceMatrix.needsUpdate = true;
+    if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+    group.add(tuftInst);
   }
 
   return group;
