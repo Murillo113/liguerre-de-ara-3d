@@ -367,6 +367,7 @@ export function createMaterialLibrary() {
     ...createC03Materials(),
     ...createPlazaNorthMaterials(),
     ...createC26Materials(),
+    ...createC27Materials(),
   };
 }
 
@@ -3758,6 +3759,413 @@ function createC26Materials() {
     c26BlossomFoliage: new THREE.MeshStandardMaterial({
       map: c26BlossomTex,
       color: 0xede9e1,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+  };
+}
+
+/**
+ * Generates procedural materials for Iglesia de la Asunción (C-27):
+ * pale weathered Sobrarbe limestone/rubble masonry, semi-coursed tower ashlar/rubble,
+ * rough-hewn grey stone slab roofs (losa de piedra), matte dark charcoal standing-seam
+ * zinc/slate roof, whitewashed porch plaster, cream annex render, aged wood, bronze bell,
+ * and climbing ivy/foliage materials.
+ */
+function createC27Materials() {
+  const rng = mulberry32(271920);
+
+  // 1. Irregular Pyrenean mampostería rubble limestone (nave, porch exterior, buttresses, walls)
+  const sc = makeCanvas(512, 512);
+  const sb = makeCanvas(512, 512);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#b8b1a3';
+  sctx.fillRect(0, 0, 512, 512);
+  sbctx.fillStyle = '#505050';
+  sbctx.fillRect(0, 0, 512, 512);
+  const rubblePalette = [
+    [199, 191, 176], // #c7bfb0
+    [180, 172, 157], // #b4ac9d
+    [163, 157, 146], // #a39d92
+    [207, 198, 182], // #cfc6b6
+    [150, 145, 136], // #969188
+  ];
+  const drawRubbleStone = (x, y, w, h, rgb, shade, j1, j2, j3, j4) => {
+    const r = Math.max(0, Math.min(255, Math.round(rgb[0] * shade)));
+    const g = Math.max(0, Math.min(255, Math.round(rgb[1] * shade)));
+    const b = Math.max(0, Math.min(255, Math.round(rgb[2] * shade)));
+    const trace = (ctx) => {
+      ctx.beginPath();
+      ctx.moveTo(x + j1, y + j2);
+      ctx.lineTo(x + w - j3, y + j4 * 0.6);
+      ctx.lineTo(x + w + j2 * 0.4, y + h - j1 * 0.5);
+      ctx.lineTo(x + j4 * 0.5, y + h + j3 * 0.4);
+      ctx.closePath();
+    };
+    trace(sctx);
+    sctx.fillStyle = `rgb(${r},${g},${b})`;
+    sctx.fill();
+    // Subtle top sunlit bevel + lower shadow edge
+    sctx.strokeStyle = 'rgba(240, 234, 220, 0.16)';
+    sctx.lineWidth = 1.0;
+    sctx.stroke();
+    // Slight mineral grain inside stone
+    sctx.fillStyle = 'rgba(92, 86, 76, 0.10)';
+    sctx.fillRect(x + w * 0.18, y + h * 0.62, w * 0.58, Math.max(1.5, h * 0.24));
+
+    const bv = Math.max(125, Math.min(235, Math.round(165 + (shade - 1) * 140)));
+    trace(sbctx);
+    sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    sbctx.fill();
+  };
+  let curY = 0;
+  let courseIdx = 0;
+  while (curY < 512) {
+    const rem = 512 - curY;
+    const cH = rem < 28 ? rem : 15 + rng() * 11; // ~24-26 irregular courses
+    let cx = -18 + (courseIdx % 2) * 13 + (rng() - 0.5) * 8;
+    while (cx < 512) {
+      const gap = 2.0 + rng() * 2.2;
+      const isSmall = rng() < 0.28;
+      const sw = isSmall ? 14 + rng() * 16 : 26 + rng() * 34;
+      const rgb = rubblePalette[Math.floor(rng() * rubblePalette.length)];
+      const shade = 0.90 + rng() * 0.18;
+      const sh = Math.max(9, cH - gap);
+      const oy = (rng() - 0.5) * 2.2;
+      const j1 = (rng() - 0.5) * 2.4;
+      const j2 = (rng() - 0.5) * 2.2;
+      const j3 = (rng() - 0.5) * 2.4;
+      const j4 = (rng() - 0.5) * 2.2;
+      drawRubbleStone(cx, curY + oy, Math.max(8, sw - gap), sh, rgb, shade, j1, j2, j3, j4);
+      if (cx < 0) drawRubbleStone(cx + 512, curY + oy, Math.max(8, sw - gap), sh, rgb, shade, j1, j2, j3, j4);
+      if (cx + sw > 512) drawRubbleStone(cx - 512, curY + oy, Math.max(8, sw - gap), sh, rgb, shade, j1, j2, j3, j4);
+      cx += sw;
+    }
+    curY += cH;
+    courseIdx++;
+  }
+  // Faint lime mortar smears and vertical rain-weathering wash
+  for (let i = 0; i < 48; i++) {
+    const mx = rng() * 512;
+    const my = rng() * 512;
+    const mw = 18 + rng() * 46;
+    const mh = 8 + rng() * 28;
+    sctx.fillStyle = `rgba(196, 189, 174, ${0.06 + rng() * 0.11})`;
+    sctx.fillRect(mx, my, mw, mh);
+  }
+  for (let i = 0; i < 28; i++) {
+    const wx = rng() * 512;
+    const ww = 6 + rng() * 22;
+    const grad = sctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, `rgba(98, 94, 86, ${0.05 + rng() * 0.08})`);
+    grad.addColorStop(0.55, 'rgba(98, 94, 86, 0.01)');
+    grad.addColorStop(1, `rgba(88, 84, 72, ${0.05 + rng() * 0.07})`);
+    sctx.fillStyle = grad;
+    sctx.fillRect(wx, 0, ww, 512);
+  }
+  const c27ChurchStone = {
+    map: configureRepeat(new THREE.CanvasTexture(sc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(sb), false),
+  };
+
+  // 2. Semi-coursed weathered buff-grey Sobrarbe tower masonry (tighter 26 courses)
+  const c27TowerStone = generateStonePair(
+    272,
+    {
+      mortar: '#a69f92',
+      stones: [
+        [168, 160, 146],
+        [152, 147, 138],
+        [178, 170, 155],
+        [138, 135, 129],
+      ],
+    },
+    { rows: 26, gap: 2.2, ashlar: true }
+  );
+
+  // 3. Heavy rough-hewn overlapping grey Pyrenean stone slabs (losa de piedra)
+  const lc = makeCanvas(512, 512);
+  const lb = makeCanvas(512, 512);
+  const lctx = lc.getContext('2d');
+  const lbctx = lb.getContext('2d');
+  lctx.fillStyle = '#484947';
+  lctx.fillRect(0, 0, 512, 512);
+  lbctx.fillStyle = '#303030';
+  lbctx.fillRect(0, 0, 512, 512);
+  const losaRows = 13;
+  const lRowH = 512 / losaRows;
+  for (let r = 0; r < losaRows; r++) {
+    const ry = r * lRowH;
+    let x = -28 + (r % 2) * 24;
+    while (x < 540) {
+      const lw = 38 + rng() * 38;
+      const base = 104 + Math.floor(rng() * 44);
+      const warm = Math.floor(rng() * 14);
+      const cool = Math.floor(rng() * 10);
+      lctx.fillStyle = `rgb(${base + warm},${base + Math.floor(warm * 0.7)},${base + cool})`;
+      lctx.fillRect(x, ry, lw - 2.5, lRowH - 2.5);
+      lctx.fillStyle = 'rgba(240, 236, 224, 0.14)';
+      lctx.fillRect(x + 2, ry + 1, lw - 6, 3);
+      lctx.fillStyle = 'rgba(20, 22, 22, 0.55)';
+      lctx.fillRect(x, ry + lRowH - 4, lw - 1, 4);
+      if (rng() > 0.76) {
+        lctx.fillStyle = `rgba(116, 122, 74, ${0.18 + rng() * 0.2})`;
+        lctx.fillRect(x + 4 + rng() * 10, ry + 4 + rng() * 8, lw * 0.45, lRowH * 0.45);
+      }
+      lbctx.fillStyle = `rgb(${155 + Math.floor(rng() * 55)},${155 + Math.floor(rng() * 55)},${155 + Math.floor(rng() * 55)})`;
+      lbctx.fillRect(x, ry, lw - 3, lRowH - 4);
+      lbctx.fillStyle = '#181818';
+      lbctx.fillRect(x, ry + lRowH - 4, lw, 4);
+      x += lw;
+    }
+  }
+  const c27LosaMap = configureRepeat(new THREE.CanvasTexture(lc), true);
+  const c27LosaBump = configureRepeat(new THREE.CanvasTexture(lb), false);
+
+  // 4. Crisp matte dark charcoal standing-seam zinc/slate roof (restored South nave & annex)
+  const zc = makeCanvas(512, 512);
+  const zb = makeCanvas(512, 512);
+  const zctx = zc.getContext('2d');
+  const zbctx = zb.getContext('2d');
+  zctx.fillStyle = '#313942';
+  zctx.fillRect(0, 0, 512, 512);
+  zbctx.fillStyle = '#808080';
+  zbctx.fillRect(0, 0, 512, 512);
+  const seams = 14;
+  const sw = 512 / seams;
+  for (let i = 0; i < seams; i++) {
+    const sx = i * sw;
+    const tone = 0.92 + rng() * 0.16;
+    zctx.fillStyle = `rgb(${Math.round(49 * tone)},${Math.round(57 * tone)},${Math.round(66 * tone)})`;
+    zctx.fillRect(sx + 2, 0, sw - 4, 512);
+    zctx.fillStyle = 'rgba(130, 148, 166, 0.22)';
+    zctx.fillRect(sx, 0, 2.5, 512);
+    zctx.fillStyle = 'rgba(12, 16, 22, 0.58)';
+    zctx.fillRect(sx + sw - 2.5, 0, 2.5, 512);
+    zbctx.fillStyle = '#dcdcdc';
+    zbctx.fillRect(sx, 0, 3, 512);
+    zbctx.fillStyle = '#404040';
+    zbctx.fillRect(sx + sw - 3, 0, 3, 512);
+  }
+  for (let y = 128; y < 512; y += 128) {
+    zctx.fillStyle = 'rgba(14, 18, 22, 0.35)';
+    zctx.fillRect(0, y, 512, 2);
+  }
+  const c27ZincMap = configureRepeat(new THREE.CanvasTexture(zc), true);
+  const c27ZincBump = configureRepeat(new THREE.CanvasTexture(zb), false);
+
+  // 5. Weathered lime-render plaster for SW sacristy annex
+  const apc = makeCanvas(512, 512);
+  const apb = makeCanvas(512, 512);
+  const apctx = apc.getContext('2d');
+  const apbctx = apb.getContext('2d');
+  apctx.fillStyle = '#d7ceb9';
+  apctx.fillRect(0, 0, 512, 512);
+  apbctx.fillStyle = '#808080';
+  apbctx.fillRect(0, 0, 512, 512);
+  // Subtle underlying rubble ghost bumps
+  for (let i = 0; i < 160; i++) {
+    const px = rng() * 512;
+    const py = rng() * 512;
+    const pw = 18 + rng() * 44;
+    const ph = 12 + rng() * 24;
+    apctx.fillStyle = rng() > 0.5 ? `rgba(182, 171, 150, ${0.04 + rng() * 0.06})` : `rgba(232, 225, 210, ${0.04 + rng() * 0.06})`;
+    apctx.fillRect(px, py, pw, ph);
+    const bv = 112 + Math.floor(rng() * 34);
+    apbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    apbctx.fillRect(px, py, pw, ph);
+  }
+  // Organic warm/cool plaster mottling
+  for (let i = 0; i < 90; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const rad = 24 + rng() * 72;
+    const g = apctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    if (rng() > 0.45) {
+      g.addColorStop(0, `rgba(176, 162, 138, ${0.08 + rng() * 0.08})`);
+    } else {
+      g.addColorStop(0, `rgba(148, 146, 138, ${0.06 + rng() * 0.08})`);
+    }
+    g.addColorStop(1, 'rgba(215, 206, 185, 0)');
+    apctx.fillStyle = g;
+    apctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  // Subtle lower dampness wash
+  const dampGrad = apctx.createLinearGradient(0, 340, 0, 512);
+  dampGrad.addColorStop(0, 'rgba(116, 110, 94, 0)');
+  dampGrad.addColorStop(1, 'rgba(108, 102, 86, 0.24)');
+  apctx.fillStyle = dampGrad;
+  apctx.fillRect(0, 340, 512, 172);
+  // Fine plaster speckles
+  for (let i = 0; i < 1400; i++) {
+    apctx.fillStyle = rng() > 0.5 ? 'rgba(98,90,78,0.08)' : 'rgba(244,238,224,0.08)';
+    apctx.fillRect(rng() * 512, rng() * 512, 1.8, 1.8);
+  }
+  const c27AnnexPlasterMap = configureRepeat(new THREE.CanvasTexture(apc), true);
+  const c27AnnexPlasterBump = configureRepeat(new THREE.CanvasTexture(apb), false);
+
+  // 6. Finely speckled weathered cut limestone (stringcourses, arch rings, buttress caps, crucero)
+  const cc = makeCanvas(256, 256);
+  const cctx = cc.getContext('2d');
+  cctx.fillStyle = '#c0b8a8';
+  cctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 42; i++) {
+    cctx.fillStyle = rng() > 0.5 ? 'rgba(155, 146, 130, 0.14)' : 'rgba(222, 214, 198, 0.14)';
+    cctx.fillRect(0, rng() * 256, 256, 1 + rng() * 2.5);
+  }
+  for (let i = 0; i < 1100; i++) {
+    const t = rng();
+    cctx.fillStyle =
+      t < 0.45 ? 'rgba(98, 92, 82, 0.18)' : t < 0.8 ? 'rgba(232, 224, 210, 0.16)' : 'rgba(136, 128, 112, 0.16)';
+    const sz = 1 + rng() * 2.4;
+    cctx.fillRect(rng() * 256, rng() * 256, sz, sz * (0.7 + rng() * 0.6));
+  }
+  const c27CutStoneMap = configureRepeat(new THREE.CanvasTexture(cc), true);
+
+  // 7. Weathered antique oak vertical planks (arched West & porch doors)
+  const wc = makeCanvas(256, 256);
+  const wctx = wc.getContext('2d');
+  wctx.fillStyle = '#65574a';
+  wctx.fillRect(0, 0, 256, 256);
+  const plankCount = 8;
+  const plankW = 256 / plankCount;
+  for (let p = 0; p < plankCount; p++) {
+    const px = p * plankW;
+    const shade = 0.88 + rng() * 0.22;
+    wctx.fillStyle = `rgb(${Math.round(101 * shade)},${Math.round(87 * shade)},${Math.round(74 * shade)})`;
+    wctx.fillRect(px + 1.5, 0, plankW - 3, 256);
+    // Fine vertical wood grain streaks
+    for (let s = 0; s < 14; s++) {
+      wctx.fillStyle = rng() > 0.5 ? 'rgba(42, 34, 28, 0.18)' : 'rgba(155, 138, 118, 0.14)';
+      wctx.fillRect(px + 2 + rng() * (plankW - 5), 0, 1 + rng() * 1.4, 256);
+    }
+    // Dark vertical plank joint
+    wctx.fillStyle = 'rgba(28, 22, 18, 0.72)';
+    wctx.fillRect(px, 0, 2, 256);
+  }
+  // Subtle bottom weathering
+  const wg = wctx.createLinearGradient(0, 175, 0, 256);
+  wg.addColorStop(0, 'rgba(34, 30, 24, 0)');
+  wg.addColorStop(1, 'rgba(34, 30, 24, 0.28)');
+  wctx.fillStyle = wg;
+  wctx.fillRect(0, 175, 256, 81);
+  const c27OldWoodMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+
+  // 8. Alpha-cutout climbing vine / autumn ivy card (organic tapering tendrils, clear margins)
+  const ic = makeCanvas(256, 256);
+  const ictx = ic.getContext('2d');
+  ictx.clearRect(0, 0, 256, 256);
+  // Stems originate near center-bottom and taper unevenly upward with natural sway
+  const stemSpecs = [
+    { x0: 118, topY: 16, sway: -18 },
+    { x0: 136, topY: 42, sway: 22 },
+    { x0: 96, topY: 66, sway: -24 },
+    { x0: 160, topY: 88, sway: 20 },
+    { x0: 76, topY: 128, sway: -14 },
+    { x0: 180, topY: 138, sway: 12 },
+  ];
+  const vinePaths = [];
+  for (let v = 0; v < stemSpecs.length; v++) {
+    const spec = stemSpecs[v];
+    let vx = spec.x0 + (rng() - 0.5) * 10;
+    let vy = 252;
+    ictx.strokeStyle = v % 2 === 0 ? '#4e4434' : '#3e372b';
+    ictx.lineWidth = 1.8 + rng() * 1.4;
+    ictx.beginPath();
+    ictx.moveTo(vx, vy);
+    const pts = [];
+    let steps = 0;
+    while (vy > spec.topY && steps < 18) {
+      const prog = 1 - (vy - spec.topY) / Math.max(252 - spec.topY, 1);
+      vx += (rng() - 0.5) * 20 + (spec.sway * 0.08 * Math.sin(prog * Math.PI * 1.6));
+      vx = Math.max(28, Math.min(228, vx));
+      vy -= 14 + rng() * 9;
+      ictx.lineTo(vx, Math.max(spec.topY, vy));
+      pts.push([vx, Math.max(spec.topY, vy), prog]);
+      steps++;
+    }
+    ictx.stroke();
+    vinePaths.push(pts);
+  }
+  const leafColors = ['#435531', '#4d5d36', '#5a683b', '#6d5336', '#7b5b39', '#5a4a33'];
+  for (const pts of vinePaths) {
+    for (const [bx, by, prog] of pts) {
+      // Fewer, smaller leaves near top tip for a soft feathered natural silhouette
+      const spread = (1 - prog * 0.55) * 26 + 8;
+      const cluster = Math.max(2, Math.round((1 - prog * 0.45) * (4 + rng() * 5)));
+      for (let l = 0; l < cluster; l++) {
+        const lx = bx + (rng() - 0.5) * spread * 1.3;
+        const ly = by + (rng() - 0.5) * spread * 0.85;
+        if (lx < 16 || lx > 240 || ly < 12) continue;
+        const rx = (3.8 + rng() * 4.4) * (1 - prog * 0.25);
+        const ry = (2.6 + rng() * 3.2) * (1 - prog * 0.25);
+        ictx.save();
+        ictx.translate(lx, ly);
+        ictx.rotate(rng() * Math.PI * 2);
+        ictx.fillStyle = leafColors[Math.floor(rng() * leafColors.length)];
+        ictx.beginPath();
+        ictx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ictx.fill();
+        ictx.restore();
+      }
+    }
+  }
+  const c27IvyCardMap = new THREE.CanvasTexture(ic);
+  c27IvyCardMap.colorSpace = THREE.SRGBColorSpace;
+  c27IvyCardMap.anisotropy = 4;
+
+  return {
+    c27ChurchStone,
+    c27TowerStone,
+    c27LosaRoof: { map: c27LosaMap, bumpMap: c27LosaBump },
+    c27DarkZincRoof: { map: c27ZincMap, bumpMap: c27ZincBump },
+    c27CutStone: new THREE.MeshStandardMaterial({
+      map: c27CutStoneMap,
+      color: 0xffffff,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    c27WhitePlaster: new THREE.MeshStandardMaterial({
+      color: 0xedeae1,
+      roughness: 0.90,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c27AnnexPlaster: new THREE.MeshStandardMaterial({
+      map: c27AnnexPlasterMap,
+      bumpMap: c27AnnexPlasterBump,
+      bumpScale: 0.035,
+      color: 0xffffff,
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c27OldWood: new THREE.MeshStandardMaterial({
+      map: c27OldWoodMap,
+      color: 0xffffff,
+      roughness: 0.90,
+      metalness: 0.02,
+    }),
+    c27BronzeBell: new THREE.MeshStandardMaterial({
+      color: 0xa2987e,
+      roughness: 0.36,
+      metalness: 0.60,
+    }),
+    c27IvyCard: new THREE.MeshStandardMaterial({
+      map: c27IvyCardMap,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      roughness: 0.90,
+      metalness: 0.0,
+    }),
+    c27IvyGreen: new THREE.MeshStandardMaterial({
+      color: 0x455832,
+      roughness: 0.92,
+      metalness: 0.0,
+    }),
+    c27IvyRust: new THREE.MeshStandardMaterial({
+      color: 0x6d5235,
       roughness: 0.92,
       metalness: 0.0,
     }),
