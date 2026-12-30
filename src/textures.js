@@ -1716,6 +1716,248 @@ function createC12Materials() {
       roughness: 0.88,
       metalness: 0.02,
     }),
+    ...(() => {
+      const sz = 512;
+
+      // 7. Sun-washed warm honey-cream Sobrarbe rubble limestone for North walls & barn
+      const nsc = makeCanvas(sz, sz);
+      const nsb = makeCanvas(sz, sz);
+      const nsctx = nsc.getContext('2d');
+      const nsbctx = nsb.getContext('2d');
+      nsctx.fillStyle = '#d4c9b2';
+      nsctx.fillRect(0, 0, sz, sz);
+      nsbctx.fillStyle = '#484848';
+      nsbctx.fillRect(0, 0, sz, sz);
+      const northPal = [
+        [224, 211, 184],
+        [236, 222, 196],
+        [210, 196, 170],
+        [230, 215, 188],
+        [198, 186, 162],
+      ];
+      let ny = 0;
+      while (ny < sz) {
+        const rowH = 16 + Math.floor(rng() * 16);
+        const gap = 2.2 + rng() * 1.3;
+        let nx = -rng() * 44;
+        while (nx < sz + 44) {
+          const nw = 18 + rng() * 48;
+          const hj = (rng() - 0.5) * 3.8;
+          const yj = (rng() - 0.5) * 2.2;
+          const base = northPal[Math.floor(rng() * northPal.length)];
+          const sh = 0.90 + rng() * 0.16;
+          const rr = Math.min(255, Math.round(base[0] * sh));
+          const gg = Math.min(255, Math.round(base[1] * sh));
+          const bb = Math.min(255, Math.round(base[2] * sh));
+          const bv = Math.round(150 + rng() * 88);
+          const drawSt = (ox) => {
+            const sx = nx + ox + gap * 0.5;
+            const sy = ny + yj + gap * 0.5;
+            const sw = Math.max(9, nw - gap);
+            const shh = Math.max(9, rowH - gap + hj);
+            const rad = 2.2 + rng() * 3.4;
+            nsctx.beginPath();
+            nsctx.roundRect(sx, sy, sw, shh, rad);
+            nsctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+            nsctx.fill();
+            const grad = nsctx.createLinearGradient(sx, sy, sx, sy + shh);
+            grad.addColorStop(0, 'rgba(255,252,240,0.20)');
+            grad.addColorStop(0.65, 'rgba(0,0,0,0)');
+            grad.addColorStop(1, 'rgba(64,52,36,0.18)');
+            nsctx.fillStyle = grad;
+            nsctx.fill();
+            nsbctx.beginPath();
+            nsbctx.roundRect(sx, sy, sw, shh, rad);
+            nsbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+            nsbctx.fill();
+          };
+          drawSt(0);
+          if (nx < 0) drawSt(sz);
+          if (nx + nw > sz) drawSt(-sz);
+          nx += nw;
+        }
+        ny += rowH;
+      }
+      for (let i = 0; i < 4200; i++) {
+        const gx = rng() * sz;
+        const gy = rng() * sz;
+        const a = 0.03 + rng() * 0.06;
+        nsctx.fillStyle = rng() > 0.5 ? `rgba(255,250,236,${a})` : `rgba(58,46,32,${a})`;
+        nsctx.fillRect(gx, gy, 1.5, 1.5);
+      }
+      const c12NorthStoneMap = configureRepeat(new THREE.CanvasTexture(nsc), true);
+      const c12NorthStoneBump = configureRepeat(new THREE.CanvasTexture(nsb), false);
+
+      // 8. Warm weathered off-white lime plaster for projecting East annex & upper clerestory
+      const awc = makeCanvas(sz, sz);
+      const awb = makeCanvas(sz, sz);
+      const awctx = awc.getContext('2d');
+      const awbctx = awb.getContext('2d');
+      awctx.fillStyle = '#edeae2';
+      awctx.fillRect(0, 0, sz, sz);
+      awbctx.fillStyle = '#808080';
+      awbctx.fillRect(0, 0, sz, sz);
+      for (let i = 0; i < 55; i++) {
+        const cx = rng() * sz;
+        const cy = rng() * sz;
+        const r = 38 + rng() * 82;
+        const g = awctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        g.addColorStop(0, rng() > 0.45 ? 'rgba(248,245,238,0.18)' : 'rgba(210,204,192,0.16)');
+        g.addColorStop(1, 'rgba(237,234,226,0)');
+        awctx.fillStyle = g;
+        awctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 4800; i++) {
+        const gx = rng() * sz;
+        const gy = rng() * sz;
+        const a = 0.03 + rng() * 0.05;
+        awctx.fillStyle = rng() > 0.5 ? `rgba(255,254,248,${a})` : `rgba(176,170,158,${a})`;
+        awctx.fillRect(gx, gy, 1.4, 1.4);
+        const bv = rng() > 0.5 ? 136 + Math.floor(rng() * 18) : 112 + Math.floor(rng() * 16);
+        awbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        awbctx.fillRect(gx, gy, 1.4, 1.4);
+      }
+      const c12AnnexWhiteMap = configureRepeat(new THREE.CanvasTexture(awc), true);
+      const c12AnnexWhiteBump = configureRepeat(new THREE.CanvasTexture(awb), false);
+
+      // 9. Procedural sky-reflecting architectural double glazing for giant curtain wall & North windows
+      const cgc = makeCanvas(sz, sz);
+      const cgctx = cgc.getContext('2d');
+      const gGrad = cgctx.createLinearGradient(0, 0, 0, sz);
+      gGrad.addColorStop(0.0, '#84a8ca');
+      gGrad.addColorStop(0.32, '#6988a6');
+      gGrad.addColorStop(0.56, '#506a82');
+      gGrad.addColorStop(0.82, '#3c4e5e');
+      gGrad.addColorStop(1.0, '#32414e');
+      cgctx.fillStyle = gGrad;
+      cgctx.fillRect(0, 0, sz, sz);
+      // Faint warm-amber interior room depth behind lower half
+      const roomGlow = cgctx.createRadialGradient(sz * 0.44, sz * 0.72, 22, sz * 0.44, sz * 0.72, sz * 0.40);
+      roomGlow.addColorStop(0, 'rgba(202, 160, 108, 0.30)');
+      roomGlow.addColorStop(0.55, 'rgba(146, 118, 82, 0.14)');
+      roomGlow.addColorStop(1, 'rgba(50, 65, 78, 0)');
+      cgctx.fillStyle = roomGlow;
+      cgctx.fillRect(0, 0, sz, sz);
+      // Subtle diagonal sky reflection streaks
+      for (const [x0, w0, alpha] of [[40, 105, 0.24], [190, 150, 0.18], [375, 86, 0.20]]) {
+        const sGrad = cgctx.createLinearGradient(x0, 0, x0 + w0, sz * 0.8);
+        sGrad.addColorStop(0, `rgba(218, 234, 248, ${alpha})`);
+        sGrad.addColorStop(0.5, `rgba(176, 206, 232, ${alpha * 0.45})`);
+        sGrad.addColorStop(1, 'rgba(218, 234, 248, 0)');
+        cgctx.fillStyle = sGrad;
+        cgctx.beginPath();
+        cgctx.moveTo(x0, 0);
+        cgctx.lineTo(x0 + w0, 0);
+        cgctx.lineTo(x0 + w0 - 110, sz);
+        cgctx.lineTo(x0 - 110, sz);
+        cgctx.closePath();
+        cgctx.fill();
+      }
+      const c12GlassTex = new THREE.CanvasTexture(cgc);
+      c12GlassTex.colorSpace = THREE.SRGBColorSpace;
+      c12GlassTex.anisotropy = 8;
+
+      // 10. Warm weathered Pyrenean pale honey-ochre roof tiles
+      const rtc = makeCanvas(sz, sz);
+      const rtb = makeCanvas(sz, sz);
+      const rtctx = rtc.getContext('2d');
+      const rtbctx = rtb.getContext('2d');
+      rtctx.fillStyle = '#8b7b63';
+      rtctx.fillRect(0, 0, sz, sz);
+      rtbctx.fillStyle = '#404040';
+      rtbctx.fillRect(0, 0, sz, sz);
+      const rtPal = [
+        [186, 166, 134],
+        [200, 180, 146],
+        [168, 151, 124],
+        [178, 164, 140],
+      ];
+      const rtRows = 16;
+      const rtRowH = sz / rtRows;
+      for (let r = 0; r < rtRows; r++) {
+        const y0 = r * rtRowH;
+        const offset = (r % 2) * 18;
+        for (let x = -36; x < sz + 36; ) {
+          const tw = 26 + rng() * 14;
+          const col = rtPal[Math.floor(rng() * rtPal.length)];
+          const sh = 0.88 + rng() * 0.20;
+          const cr = Math.min(255, Math.round(col[0] * sh));
+          const cg = Math.min(255, Math.round(col[1] * sh));
+          const cb = Math.min(255, Math.round(col[2] * sh));
+          const tx = x + offset;
+          rtctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+          rtctx.fillRect(tx + 1, y0 + 1, tw - 2, rtRowH - 3);
+          const tg = rtctx.createLinearGradient(tx, y0, tx, y0 + rtRowH);
+          tg.addColorStop(0, 'rgba(255,248,230,0.16)');
+          tg.addColorStop(0.75, 'rgba(0,0,0,0)');
+          tg.addColorStop(1, 'rgba(42,34,24,0.34)');
+          rtctx.fillStyle = tg;
+          rtctx.fillRect(tx + 1, y0 + 1, tw - 2, rtRowH - 2);
+          const bv = Math.round(145 + rng() * 75);
+          rtbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          rtbctx.fillRect(tx + 1, y0 + 1, tw - 2, rtRowH - 3);
+          x += tw;
+        }
+        // Horizontal overlap shadow seam
+        rtctx.fillStyle = 'rgba(44,36,24,0.38)';
+        rtctx.fillRect(0, y0 + rtRowH - 2, sz, 2.5);
+        rtbctx.fillStyle = '#262626';
+        rtbctx.fillRect(0, y0 + rtRowH - 2, sz, 2.5);
+      }
+      const c12RoofTileMap = configureRepeat(new THREE.CanvasTexture(rtc), true);
+      const c12RoofTileBump = configureRepeat(new THREE.CanvasTexture(rtb), false);
+
+      // 11. Pale weathered grey-beige louvered HVAC / aerotermia cabinet
+      const hvc = makeCanvas(256, 256);
+      const hvctx = hvc.getContext('2d');
+      hvctx.fillStyle = '#d8d6cf';
+      hvctx.fillRect(0, 0, 256, 256);
+      hvctx.strokeStyle = '#9c988f';
+      hvctx.lineWidth = 4;
+      hvctx.strokeRect(4, 4, 248, 248);
+      hvctx.beginPath();
+      hvctx.moveTo(118, 6);
+      hvctx.lineTo(118, 250);
+      hvctx.stroke();
+      for (let ly = 26; ly <= 228; ly += 11) {
+        hvctx.fillStyle = '#5c5f60';
+        hvctx.fillRect(134, ly, 102, 5);
+        hvctx.fillStyle = '#b4b2aa';
+        hvctx.fillRect(134, ly + 5, 102, 2);
+      }
+      const c12HvacTex = new THREE.CanvasTexture(hvc);
+      c12HvacTex.colorSpace = THREE.SRGBColorSpace;
+
+      return {
+        c12NorthStone: { map: c12NorthStoneMap, bumpMap: c12NorthStoneBump },
+        c12AnnexWhitePlaster: new THREE.MeshStandardMaterial({
+          map: c12AnnexWhiteMap,
+          bumpMap: c12AnnexWhiteBump,
+          bumpScale: 0.04,
+          roughness: 0.90,
+          metalness: 0.01,
+        }),
+        c12CurtainFrame: new THREE.MeshStandardMaterial({
+          color: 0x2f2d2a,
+          roughness: 0.44,
+          metalness: 0.35,
+        }),
+        c12CurtainGlass: new THREE.MeshStandardMaterial({
+          map: c12GlassTex,
+          emissive: 0x1a2838,
+          emissiveIntensity: 0.22,
+          roughness: 0.16,
+          metalness: 0.16,
+          side: THREE.DoubleSide,
+        }),
+        c12RoofTile: { map: c12RoofTileMap, bumpMap: c12RoofTileBump },
+        c12HvacMat: new THREE.MeshStandardMaterial({
+          map: c12HvacTex,
+          roughness: 0.65,
+          metalness: 0.18,
+        }),
+      };
+    })(),
   };
 }
 

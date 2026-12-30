@@ -325,12 +325,199 @@ function buildC12ArchedLoggia(holder, materials) {
 }
 
 /**
- * Adds a prominent Pyrenean wooden gable dormer (buhardilla) rising from the South roof slope.
+ * Adds a recessed warm-stone North window with slim dark frame, sky-reflecting glass,
+ * optional center mullion (for wider windows), and optional low safety rail.
  */
-function addC12Dormer(group, mainOBB, uOffset, unifiedEaveY, ridgeH, warmStoneMat, clayRoofMat, materials, fYaw) {
-  const vFront = -mainOBB.lenV * 0.5 + 0.92;
-  const vBack = -0.35;
-  const bodyDepth = vBack - vFront;
+function addNorthStoneWindow(holder, w, h, hasSillRail, materials) {
+  const jT = 0.08;
+  // Stone surround jambs, sill & lintel
+  addBox(holder, jT, h + 0.04, 0.12, materials.c12DoorStone, -w * 0.5 - jT * 0.5, 0, 0.04, true);
+  addBox(holder, jT, h + 0.04, 0.12, materials.c12DoorStone, w * 0.5 + jT * 0.5, 0, 0.04, true);
+  addBox(holder, w + jT * 2 + 0.06, 0.09, 0.16, materials.c12DoorStone, 0, -h * 0.5 - 0.04, 0.06, true);
+  addBox(holder, w + jT * 2 + 0.04, 0.11, 0.14, materials.c12DoorStone, 0, h * 0.5 + 0.05, 0.05, true);
+  // Recessed dark interior shadow & slim charcoal steel frame
+  addBox(holder, w, h, 0.05, materials.belfryDark, 0, 0, 0.025);
+  const fT = 0.045;
+  addBox(holder, w, fT, 0.055, materials.c12CurtainFrame, 0, h * 0.5 - fT * 0.5, 0.05);
+  addBox(holder, w, fT, 0.055, materials.c12CurtainFrame, 0, -h * 0.5 + fT * 0.5, 0.05);
+  addBox(holder, fT, h, 0.055, materials.c12CurtainFrame, -w * 0.5 + fT * 0.5, 0, 0.05);
+  addBox(holder, fT, h, 0.055, materials.c12CurtainFrame, w * 0.5 - fT * 0.5, 0, 0.05);
+  // Reflective glass pane
+  addBox(holder, w - fT * 1.6, h - fT * 1.6, 0.025, materials.c12CurtainGlass, 0, 0, 0.045);
+  if (w >= 0.8) {
+    addBox(holder, 0.036, h - fT, 0.055, materials.c12CurtainFrame, 0, 0, 0.056);
+  }
+  if (hasSillRail) {
+    const rY = -h * 0.5 + h * 0.28;
+    addBox(holder, w - 0.02, 0.028, 0.028, materials.c12CurtainFrame, 0, rY, 0.095);
+    addBox(holder, 0.022, h * 0.28, 0.022, materials.c12CurtainFrame, -w * 0.24, -h * 0.5 + h * 0.14, 0.095);
+    addBox(holder, 0.022, h * 0.28, 0.022, materials.c12CurtainFrame, w * 0.24, -h * 0.5 + h * 0.14, 0.095);
+  }
+}
+
+/**
+ * Vertical wall quad whose top edge slopes linearly from topY1 (at p1) to topY2 (at p2).
+ * Winding matches buildWallQuad: outward normal is (p2.z - p1.z, 0, -(p2.x - p1.x)).
+ */
+function buildSlopedWallQuad(p1, p2, baseY, topY1, topY2, tileM = 3.5, fullUV = false) {
+  const [x1, z1] = p1;
+  const [x2, z2] = p2;
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const geom = new THREE.BufferGeometry();
+  const positions = new Float32Array([
+    x1, baseY, z1,
+    x1, topY1, z1,
+    x2, topY2, z2,
+    x1, baseY, z1,
+    x2, topY2, z2,
+    x2, baseY, z2,
+  ]);
+  const maxU = fullUV ? 1.0 : len / tileM;
+  const v1 = fullUV ? 1.0 : (topY1 - baseY) / tileM;
+  const v2 = fullUV ? 1.0 : (topY2 - baseY) / tileM;
+  const uvs = fullUV
+    ? new Float32Array([1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0])
+    : new Float32Array([0, 0, 0, v1, maxU, v2, 0, 0, maxU, v2, maxU, 0]);
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
+ * Compact rectangular Pyrenean stone chimney stack with overhanging slab cap.
+ */
+function addPyreneanChimney(group, x, y, z, stoneMat, capMat) {
+  const ch = new THREE.Group();
+  ch.position.set(x, y, z);
+  addBox(ch, 0.78, 1.55, 0.72, stoneMat, 0, 0.775, 0, true, true);
+  addBox(ch, 0.88, 0.08, 0.82, capMat, 0, 1.56, 0, true, true);
+  addBox(ch, 0.62, 0.16, 0.56, stoneMat, 0, 1.66, 0, true, true);
+  addBox(ch, 0.96, 0.1, 0.9, capMat, 0, 1.78, 0, true, true);
+  group.add(ch);
+}
+
+/**
+ * Adds a terrain-following rustic stone courtyard wall with stone cap & collision strips.
+ */
+function addCourtyardWall(group, pts, wallH, thickness, buryDepth, wallMat, capMat, getElevation, collisionPolys, buildingId) {
+  const halfT = thickness * 0.5;
+  const tileM = 2.6;
+  const verts = [];
+  const uvs = [];
+  const capVerts = [];
+  const capUvs = [];
+  const pushQuad = (vA, uA, a, b, c, d, u0, v0, u1, v1) => {
+    vA.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uA.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+  let acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const pA = pts[i];
+    const pB = pts[i + 1];
+    const dx = pB[0] - pA[0];
+    const dz = pB[1] - pA[1];
+    const len = Math.hypot(dx, dz);
+    if (len < 0.05) continue;
+    const nx = -dz / len;
+    const nz = dx / len;
+    const steps = Math.max(2, Math.ceil(len / 1.8));
+    for (let s = 0; s < steps; s++) {
+      const f0 = s / steps;
+      const f1 = (s + 1) / steps;
+      const x0 = pA[0] + dx * f0;
+      const z0 = pA[1] + dz * f0;
+      const x1 = pA[0] + dx * f1;
+      const z1 = pA[1] + dz * f1;
+      const g0 = getElevation(x0, z0);
+      const g1 = getElevation(x1, z1);
+      const b0 = g0 - buryDepth;
+      const b1 = g1 - buryDepth;
+      const t0 = g0 + wallH;
+      const t1 = g1 + wallH;
+      const u0 = (acc + f0 * len) / tileM;
+      const u1 = (acc + f1 * len) / tileM;
+      const v0 = (t0 - b0) / tileM;
+      const v1 = (t1 - b1) / tileM;
+      const f0x = x0 + nx * halfT, f0z = z0 + nz * halfT;
+      const f1x = x1 + nx * halfT, f1z = z1 + nz * halfT;
+      const b0x = x0 - nx * halfT, b0z = z0 - nz * halfT;
+      const b1x = x1 - nx * halfT, b1z = z1 - nz * halfT;
+      pushQuad(verts, uvs, [f0x, b0, f0z], [f1x, b1, f1z], [f1x, t1, f1z], [f0x, t0, f0z], u0, 0, u1, v1);
+      pushQuad(verts, uvs, [b1x, b1, b1z], [b0x, b0, b0z], [b0x, t0, b0z], [b1x, t1, b1z], u1, 0, u0, v0);
+      const ct = 0.08;
+      const cf0x = x0 + nx * (halfT + 0.025), cf0z = z0 + nz * (halfT + 0.025);
+      const cf1x = x1 + nx * (halfT + 0.025), cf1z = z1 + nz * (halfT + 0.025);
+      const cb0x = x0 - nx * (halfT + 0.025), cb0z = z0 - nz * (halfT + 0.025);
+      const cb1x = x1 - nx * (halfT + 0.025), cb1z = z1 - nz * (halfT + 0.025);
+      pushQuad(capVerts, capUvs, [cf0x, t0 + ct, cf0z], [cf1x, t1 + ct, cf1z], [cb1x, t1 + ct, cb1z], [cb0x, t0 + ct, cb0z], u0, 0, u1, 0.3);
+      pushQuad(capVerts, capUvs, [cf0x, t0, cf0z], [cf1x, t1, cf1z], [cf1x, t1 + ct, cf1z], [cf0x, t0 + ct, cf0z], u0, 0, u1, 0.1);
+      pushQuad(capVerts, capUvs, [cb1x, t1, cb1z], [cb0x, t0, cb0z], [cb0x, t0 + ct, cb0z], [cb1x, t1 + ct, cb1z], u0, 0, u1, 0.1);
+    }
+    const cH = halfT + 0.05;
+    registerCollisionPoly(collisionPolys, buildingId, {
+      exterior: [
+        [pA[0] + nx * cH, pA[1] + nz * cH],
+        [pB[0] + nx * cH, pB[1] + nz * cH],
+        [pB[0] - nx * cH, pB[1] - nz * cH],
+        [pA[0] - nx * cH, pA[1] - nz * cH],
+      ],
+      holes: [],
+    });
+    acc += len;
+  }
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  wGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  wGeo.computeVertexNormals();
+  const wMesh = new THREE.Mesh(wGeo, wallMat);
+  wMesh.castShadow = true;
+  wMesh.receiveShadow = true;
+  group.add(wMesh);
+
+  const cGeo = new THREE.BufferGeometry();
+  cGeo.setAttribute('position', new THREE.Float32BufferAttribute(capVerts, 3));
+  cGeo.setAttribute('uv', new THREE.Float32BufferAttribute(capUvs, 2));
+  cGeo.computeVertexNormals();
+  const cMesh = new THREE.Mesh(cGeo, capMat);
+  cMesh.castShadow = true;
+  cMesh.receiveShadow = true;
+  group.add(cMesh);
+}
+
+/**
+ * Adds a double-sided tiled roof quad with metric UVs (u across slope, v down slope).
+ */
+function addRoofQuad(group, a, b, c, d, mat, scaleU = 3.2, scaleV = 2.6) {
+  const lenU = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const lenV = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
+  const uMax = lenU / scaleU;
+  const vMax = lenV / scaleV;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)
+  );
+  geo.setAttribute(
+    'uv',
+    new THREE.Float32BufferAttribute([0, 0, uMax, 0, uMax, vMax, 0, 0, uMax, vMax, 0, vMax], 2)
+  );
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+}
+
+/**
+ * Adds a prominent Pyrenean wooden gable dormer (buhardilla) rising from the South (sideSign=-1)
+ * or North (sideSign=+1) roof slope.
+ */
+function addC12Dormer(group, mainOBB, uOffset, unifiedEaveY, ridgeH, warmStoneMat, clayRoofMat, materials, fYaw, sideSign = -1) {
+  const vFront = sideSign > 0 ? mainOBB.lenV * 0.5 - 0.92 : -mainOBB.lenV * 0.5 + 0.92;
+  const vBack = sideSign > 0 ? 0.35 : -0.35;
+  const bodyDepth = Math.abs(vBack - vFront);
   const vMid = (vFront + vBack) * 0.5;
   const bodyW = 1.56;
   const bodyBotY = unifiedEaveY + 0.05;
@@ -344,8 +531,8 @@ function addC12Dormer(group, mainOBB, uOffset, unifiedEaveY, ridgeH, warmStoneMa
     0,
     mainOBB.cz + uOffset * mainOBB.uz + vMid * mainOBB.vz
   );
-  // Local +Z faces outward South (-v); local +X goes along +u (viewer's right / East)
-  dGroup.rotation.y = fYaw;
+  // Local +Z faces outward South (sideSign=-1) or North (sideSign=+1)
+  dGroup.rotation.y = sideSign > 0 ? fYaw + Math.PI : fYaw;
 
   const frontZ = bodyDepth * 0.5;
 
@@ -356,8 +543,9 @@ function addC12Dormer(group, mainOBB, uOffset, unifiedEaveY, ridgeH, warmStoneMa
   const winW = 1.24;
   const winH = 1.06;
   const winY = unifiedEaveY + 1.28;
+  const paneMat = sideSign > 0 ? materials.c12CurtainGlass : materials.darkGlass;
   addBox(dGroup, winW + 0.16, winH + 0.16, 0.1, materials.c12DarkTimber, 0, winY, frontZ + 0.04, true);
-  addBox(dGroup, winW, winH, 0.06, materials.darkGlass, 0, winY, frontZ + 0.08);
+  addBox(dGroup, winW, winH, 0.06, paneMat, 0, winY, frontZ + 0.08);
   addBox(dGroup, 0.05, winH, 0.075, materials.c12DarkTimber, 0, winY, frontZ + 0.095);
   addBox(dGroup, winW + 0.22, 0.1, 0.14, materials.c12DarkTimber, 0, winY - winH * 0.5 - 0.05, frontZ + 0.08);
 
@@ -548,7 +736,7 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
   const mainBaseY = mainMinGroundY - 3.6;
 
   const part2MaxG = part2 ? Math.max(...part2.exterior.map(([x, z]) => getElevation(x, z))) : 8.73;
-  const part2WallTopY = part2MaxG + 5.75;
+  const part2WallTopY = part2MaxG + 5.35;
   const part3MaxG = part3 ? Math.max(...part3.exterior.map(([x, z]) => getElevation(x, z))) : 8.89;
   const part3WallTopY = part3MaxG + 1.55;
   const part1MaxG = part1 ? Math.max(...part1.exterior.map(([x, z]) => getElevation(x, z))) : 7.99;
@@ -568,12 +756,30 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
     roughness: 0.92,
     metalness: 0.02,
   });
-  const clayRoofMat = createRoofMaterial(materials.roofs[1], 1.0, 1.0);
+  const northStoneMat = new THREE.MeshStandardMaterial({
+    map: materials.c12NorthStone.map,
+    bumpMap: materials.c12NorthStone.bumpMap,
+    bumpScale: 0.14,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const weatheredRoofMat = new THREE.MeshStandardMaterial({
+    map: materials.c12RoofTile.map,
+    bumpMap: materials.c12RoofTile.bumpMap,
+    bumpScale: 0.14,
+    roughness: 0.88,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const clayRoofMat = weatheredRoofMat;
 
-  // Build walls for all 6 Catastro parts
+  // Build walls for all Catastro parts (part1 is custom-built with sloped gable, catslide & annex below)
   for (const part of b.parts) {
     const ext = part.exterior;
     if (!ext || ext.length < 3) continue;
+
+    registerCollisionPoly(collisionPolys, b.id, part);
+    if (part === part1) continue;
 
     const elevs = ext.map(([x, z]) => getElevation(x, z));
     const minGroundY = Math.min(...elevs);
@@ -584,11 +790,9 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
     if (isMain) wallTopY = unifiedEaveY;
     else if (part === part2) wallTopY = part2WallTopY;
     else if (part === part3) wallTopY = part3WallTopY;
-    else if (part === part1) wallTopY = part1WallTopY;
     else wallTopY = minGroundY + 4.5;
 
     if (wallTopY > buildingMaxY) buildingMaxY = wallTopY;
-    registerCollisionPoly(collisionPolys, b.id, part);
 
     for (let i = 0; i < ext.length; i++) {
       const p1 = ext[i];
@@ -597,6 +801,7 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       if (edgeLen < 0.05) continue;
 
       const isFrontFacade = part === part4 && i === frontIdx;
+      const isHandNorth = part === part6 && i === 2;
       const wallKey = `${part.id}_e${i}`;
       const nx = (p2[1] - p1[1]) / edgeLen;
       const nz = -(p2[0] - p1[0]) / edgeLen;
@@ -605,7 +810,7 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       const midGroundY = getElevation(midX, midZ);
 
       const tileM = isFrontFacade ? 3.2 : 3.6;
-      const wallMat = isFrontFacade ? ochrePlasterMat : warmStoneMat;
+      const wallMat = isFrontFacade ? ochrePlasterMat : isHandNorth ? northStoneMat : warmStoneMat;
       const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, tileM, false);
       const mesh = new THREE.Mesh(wGeo, wallMat);
       mesh.castShadow = true;
@@ -631,8 +836,7 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
         (part === part5 && (i === 0 || i === 2)) ||
         (part === part6 && i === 0) ||
         (part === part3 && (i === 1 || i === 2 || i === 3)) ||
-        (part === part2 && (i === 4 || i === 5)) ||
-        (part === part1 && (i === 1 || i === 2 || i === 3));
+        (part === part2 && (i === 4 || i === 5));
       const isHandEast =
         (part === part4 && i === 0) ||
         (part === part5 && i === 3) ||
@@ -641,7 +845,7 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       const isPart3Front = part === part3 && i === 0;
       const isPart4West = part === part4 && i === 2;
 
-      if (!isFrontFacade && !isSeam && !isHandEast && !isHandWestWing && !isPart3Front && !isPart4West && edgeLen >= 3.8 && part !== part3) {
+      if (!isFrontFacade && !isHandNorth && !isSeam && !isHandEast && !isHandWestWing && !isPart3Front && !isPart4West && edgeLen >= 3.8 && part !== part3) {
         const eGroundY = (getElevation(p1[0], p1[1]) + getElevation(p2[0], p2[1])) * 0.5;
         decorateC12SecondaryFacade(decGroup, p1, p2, eGroundY, wallTopY, Math.min(part.floors, 3), materials);
       }
@@ -901,10 +1105,160 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
   addBox(eAtticH, 0.6, 0.98, 0.07, materials.belfryDark, 0, 0, 0.03);
   eastDec.add(eAtticH);
 
+  // Ground floor dark garage door at NE corner (bottom-left of image_2.png)
+  const neGarG = eastPlacer.groundAtS(0.91);
+  const neGarH = eastPlacer.placeOnFacade(0.91, neGarG, 0.03);
+  addBox(neGarH, 1.56, 0.18, 0.15, materials.c12DoorStone, 0, 2.12, 0.05, true);
+  addBox(neGarH, 1.42, 2.08, 0.06, materials.belfryDark, 0, 1.0, 0.028);
+  addBox(neGarH, 1.34, 2.0, 0.05, materials.c12CurtainFrame, 0, 1.0, 0.044);
+  eastDec.add(neGarH);
+
   // 3. Vintage wall lantern on NE far-right corner (lights up at dawn/dusk)
   const neLampHolder = eastPlacer.placeOnFacade(0.96, eastPlacer.groundAtS(0.96) + 3.45, 0.04);
   lanternRefs.push(addWallLantern(neLampHolder, 0, 1, 0.58, 0, 0, materials));
   eastDec.add(neLampHolder);
+
+  // --- NORTH MAIN STONE FACADE (part6 e2, 15.68 m — matching image_2.png) ---
+  if (part6) {
+    const nInfo = wallsMap.get(`${part6.id}_e2`);
+    if (nInfo) {
+      const nDec = nInfo.decGroup;
+      const np1 = part6.exterior[2]; // [18.48, -41.68] West corner (viewer RIGHT, s=1)
+      const np2 = part6.exterior[3]; // [33.54, -37.32] East corner (viewer LEFT, s=0)
+      const nPlacer = createFacadePlacer(np1, np2, nInfo.nx, nInfo.nz, getElevation);
+      const nLen = nPlacer.flen;
+
+      // 19 staggered openings matching image_2.png
+      const nWindows = [
+        // Left pair (viewer left / East)
+        { s: 0.125, y: unifiedEaveY - 1.70, w: 0.86, h: 1.18, rail: true },
+        { s: 0.24, y: unifiedEaveY - 1.70, w: 0.86, h: 1.18, rail: true },
+        { s: 0.125, y: unifiedEaveY - 4.45, w: 0.90, h: 1.44, rail: false },
+        { s: 0.24, y: unifiedEaveY - 4.45, w: 0.90, h: 1.44, rail: false },
+        { s: 0.16, y: unifiedEaveY - 7.35, w: 0.88, h: 1.18, rail: false },
+        // Center-left column
+        { s: 0.405, y: unifiedEaveY - 2.20, w: 0.58, h: 1.06, rail: false },
+        { s: 0.405, y: unifiedEaveY - 4.90, w: 0.60, h: 1.18, rail: false },
+        { s: 0.405, y: unifiedEaveY - 7.60, w: 0.58, h: 1.06, rail: false },
+        // Staggered stairwell landing pair
+        { s: 0.50, y: unifiedEaveY - 3.62, w: 0.58, h: 1.08, rail: false },
+        { s: 0.50, y: unifiedEaveY - 6.28, w: 0.58, h: 1.08, rail: false },
+        // Center-right column
+        { s: 0.715, y: unifiedEaveY - 2.30, w: 0.56, h: 1.12, rail: false },
+        { s: 0.715, y: unifiedEaveY - 4.95, w: 0.56, h: 1.16, rail: false },
+        { s: 0.715, y: unifiedEaveY - 7.62, w: 0.56, h: 1.02, rail: false },
+        // Right twin pair (viewer right / West)
+        { s: 0.87, y: unifiedEaveY - 2.45, w: 0.48, h: 1.06, rail: false },
+        { s: 0.945, y: unifiedEaveY - 2.45, w: 0.48, h: 1.06, rail: false },
+        { s: 0.87, y: unifiedEaveY - 5.02, w: 0.48, h: 1.12, rail: false },
+        { s: 0.945, y: unifiedEaveY - 5.02, w: 0.48, h: 1.12, rail: false },
+        { s: 0.87, y: unifiedEaveY - 7.68, w: 0.46, h: 0.96, rail: false },
+        { s: 0.945, y: unifiedEaveY - 7.68, w: 0.46, h: 0.96, rail: false },
+      ];
+      for (const win of nWindows) {
+        const wh = nPlacer.placeOnFacade(win.s, win.y, 0.02);
+        addNorthStoneWindow(wh, win.w, win.h, win.rail, materials);
+        nDec.add(wh);
+      }
+
+      // Pale zinc North eave gutter & corner downspouts
+      const nGutterH = nPlacer.placeOnFacade(0.5, unifiedEaveY - 0.18, 0.46);
+      const nGutterCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, nLen + 0.8, 8), materials.c12GutterMetal);
+      nGutterCyl.rotation.z = Math.PI / 2;
+      nGutterH.add(nGutterCyl);
+      nDec.add(nGutterH);
+
+      for (const ps of [0.028, 0.992]) {
+        const pg = nPlacer.groundAtS(ps);
+        const pTop = unifiedEaveY - 0.34;
+        const pLen = pTop - (pg - 0.1);
+        const pH = nPlacer.placeOnFacade(ps, (pTop + pg - 0.1) * 0.5, 0.1);
+        pH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, pLen, 8), materials.c12GutterMetal));
+        nDec.add(pH);
+        const eH = nPlacer.placeOnFacade(ps, unifiedEaveY - 0.25, 0.28);
+        const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.4, 8), materials.c12GutterMetal);
+        elbow.rotation.x = 1.12;
+        eH.add(elbow);
+        nDec.add(eH);
+      }
+
+      // Ground HVAC / aerotermia cabinet behind courtyard murete
+      const hvG = nPlacer.groundAtS(0.64);
+      const hvH = nPlacer.placeOnFacade(0.64, hvG, 0.42);
+      addBox(hvH, 1.45, 1.28, 0.72, materials.c12HvacMat, 0, 0.64, 0, true, true);
+      addBox(hvH, 1.5, 0.07, 0.77, materials.c12DoorStone, 0, 1.29, 0, true, true);
+      nDec.add(hvH);
+    }
+
+    // 2 North roof dormers, dark flue pipe & 2 stone chimneys on mainOBB
+    addC12Dormer(group, mainOBB, (0.76 - 0.5) * mainOBB.lenU, unifiedEaveY, mainRidgeH, northStoneMat, weatheredRoofMat, materials, fYaw, +1);
+    addC12Dormer(group, mainOBB, (0.23 - 0.5) * mainOBB.lenU, unifiedEaveY, mainRidgeH, northStoneMat, weatheredRoofMat, materials, fYaw, +1);
+
+    const flueU = (0.66 - 0.5) * mainOBB.lenU;
+    const flueV = mainOBB.lenV * 0.28;
+    const flueMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 2.35, 8), materials.c12CurtainFrame);
+    flueMesh.position.set(
+      mainOBB.cx + flueU * mainOBB.ux + flueV * mainOBB.vx,
+      unifiedEaveY + mainRidgeH - 0.2 + 1.175,
+      mainOBB.cz + flueU * mainOBB.uz + flueV * mainOBB.vz
+    );
+    flueMesh.castShadow = true;
+    group.add(flueMesh);
+
+    for (const [cu, cv] of [
+      [(0.57 - 0.5) * mainOBB.lenU, 0.15],
+      [(0.31 - 0.5) * mainOBB.lenU, 0.25],
+    ]) {
+      addPyreneanChimney(
+        group,
+        mainOBB.cx + cu * mainOBB.ux + cv * mainOBB.vx,
+        unifiedEaveY + mainRidgeH - 0.7,
+        mainOBB.cz + cu * mainOBB.uz + cv * mainOBB.vz,
+        northStoneMat,
+        materials.c12DoorStone
+      );
+    }
+
+    // Low rustic stone courtyard wall (murete) + East corner pillar (clear of street 1B)
+    addCourtyardWall(
+      group,
+      [
+        [33.54, -37.32],
+        [34.15, -39.55],
+        [19.10, -43.90],
+      ],
+      1.08,
+      0.44,
+      1.2,
+      northStoneMat,
+      materials.c12DoorStone,
+      getElevation,
+      collisionPolys,
+      b.id
+    );
+    const pilG = getElevation(34.15, -39.55);
+    addBox(group, 0.56, 1.45, 0.56, northStoneMat, 34.15, pilG + 0.725, -39.55, true, true);
+    addBox(group, 0.64, 0.1, 0.64, materials.c12DoorStone, 34.15, pilG + 1.49, -39.55, true, true);
+
+    // Lower continuation kerb skirting white East annex & glass barn front
+    addCourtyardWall(
+      group,
+      [
+        [19.10, -43.90],
+        [18.80, -47.50],
+        [11.60, -50.60],
+        [4.50, -52.90],
+      ],
+      0.56,
+      0.38,
+      1.2,
+      northStoneMat,
+      materials.c12DoorStone,
+      getElevation,
+      collisionPolys,
+      b.id
+    );
+  }
 
   // --- WEST WALL LANTERN (part4 e2, visible left corner of ochre block in photo) ---
   const westEdgeEntry = wallsMap.get(`${part4.id}_e2`);
@@ -918,40 +1272,8 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
     westEdgeEntry.decGroup.add(wLampH);
   }
 
-  // --- WEST LOWER STONE WING (part2, South-facing stone gable) ---
+  // --- WEST LOWER STONE WING (part2 South facade — kept intact; roof unified with part1 below) ---
   if (part2) {
-    const p2e5a = part2.exterior[5]; // (13.73, -43.35)
-    const p2e5b = part2.exterior[0]; // (12.91, -35.08)
-    const p2Len = Math.hypot(p2e5b[0] - p2e5a[0], p2e5b[1] - p2e5a[1]);
-    const p2ux = (p2e5b[0] - p2e5a[0]) / p2Len;
-    const p2uz = (p2e5b[1] - p2e5a[1]) / p2Len;
-    const p2vx = -p2uz;
-    const p2vz = p2ux;
-    let p2MinU = Infinity,
-      p2MaxU = -Infinity,
-      p2MinV = Infinity,
-      p2MaxV = -Infinity;
-    for (const [px, pz] of part2.exterior) {
-      const u = px * p2ux + pz * p2uz;
-      const v = px * p2vx + pz * p2vz;
-      if (u < p2MinU) p2MinU = u;
-      if (u > p2MaxU) p2MaxU = u;
-      if (v < p2MinV) p2MinV = v;
-      if (v > p2MaxV) p2MaxV = v;
-    }
-    const part2OBB = {
-      cx: ((p2MinU + p2MaxU) * 0.5) * p2ux + ((p2MinV + p2MaxV) * 0.5) * p2vx,
-      cz: ((p2MinU + p2MaxU) * 0.5) * p2uz + ((p2MinV + p2MaxV) * 0.5) * p2vz,
-      ux: p2ux,
-      uz: p2uz,
-      vx: p2vx,
-      vz: p2vz,
-      lenU: p2MaxU - p2MinU,
-      lenV: p2MaxV - p2MinV,
-    };
-    addUnifiedGableRoof(group, part2OBB, part2WallTopY, 0.62, clayRoofMat, warmStoneMat, materials, -1, false);
-
-    // Decorate South gable wall part2 e1 (8.00 m)
     const p2SouthEntry = wallsMap.get(`${part2.id}_e1`);
     if (p2SouthEntry) {
       const sp1 = part2.exterior[1];
@@ -1022,9 +1344,314 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
     }
   }
 
-  // --- REAR NORTH BARN WING (part1) ---
+  // --- UNIFIED N-S GLASS-GABLE BARN (part1 + part2) WITH CATSLIDE & WHITE EAST ANNEX ---
   if (part1) {
-    addFlatWingRoofCap(group, part1.exterior, part1WallTopY, clayRoofMat, 3.2);
+    const bOrig = part1.exterior[3]; // [7.15, -45.54]
+    const bP2 = part1.exterior[2]; // [13.73, -43.35]
+    const bLen = Math.hypot(bP2[0] - bOrig[0], bP2[1] - bOrig[1]);
+    const bux = (bP2[0] - bOrig[0]) / bLen; // ESE
+    const buz = (bP2[1] - bOrig[1]) / bLen;
+    const bvx = buz; // NNE outward North
+    const bvz = -bux;
+    const bPt = (u, v) => [bOrig[0] + u * bux + v * bvx, bOrig[1] + u * buz + v * bvz];
+    const bPt3 = (u, v, y) => [bOrig[0] + u * bux + v * bvx, y, bOrig[1] + u * buz + v * bvz];
+
+    const uRidge = 3.85;
+    const barnPeakY = 17.25;
+    const barnPitch = 0.65;
+    const barnRoofY = (u) => barnPeakY - Math.abs(u - uRidge) * barnPitch;
+    const barnBaseY = 4.0;
+    const barnNorthV = 4.94;
+    const annexHighY = 13.55;
+    const annexLowY = 11.75;
+
+    buildingMaxY = Math.max(buildingMaxY, barnPeakY + 1.8);
+
+    const addBarnWall = (p1, p2, baseY, topY1, topY2, mat, wallKey = null, label = null) => {
+      const mesh = new THREE.Mesh(buildSlopedWallQuad(p1, p2, baseY, topY1, topY2, 3.6, false), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (wallKey) {
+        mesh.userData = { buildingId: b.id, wallKey, isMainFacade: false };
+        clickableMeshes.push(mesh);
+        const edgeLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+        const midX = (p1[0] + p2[0]) * 0.5;
+        const midZ = (p1[1] + p2[1]) * 0.5;
+        const midGroundY = getElevation(midX, midZ);
+        const nx = (p2[1] - p1[1]) / (edgeLen || 1);
+        const nz = -(p2[0] - p1[0]) / (edgeLen || 1);
+        const photoOverlay = new THREE.Mesh(
+          buildSlopedWallQuad(p1, p2, midGroundY - 0.15, topY1, topY2, 3.6, true),
+          new THREE.MeshStandardMaterial({ visible: false })
+        );
+        photoOverlay.position.set(nx * 0.04, 0, nz * 0.04);
+        photoOverlay.visible = false;
+        photoOverlay.userData = { buildingId: b.id, wallKey, isPhotoOverlay: true };
+        group.add(photoOverlay);
+        const decGroup = new THREE.Group();
+        decGroup.userData = { buildingId: b.id, wallKey, isFacadeDetail: true, isMainDetail: false };
+        group.add(decGroup);
+        wallsMap.set(wallKey, {
+          wallKey,
+          label: label || getCardinalLabel(nx, nz, edgeLen),
+          mesh,
+          overlayMesh: photoOverlay,
+          decGroup,
+          width: edgeLen,
+          height: Math.max(topY1, topY2) - (midGroundY - 0.15),
+          midX,
+          midZ,
+          midGroundY,
+          nx,
+          nz,
+          hasPhoto: false,
+          photoDataUrl: null,
+        });
+      }
+      group.add(mesh);
+      return mesh;
+    };
+
+    // 1. North Gable & West Catslide planar facade (v = 4.94, outward +v NNE)
+    addBarnWall(bPt(-7.38, barnNorthV), bPt(uRidge, barnNorthV), barnBaseY, barnRoofY(-7.38), barnPeakY, northStoneMat, `${part1.id}_e5`, 'Fachada Norte (cristalera) · 14,1 m');
+    addBarnWall(bPt(uRidge, barnNorthV), bPt(6.75, barnNorthV), barnBaseY, barnPeakY, barnRoofY(6.75), northStoneMat);
+
+    // Two tiny staggered dark windows on West catslide shoulder
+    const barnYaw = Math.atan2(bvx, bvz);
+    for (const [wu, wy, ww, wh] of [
+      [-3.85, 9.55, 0.56, 0.72],
+      [-5.65, 8.45, 0.50, 0.62],
+    ]) {
+      const hld = new THREE.Group();
+      const [wx, wz] = bPt(wu, barnNorthV);
+      hld.position.set(wx + bvx * 0.03, wy, wz + bvz * 0.03);
+      hld.rotation.y = barnYaw;
+      addNorthStoneWindow(hld, ww, wh, false, materials);
+      group.add(hld);
+    }
+
+    // 2. GIANT PENTAGONAL GLASS CURTAIN WALL ("CRISTALERA ENORME") centered at u = uRidge
+    const cwW = 4.56;
+    const cwHalf = cwW * 0.5;
+    const cwBotY = 8.40;
+    const cwPeakY = barnPeakY - 0.80; // 16.45
+    const cwShoulderY = cwPeakY - cwHalf * barnPitch; // 14.97
+    const curtainGrp = new THREE.Group();
+    const [cwX, cwZ] = bPt(uRidge, barnNorthV);
+    curtainGrp.position.set(cwX, 0, cwZ);
+    curtainGrp.rotation.y = barnYaw;
+
+    // Subtle stone perimeter reveal frame
+    const revShape = new THREE.Shape();
+    revShape.moveTo(-cwHalf - 0.16, cwBotY - 0.16);
+    revShape.lineTo(cwHalf + 0.16, cwBotY - 0.16);
+    revShape.lineTo(cwHalf + 0.16, cwShoulderY + 0.1);
+    revShape.lineTo(0, cwPeakY + 0.18);
+    revShape.lineTo(-cwHalf - 0.16, cwShoulderY + 0.1);
+    revShape.closePath();
+    const revHole = new THREE.Path();
+    revHole.moveTo(-cwHalf, cwBotY);
+    revHole.lineTo(cwHalf, cwBotY);
+    revHole.lineTo(cwHalf, cwShoulderY);
+    revHole.lineTo(0, cwPeakY);
+    revHole.lineTo(-cwHalf, cwShoulderY);
+    revHole.closePath();
+    revShape.holes.push(revHole);
+    const revGeo = new THREE.ExtrudeGeometry(revShape, { depth: 0.14, bevelEnabled: false });
+    const revMesh = new THREE.Mesh(revGeo, materials.c12DoorStone);
+    revMesh.position.z = -0.02;
+    revMesh.castShadow = true;
+    revMesh.receiveShadow = true;
+    curtainGrp.add(revMesh);
+
+    // Pentagonal sky-reflecting glass plane
+    const gShape = new THREE.Shape();
+    gShape.moveTo(-cwHalf, cwBotY);
+    gShape.lineTo(cwHalf, cwBotY);
+    gShape.lineTo(cwHalf, cwShoulderY);
+    gShape.lineTo(0, cwPeakY);
+    gShape.lineTo(-cwHalf, cwShoulderY);
+    gShape.closePath();
+    const glassGeo = new THREE.ShapeGeometry(gShape);
+    const gPos = glassGeo.attributes.position;
+    const gUv = glassGeo.attributes.uv;
+    for (let i = 0; i < gPos.count; i++) {
+      gUv.setXY(
+        i,
+        (gPos.getX(i) + cwHalf) / cwW,
+        (gPos.getY(i) - cwBotY) / (cwPeakY - cwBotY)
+      );
+    }
+    gUv.needsUpdate = true;
+    const glassMesh = new THREE.Mesh(glassGeo, materials.c12CurtainGlass);
+    glassMesh.position.z = 0.06;
+    curtainGrp.add(glassMesh);
+
+    // Dark charcoal-bronze steel perimeter frame
+    const frMat = materials.c12CurtainFrame;
+    addBox(curtainGrp, cwW + 0.16, 0.16, 0.16, frMat, 0, cwBotY, 0.10, true);
+    const jambH = cwShoulderY - cwBotY;
+    addBox(curtainGrp, 0.16, jambH, 0.16, frMat, -cwHalf, cwBotY + jambH * 0.5, 0.10, true);
+    addBox(curtainGrp, 0.16, jambH, 0.16, frMat, cwHalf, cwBotY + jambH * 0.5, 0.10, true);
+    const topSegLen = Math.hypot(cwHalf, cwPeakY - cwShoulderY) + 0.16;
+    const topAng = Math.atan2(cwPeakY - cwShoulderY, cwHalf);
+    for (const sx of [-1, 1]) {
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(topSegLen, 0.16, 0.16), frMat);
+      topBar.position.set(sx * cwHalf * 0.5, (cwShoulderY + cwPeakY) * 0.5, 0.10);
+      topBar.rotation.z = -sx * topAng;
+      topBar.castShadow = true;
+      curtainGrp.add(topBar);
+    }
+
+    // 3 full-height vertical mullions
+    for (const mx of [-cwW * 0.25, 0, cwW * 0.25]) {
+      const mTop = cwPeakY - Math.abs(mx) * barnPitch;
+      const mH = mTop - cwBotY;
+      addBox(curtainGrp, 0.085, mH, 0.14, frMat, mx, cwBotY + mH * 0.5, 0.10, true);
+    }
+
+    // 2 heavy floor-slab spandrel transoms + 3 slimmer glazing bars
+    for (const ty of [10.45, 13.15]) {
+      addBox(curtainGrp, cwW, 0.24, 0.15, frMat, 0, ty, 0.105, true);
+    }
+    for (const ty of [9.40, 11.80, 14.48]) {
+      addBox(curtainGrp, cwW, 0.065, 0.11, frMat, 0, ty, 0.095);
+    }
+
+    // Interior 1st-floor dark metal guardrail across all 4 bays
+    addBox(curtainGrp, cwW - 0.12, 0.032, 0.032, frMat, 0, 11.48, 0.085);
+    for (let i = 0; i < 22; i++) {
+      const bx = -cwHalf + 0.18 + (i / 21) * (cwW - 0.36);
+      addBox(curtainGrp, 0.018, 0.94, 0.018, frMat, bx, 11.01, 0.085);
+    }
+    group.add(curtainGrp);
+
+    // 3. West end wall (outward -u) & South catslide return wall (outward -v)
+    addBarnWall(bPt(-7.38, 0.0), bPt(-7.38, barnNorthV), barnBaseY, barnRoofY(-7.38), barnRoofY(-7.38), northStoneMat);
+    addBarnWall(bPt(0.0, 0.0), bPt(-7.38, 0.0), barnBaseY, barnRoofY(0.0), barnRoofY(-7.38), northStoneMat);
+
+    // 4. Tall barn East upper clerestory (bright white plaster above annex roof) & step-back stone cheek
+    addBarnWall(bPt(6.75, barnNorthV), bPt(6.75, 0.0), 13.20, barnRoofY(6.75), barnRoofY(6.75), materials.c12AnnexWhitePlaster);
+    addBarnWall(bPt(6.75, barnNorthV), bPt(6.75, 4.42), barnBaseY, annexHighY, annexHighY, northStoneMat);
+
+    // 5. Lower projecting East annex (North stone wall + white East wall + South seam + lean-to roof)
+    const annexNE = part1.exterior[0]; // [17.90, -46.16]
+    const annexSE = part1.exterior[1]; // [17.37, -42.14]
+    addBarnWall(bPt(6.75, 4.42), annexNE, barnBaseY, annexHighY, annexLowY, northStoneMat, `${part1.id}_e8`, 'Anejo Norte · 3,6 m');
+    addBarnWall(annexNE, annexSE, barnBaseY, annexLowY, annexLowY, materials.c12AnnexWhitePlaster, `${part1.id}_e0`, 'Anejo Este (cal) · 4,1 m');
+    addBarnWall(annexSE, bPt(6.75, 0.0), barnBaseY, annexLowY, annexHighY, northStoneMat);
+
+    // Two small recessed dark openings on annex North stone wall (matching image_2.png)
+    const aNdx = annexNE[0] - bPt(6.75, 4.42)[0];
+    const aNdz = annexNE[1] - bPt(6.75, 4.42)[1];
+    const aNLen = Math.hypot(aNdx, aNdz);
+    const aNnx = aNdz / aNLen;
+    const aNnz = -aNdx / aNLen;
+    const aNPlacer = createFacadePlacer(bPt(6.75, 4.42), annexNE, aNnx, aNnz, getElevation);
+    for (const [s, wy, ww, wh] of [
+      [0.65, 11.35, 0.72, 0.78],
+      [0.22, 11.15, 0.34, 0.68],
+    ]) {
+      const awH = aNPlacer.placeOnFacade(s, wy, 0.03);
+      addNorthStoneWindow(awH, ww, wh, false, materials);
+      group.add(awH);
+    }
+
+    // Sloped lean-to tiled roof over lower East annex
+    const ltA = bPt3(6.65, -0.22, annexHighY + 0.07);
+    const ltB = bPt3(6.65, 4.68, annexHighY + 0.07);
+    const ltC = bPt3(10.90, 4.68, annexLowY - 0.25);
+    const ltD = bPt3(10.90, -0.22, annexLowY - 0.25);
+    addRoofQuad(group, ltA, ltB, ltC, ltD, weatheredRoofMat);
+    // Subtle dark timber fascia along lean-to outer eave
+    const ltEaveLen = 4.90;
+    const ltFascia = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, ltEaveLen), materials.c12DarkTimber);
+    const ltMid = bPt3(10.90, 2.23, annexLowY - 0.32);
+    ltFascia.position.set(ltMid[0], ltMid[1], ltMid[2]);
+    ltFascia.rotation.y = Math.atan2(bvx, bvz);
+    group.add(ltFascia);
+
+    // 6. Unified continuous N-S barn + part2 roof (East slope + West slope + North catslide)
+    const vSouth = -8.45;
+    const vNorth = 5.38;
+    // East slope (2 quads to widen smoothly over part2 SE corner)
+    addRoofQuad(
+      group,
+      bPt3(uRidge, vSouth, barnPeakY),
+      bPt3(uRidge, 0.0, barnPeakY),
+      bPt3(7.18, 0.0, barnRoofY(7.18)),
+      bPt3(8.95, vSouth, barnRoofY(8.95)),
+      weatheredRoofMat
+    );
+    addRoofQuad(
+      group,
+      bPt3(uRidge, 0.0, barnPeakY),
+      bPt3(uRidge, vNorth, barnPeakY),
+      bPt3(7.18, vNorth, barnRoofY(7.18)),
+      bPt3(7.18, 0.0, barnRoofY(7.18)),
+      weatheredRoofMat
+    );
+    // West slope: South (part2) section + continuous North (part1 catslide) section
+    addRoofQuad(
+      group,
+      bPt3(uRidge, 0.15, barnPeakY),
+      bPt3(uRidge, vSouth, barnPeakY),
+      bPt3(-0.45, vSouth, barnRoofY(-0.45)),
+      bPt3(-0.45, 0.15, barnRoofY(-0.45)),
+      weatheredRoofMat
+    );
+    addRoofQuad(
+      group,
+      bPt3(uRidge, vNorth, barnPeakY),
+      bPt3(uRidge, -0.15, barnPeakY),
+      bPt3(-7.75, -0.15, barnRoofY(-7.75)),
+      bPt3(-7.75, vNorth, barnRoofY(-7.75)),
+      weatheredRoofMat
+    );
+
+    // Ridge stone cap along u = uRidge
+    const ridgeLen = vNorth - vSouth + 0.1;
+    const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, ridgeLen, 8), materials.c12DoorStone);
+    ridgeCap.rotation.x = Math.PI / 2;
+    const rGrp = new THREE.Group();
+    const rMid = bPt(uRidge, (vSouth + vNorth) * 0.5);
+    rGrp.position.set(rMid[0], barnPeakY + 0.06, rMid[1]);
+    rGrp.rotation.y = barnYaw;
+    rGrp.add(ridgeCap);
+    group.add(rGrp);
+
+    // Subtle stone verge coping flush along North gable rakes
+    const pRakeApex = new THREE.Vector3(...bPt3(uRidge, vNorth - 0.10, barnPeakY + 0.04));
+    for (const [uEnd, yEnd] of [
+      [-7.75, barnRoofY(-7.75) + 0.04],
+      [7.18, barnRoofY(7.18) + 0.04],
+    ]) {
+      const pEnd = new THREE.Vector3(...bPt3(uEnd, vNorth - 0.10, yEnd));
+      const diff = new THREE.Vector3().subVectors(pEnd, pRakeApex);
+      const rakeL = diff.length();
+      const rake = new THREE.Mesh(new THREE.BoxGeometry(rakeL + 0.12, 0.12, 0.24), materials.c12DoorStone);
+      rake.position.copy(pRakeApex).addScaledVector(diff, 0.5);
+      rake.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), diff.normalize());
+      group.add(rake);
+    }
+
+    // Closed South gable triangle and East/West eave strips above part2 wall top
+    if (part2) {
+      addBarnWall(bPt(uRidge, -8.10), bPt(0.18, -8.10), part2WallTopY - 0.1, barnPeakY, barnRoofY(0.18), warmStoneMat);
+      addBarnWall(bPt(8.18, -8.10), bPt(uRidge, -8.10), part2WallTopY - 0.1, barnRoofY(8.18), barnPeakY, warmStoneMat);
+      addBarnWall(bPt(6.75, 0.0), bPt(8.77, -8.11), part2WallTopY - 0.1, barnRoofY(6.75), barnRoofY(8.77), warmStoneMat);
+      addBarnWall(bPt(0.18, -8.11), bPt(0.0, 0.0), part2WallTopY - 0.1, barnRoofY(0.18), barnRoofY(0.0), warmStoneMat);
+    }
+
+    // Barn East roof stone chimney & dark metal peak flue pipe (image_2.png)
+    const [chX, chZ] = bPt(5.05, 0.35);
+    addPyreneanChimney(group, chX, barnRoofY(5.05) - 0.35, chZ, northStoneMat, materials.c12DoorStone);
+
+    const [flX, flZ] = bPt(3.85, 4.35);
+    const bFlue = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.45, 8), materials.c12CurtainFrame);
+    bFlue.position.set(flX, barnRoofY(3.85) + 0.55, flZ);
+    bFlue.castShadow = true;
+    group.add(bFlue);
   }
 
   return {
@@ -1039,6 +1666,6 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       lookZ: -30.5,
       pitch: 0.26,
     },
-    customStyleLabel: 'Arquitectura real modelada en 3D (fachada ocre, esquinales rojo/blanco, galería y buhardillas)',
+    customStyleLabel: 'Arquitectura real modelada en 3D (fachada Sur ocre con galería y buhardillas; fachada Norte de piedra con 2 buhardillas y borda trasera con gran cristalera pentagonal)',
   };
 }
