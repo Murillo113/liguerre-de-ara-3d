@@ -5319,6 +5319,123 @@ function createC10Materials() {
   const c10TerraceGrassTex = new THREE.CanvasTexture(tgc);
   c10TerraceGrassTex.colorSpace = THREE.SRGBColorSpace;
 
+  // 12. Weathered rough-hewn aged timber beam for North street bench (horizontal grain + cracks + mossy patina)
+  const btc = makeCanvas(512, 128);
+  const btctx = btc.getContext('2d');
+  const btbc = makeCanvas(512, 128);
+  const btbctx = btbc.getContext('2d');
+  btctx.fillStyle = '#7a634b';
+  btctx.fillRect(0, 0, 512, 128);
+  btbctx.fillStyle = '#808080';
+  btbctx.fillRect(0, 0, 512, 128);
+
+  // Broad weathered silvery-brown / warm-tan fiber streaks
+  const woodTones = ['#96826b', '#84694a', '#6d563f', '#8e7861', '#634c36'];
+  for (let i = 0; i < 48; i++) {
+    const y = rng() * 128;
+    const h = 2 + rng() * 7;
+    btctx.fillStyle = woodTones[Math.floor(rng() * woodTones.length)];
+    btctx.globalAlpha = 0.25 + rng() * 0.32;
+    btctx.fillRect(0, y, 512, h);
+    const bv = Math.round(105 + rng() * 65);
+    btbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    btbctx.globalAlpha = 0.28;
+    btbctx.fillRect(0, y, 512, h);
+  }
+  btctx.globalAlpha = 1.0;
+  btbctx.globalAlpha = 1.0;
+
+  // Dense horizontal wood-grain lines
+  for (let i = 0; i < 160; i++) {
+    const y0 = rng() * 128;
+    const amp = 1.2 + rng() * 2.4;
+    const freq = 0.012 + rng() * 0.022;
+    const ph = rng() * Math.PI * 2;
+    const dark = rng() < 0.55;
+    btctx.strokeStyle = dark ? 'rgba(56,39,24,0.42)' : 'rgba(176,158,136,0.28)';
+    btctx.lineWidth = 0.6 + rng() * 1.1;
+    btbctx.strokeStyle = dark ? 'rgba(55,55,55,0.5)' : 'rgba(205,205,205,0.35)';
+    btbctx.lineWidth = btctx.lineWidth;
+    btctx.beginPath();
+    btbctx.beginPath();
+    for (let x = 0; x <= 512; x += 16) {
+      const yy = y0 + Math.sin(x * freq + ph) * amp;
+      if (x === 0) {
+        btctx.moveTo(x, yy);
+        btbctx.moveTo(x, yy);
+      } else {
+        btctx.lineTo(x, yy);
+        btbctx.lineTo(x, yy);
+      }
+    }
+    btctx.stroke();
+    btbctx.stroke();
+  }
+
+  // Lengthwise dark drying cracks/splits
+  for (let i = 0; i < 14; i++) {
+    const sx = rng() * 440;
+    const sw = 40 + rng() * 190;
+    const sy = 8 + rng() * 112;
+    btctx.strokeStyle = '#352619';
+    btctx.lineWidth = 1.0 + rng() * 1.6;
+    btbctx.strokeStyle = '#181818';
+    btbctx.lineWidth = btctx.lineWidth + 0.6;
+    btctx.beginPath();
+    btbctx.beginPath();
+    btctx.moveTo(sx, sy);
+    btbctx.moveTo(sx, sy);
+    let cy = sy;
+    for (let x = sx + 16; x <= Math.min(512, sx + sw); x += 16) {
+      cy += (rng() - 0.5) * 2.2;
+      btctx.lineTo(x, cy);
+      btbctx.lineTo(x, cy);
+    }
+    btctx.stroke();
+    btbctx.stroke();
+  }
+
+  // Organic timber knots
+  for (let i = 0; i < 4; i++) {
+    const kx = 48 + rng() * 416;
+    const ky = 20 + rng() * 88;
+    const rx = 8 + rng() * 10;
+    const ry = 4 + rng() * 5;
+    btctx.fillStyle = 'rgba(54,37,23,0.68)';
+    btctx.beginPath();
+    btctx.ellipse(kx, ky, rx, ry, (rng() - 0.5) * 0.25, 0, Math.PI * 2);
+    btctx.fill();
+    btbctx.fillStyle = '#303030';
+    btbctx.beginPath();
+    btbctx.ellipse(kx, ky, rx, ry, 0, 0, Math.PI * 2);
+    btbctx.fill();
+  }
+
+  // Subtle olive-moss patina patches matching real Street View beam
+  for (let i = 0; i < 20; i++) {
+    const mx = rng() * 512;
+    const my = rng() * 128;
+    const mr = 10 + rng() * 26;
+    const grad = btctx.createRadialGradient(mx, my, 2, mx, my, mr);
+    grad.addColorStop(0, 'rgba(82, 95, 48, 0.36)');
+    grad.addColorStop(1, 'rgba(82, 95, 48, 0)');
+    btctx.fillStyle = grad;
+    btctx.beginPath();
+    btctx.ellipse(mx, my, mr * 1.4, mr * 0.65, 0, 0, Math.PI * 2);
+    btctx.fill();
+  }
+
+  const c10BenchTimberTex = new THREE.CanvasTexture(btc);
+  c10BenchTimberTex.wrapS = THREE.RepeatWrapping;
+  c10BenchTimberTex.wrapT = THREE.RepeatWrapping;
+  c10BenchTimberTex.colorSpace = THREE.SRGBColorSpace;
+  c10BenchTimberTex.anisotropy = 4;
+
+  const c10BenchTimberBump = new THREE.CanvasTexture(btbc);
+  c10BenchTimberBump.wrapS = THREE.RepeatWrapping;
+  c10BenchTimberBump.wrapT = THREE.RepeatWrapping;
+  c10BenchTimberBump.anisotropy = 4;
+
   return {
     c10WarmLimestone,
     c10LimewashStone,
@@ -5361,6 +5478,18 @@ function createC10Materials() {
     c10LoggiaPlaster: new THREE.MeshStandardMaterial({
       color: 0xd9cdb8,
       roughness: 0.9,
+      metalness: 0.01,
+    }),
+    c10BenchTimber: new THREE.MeshStandardMaterial({
+      map: c10BenchTimberTex,
+      bumpMap: c10BenchTimberBump,
+      bumpScale: 0.12,
+      roughness: 0.94,
+      metalness: 0.01,
+    }),
+    c10BenchTimberEnd: new THREE.MeshStandardMaterial({
+      color: 0x4b3826,
+      roughness: 0.95,
       metalness: 0.01,
     }),
   };

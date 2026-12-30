@@ -214,6 +214,63 @@ function addGrassClusterRow(parent, pA, pB, yBase, count, cardH, cardW, mat) {
 }
 
 /**
+ * Adds a weathered rough-hewn wooden timber beam bench resting on two low stone support blocks
+ * anchored deeply beneath the sloped street surface.
+ */
+function addTimberStreetBench(parent, pA, pB, outNx, outNz, getElevation, woodMat, endMat, footMat) {
+  const a = [pA[0] + outNx * 0.24, pA[1] + outNz * 0.24];
+  const b = [pB[0] + outNx * 0.24, pB[1] + outNz * 0.24];
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const len = Math.hypot(dx, dz);
+  if (len < 0.6) return;
+
+  const yaw = Math.atan2(-dz, dx);
+  const gA = getElevation(a[0], a[1]);
+  const gB = getElevation(b[0], b[1]);
+  const slopePitch = Math.atan2(gB - gA, len);
+
+  // Two low rustic stone support blocks (tacos de piedra) anchored 0.32 m below terrain
+  for (const t of [0.2 / len, 1 - 0.2 / len]) {
+    const fx = a[0] + dx * t;
+    const fz = a[1] + dz * t;
+    const gEnd = gA + (gB - gA) * t;
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.28), footMat);
+    foot.position.set(fx, gEnd + 0.24 - 0.28, fz);
+    foot.rotation.y = yaw;
+    foot.castShadow = true;
+    foot.receiveShadow = true;
+    parent.add(foot);
+  }
+
+  // Thick rough-hewn timber beam sloping smoothly parallel to street grade
+  const beamGrp = new THREE.Group();
+  beamGrp.position.set((a[0] + b[0]) * 0.5, (gA + gB) * 0.5 + 0.365, (a[1] + b[1]) * 0.5);
+  beamGrp.rotation.order = 'YXZ';
+  beamGrp.rotation.y = yaw;
+  beamGrp.rotation.z = slopePitch;
+
+  const mainLog = new THREE.Mesh(new THREE.BoxGeometry(len, 0.25, 0.34), woodMat);
+  mainLog.castShadow = true;
+  mainLog.receiveShadow = true;
+  beamGrp.add(mainLog);
+
+  const topCrown = new THREE.Mesh(new THREE.BoxGeometry(len - 0.04, 0.032, 0.26), woodMat);
+  topCrown.position.y = 0.135;
+  topCrown.castShadow = true;
+  topCrown.receiveShadow = true;
+  beamGrp.add(topCrown);
+
+  for (const sx of [-1, 1]) {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.23, 0.31), endMat);
+    cap.position.x = sx * (len * 0.5 - 0.002);
+    beamGrp.add(cap);
+  }
+
+  parent.add(beamGrp);
+}
+
+/**
  * Casa C-10 (C/ Única, nº 6, ref. 0267903YN4060N, año 1894):
  * 4 volúmenes fieles a las fotos reales:
  * - Volumen A: casona alta Este unificada (part5 + part6) con caliza dorada al Este/Sur,
@@ -685,17 +742,28 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
       bush.position.set(px, terTopY + 0.22, pz);
       group.add(bush);
     }
-    // Cut-stone street bench (banco corrido) hugging base of part2 North wall
-    const b2dx = p2B[0] - p2A[0];
-    const b2dz = p2B[1] - p2A[1];
-    const b2Len = Math.hypot(b2dx, b2dz);
-    const b2G = getElevation((p2A[0] + p2B[0]) * 0.5, (p2A[1] + p2B[1]) * 0.5);
-    const bench2 = new THREE.Mesh(new THREE.BoxGeometry(b2Len + 0.1, 1.08, 0.46), sillStoneMat);
-    bench2.position.set((p2A[0] + p2B[0]) * 0.5, b2G - 0.08, (p2A[1] + p2B[1]) * 0.5 - 0.28);
-    bench2.rotation.y = Math.atan2(-b2dz, b2dx);
-    bench2.castShadow = true;
-    bench2.receiveShadow = true;
-    group.add(bench2);
+    // Weathered rustic wooden timber beam bench hugging base of part2 North wall
+    addTimberStreetBench(
+      group,
+      [-21.02, 20.5],
+      [-17.65, 20.9],
+      0.116,
+      -0.993,
+      getElevation,
+      materials.c10BenchTimber,
+      materials.c10BenchTimberEnd,
+      weatheredStoneMat
+    );
+    // Vertical dark rain downspout at seam between part2 and part3 beams
+    const dsSeamG = getElevation(-21.14, 20.44);
+    const dsSeamTop = 19.65;
+    const dsSeamH = Math.max(0.5, dsSeamTop - (dsSeamG - 0.1));
+    const dsSeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.042, dsSeamH, 8),
+      timberMat
+    );
+    dsSeam.position.set(-21.14, dsSeamG - 0.1 + dsSeamH * 0.5, 20.44);
+    group.add(dsSeam);
   }
 
   // =========================================================================
@@ -874,11 +942,19 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
     nDec3.add(lH);
     lanternRefs.push({ glassMat: lGlassMat, light: lLight });
 
-    // Street bench continuation along s=0.0..0.38
-    const b3G = nPlacer3.groundAtS(0.19);
-    const b3H = nPlacer3.placeOnFacade(0.19, b3G - 0.08, 0.24);
-    addBox(b3H, 2.5, 1.08, 0.46, sillStoneMat, 0, 0, 0, true, true);
-    nDec3.add(b3H);
+    // Weathered rustic wooden timber beam bench continuation (s=0.025..0.43, clear of doorway at s=0.55)
+    const b3Pt = (s) => [p2[0] + (p1[0] - p2[0]) * s, p2[1] + (p1[1] - p2[1]) * s];
+    addTimberStreetBench(
+      nDec3,
+      b3Pt(0.025),
+      b3Pt(0.43),
+      (p2[1] - p1[1]) / nLen3,
+      -(p2[0] - p1[0]) / nLen3,
+      getElevation,
+      materials.c10BenchTimber,
+      materials.c10BenchTimberEnd,
+      weatheredStoneMat
+    );
   }
 
   // --- part4 South Wing Details (perpendicular East barn gate, downspout, South window/vent, stepped wall) ---
