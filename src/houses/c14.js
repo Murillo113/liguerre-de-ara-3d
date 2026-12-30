@@ -387,8 +387,8 @@ function addC14EspantabrujasChimney(parent, x, y, z, cutStoneMat, darkMat) {
 
 /**
  * Casa C-14 (C/ Única, nº 21): mampostería irregular del Sobrarbe, 18 canecillos de piedra,
- * portada adovelada con dos pináculos piramidales, ventana con persiana verde salvia,
- * ventanuco del ático, balcón en arco rebajado con barandilla, banco corrido escalonado,
+ * portada adovelada con dos piedras redondeadas en bajo relieve, ventana con persiana verde salvia,
+ * ventanuco del ático, balcón en arco rebajado con barandilla, banco corrido en pendiente continua,
  * gran chimenea espantabrujas con celosía, tubo metálico y cubierta oscura unificada.
  */
 export function buildHouseC14(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
@@ -658,19 +658,34 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   archMesh.receiveShadow = true;
   doorHld.add(archMesh);
 
-  addBox(doorHld, 2.26, 0.18, 0.30, materials.c14CutStone, 0, 2.66, 0.10, true);
-  for (const fx of [-0.90, 0.90]) {
-    addBox(doorHld, 0.32, 0.16, 0.28, materials.c14CutStone, fx, 2.82, 0.09, true);
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.62, 4), materials.c14CutStone);
-    fin.rotation.y = Math.PI / 4;
-    fin.position.set(fx, 3.20, 0.09);
-    fin.castShadow = true;
-    doorHld.add(fin);
-    const fCap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 7), materials.c14CutStone);
-    fCap.position.set(fx, 3.53, 0.09);
-    doorHld.add(fCap);
+  addBox(doorHld, 2.26, 0.16, 0.26, materials.c14CutStone, 0, 2.66, 0.08, true);
+  // Shallow rounded-top limestone ornaments above the portal cornice
+  const stoneShape = new THREE.Shape();
+  stoneShape.moveTo(-0.21, 0);
+  stoneShape.lineTo(0.21, 0);
+  stoneShape.lineTo(0.21, 0.09);
+  stoneShape.lineTo(0.195, 0.11);
+  stoneShape.lineTo(0.155, 0.52);
+  stoneShape.absarc(0, 0.52, 0.155, 0, Math.PI, false);
+  stoneShape.lineTo(-0.195, 0.11);
+  stoneShape.lineTo(-0.21, 0.09);
+  stoneShape.closePath();
+  const stoneGeo = new THREE.ExtrudeGeometry(stoneShape, {
+    depth: 0.042,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.01,
+    bevelSegments: 4,
+    curveSegments: 16,
+  });
+  for (const fx of [-0.88, 0.88]) {
+    const stoneOrn = new THREE.Mesh(stoneGeo, materials.c14CutStone);
+    stoneOrn.position.set(fx, 2.735, -0.036);
+    stoneOrn.castShadow = true;
+    stoneOrn.receiveShadow = true;
+    doorHld.add(stoneOrn);
   }
-  addBox(doorHld, 0.34, 0.34, 0.14, materials.c14CutStone, 0, 2.98, 0.08, true);
+  addBox(doorHld, 0.34, 0.34, 0.06, materials.c14CutStone, 0, 2.98, -0.005, true);
   frontDec.add(doorHld);
 
   // 1st floor: Recessed wooden casement window + pale sage-green rolled blind covering upper 35%
@@ -701,18 +716,55 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   frontDec.add(atticH);
 
   // --- COLUMN 3 (Right-Center, s=0.77) ---
-  const benchSegs = 4;
-  const bsStart = 0.50;
-  const bsEnd = 0.98;
-  const segLen = ((bsEnd - bsStart) / benchSegs) * flen;
-  for (let i = 0; i < benchSegs; i++) {
-    const sMid = bsStart + ((i + 0.5) / benchSegs) * (bsEnd - bsStart);
-    const bG = groundAtS(sMid);
-    const bH = placeOnFacade(sMid, bG, 0.25);
-    addBox(bH, segLen + 0.06, 0.62, 0.46, stoneMat, 0, 0.16, 0, true);
-    addBox(bH, segLen + 0.08, 0.10, 0.52, materials.c14CutStone, 0, 0.50, 0.02, true);
-    frontDec.add(bH);
+  // Continuous sloping stone bench following street grade from doorway pilaster to South corner
+  const bsStart = 0.485;
+  const bsEnd = 0.99;
+  const bSMid = (bsStart + bsEnd) * 0.5;
+  const benchLen = (bsEnd - bsStart) * flen;
+  const halfL = benchLen * 0.5;
+  const yLeftG = groundAtS(bsStart);
+  const yRightG = groundAtS(bsEnd);
+  const yMid = (yLeftG + yRightG) * 0.5;
+  const dyHalf = (yRightG - yLeftG) * 0.5;
+  const benchHolder = placeOnFacade(bSMid, yMid, 0);
+
+  const bodyShape = new THREE.Shape();
+  bodyShape.moveTo(-halfL, -dyHalf - 0.50);
+  bodyShape.lineTo(halfL, dyHalf - 0.50);
+  bodyShape.lineTo(halfL, dyHalf + 0.46);
+  bodyShape.lineTo(-halfL, -dyHalf + 0.46);
+  bodyShape.closePath();
+  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, { depth: 0.46, bevelEnabled: false });
+  const bUv = bodyGeo.attributes.uv;
+  for (let i = 0; i < bUv.count; i++) {
+    bUv.setXY(i, bUv.getX(i) / 3.6, bUv.getY(i) / 3.6);
   }
+  bUv.needsUpdate = true;
+  const bodyMesh = new THREE.Mesh(bodyGeo, stoneMat);
+  bodyMesh.position.z = -0.02;
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  benchHolder.add(bodyMesh);
+
+  const slabShape = new THREE.Shape();
+  slabShape.moveTo(-halfL - 0.025, -dyHalf + 0.45);
+  slabShape.lineTo(halfL + 0.025, dyHalf + 0.45);
+  slabShape.lineTo(halfL + 0.025, dyHalf + 0.55);
+  slabShape.lineTo(-halfL - 0.025, -dyHalf + 0.55);
+  slabShape.closePath();
+  const slabGeo = new THREE.ExtrudeGeometry(slabShape, {
+    depth: 0.52,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+  });
+  const slabMesh = new THREE.Mesh(slabGeo, materials.c14CutStone);
+  slabMesh.position.z = -0.02;
+  slabMesh.castShadow = true;
+  slabMesh.receiveShadow = true;
+  benchHolder.add(slabMesh);
+  frontDec.add(benchHolder);
 
   const w3H = placeOnFacade(0.77, yFloor1, 0.02);
   addBox(w3H, 1.14, 0.22, 0.16, materials.c14CutStone, 0, 0.88, 0.05, true);
