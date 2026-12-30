@@ -327,6 +327,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
   const wallsMap = new Map();
   let mainFacadeInfo = null;
   let buildingMaxY = -Infinity;
+  const lanternRefs = [];
 
   const part1 = b.parts.find((p) => p.id.endsWith('_part1')) || b.parts[0];
   const part2 = b.parts.find((p) => p.id.endsWith('_part2'));
@@ -694,42 +695,54 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
   void part4; // Unified into part3's 3-story envelope & roof
 
   // =========================================================================
-  // 2. TWO-PART part1: YELLOW PLASTER ANNEX (1A) + GREY RUBBLE-STONE BARN (1B)
+  // 2. TWO-PART part1: STONE/YELLOW ANNEX + COBERTIZO (1A) & PLAZA BARN (1B)
   // =========================================================================
   if (part1) {
     registerCollisionPoly(collisionPolys, b.id, part1);
     const minG1 = Math.min(...part1.exterior.map(([x, z]) => getElevation(x, z)));
     const base1 = minG1 - 3.6;
 
-    // --- 2A) YELLOW-OCHRE PLASTERED BARN-DOOR ANNEX ---
-    const aSE = [27.16, -3.64];
+    // --- 2A) ANNEX BLOCK 1A-NORTH (ONLY NORTH WALL YELLOW; LATERAL & GABLE IN STONE) ---
     const aSW = [23.16, -2.37];
     const aNW = [24.40, -7.47];
     const aNE = [26.93, -7.04];
     const aEastMid = [27.93, -6.78];
-    const annexPoly = [aSW, aNW, aNE, aEastMid, aSE];
+    const aSE = [27.16, -3.64];
+    const lerp2 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const aWmid = lerp2(aNW, aSW, 0.59);   // [23.67, -4.46] — 3.10 m south of aNW
+    const aEmid = lerp2(aEastMid, aSE, 0.59); // [27.48, -4.93]
+    const aWridge = lerp2(aNW, aSW, 0.42); // [23.88, -5.33] — 2.20 m south of aNW
+    const aEridge = lerp2(aEastMid, aSE, 0.42); // [27.61, -5.46]
     const yAnnexStoneTop = 12.50;
-    const yAnnexBack = 17.15;
-    const aHeights = [yAnnexBack, yAnnexEave, yAnnexEave, yAnnexEave, yAnnexBack];
-    buildingMaxY = Math.max(buildingMaxY, yAnnexBack + 0.5);
+    const yAnnexRidge = 16.45;
+    const yAnnexSouthEave = 15.80;
+    const yLanding = 12.65;
+    buildingMaxY = Math.max(buildingMaxY, yAnnexRidge + 0.5);
 
-    for (let i = 0; i < annexPoly.length; i++) {
-      const p1 = annexPoly[i];
-      const p2 = annexPoly[(i + 1) % annexPoly.length];
-      addWallQuadRange(group, p1, p2, base1, base1, yAnnexStoneTop, yAnnexStoneTop, darkRubbleStoneMat, 3.2, 3.0);
-      addWallQuadRange(
-        group,
-        p1,
-        p2,
-        yAnnexStoneTop,
-        yAnnexStoneTop,
-        aHeights[i],
-        aHeights[(i + 1) % annexPoly.length],
-        materials.c08YellowPlaster,
-        3.8,
-        3.4
-      );
-    }
+    // ONLY the North front wall (aNW -> aNE) has yellow plaster above the barn door stone base
+    addWallQuadRange(group, aNW, aNE, base1, base1, yAnnexStoneTop, yAnnexStoneTop, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(
+      group,
+      aNW,
+      aNE,
+      yAnnexStoneTop,
+      yAnnexStoneTop,
+      yAnnexEave,
+      yAnnexEave,
+      materials.c08YellowPlaster,
+      3.8,
+      3.4
+    );
+
+    // West lateral wall facing the plaza (aWmid -> aNW): 100% grey rubble stone to asymmetric gable peak
+    addWallQuadRange(group, aWmid, aWridge, base1, base1, yAnnexSouthEave, yAnnexRidge, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(group, aWridge, aNW, base1, base1, yAnnexRidge, yAnnexEave, darkRubbleStoneMat, 3.2, 3.0);
+
+    // East & South closing walls of Block 1A-North in grey rubble stone
+    addWallQuadRange(group, aNE, aEastMid, base1, base1, yAnnexEave, yAnnexEave, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(group, aEastMid, aEridge, base1, base1, yAnnexEave, yAnnexRidge, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(group, aEridge, aEmid, base1, base1, yAnnexRidge, yAnnexSouthEave, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(group, aEmid, aWmid, base1, base1, yAnnexSouthEave, yAnnexSouthEave, darkRubbleStoneMat, 3.2, 3.0);
 
     // North front face e8 ([24.40,-7.47] -> [26.93,-7.04], s=0 East/LEFT against part3, s=1 West/RIGHT)
     const anLen = Math.hypot(aNE[0] - aNW[0], aNE[1] - aNW[1]);
@@ -781,34 +794,80 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       anDec.add(rh);
     }
     group.add(anDec);
+    registerFace(`${part1.id}_annex_n`, aNW, aNE, anG - 0.15, yAnnexEave, anDec, false, 'Anexo ocre (Portón pajar) · 2,6 m');
 
-    // Sloped clay-tile roof over yellow annex rising into stone barn wall behind + Velux skylight
+    // West lateral stone face details (aWmid -> aNW, s=0 NW/LEFT, s=1 SW/RIGHT)
+    const wLen = Math.hypot(aNW[0] - aWmid[0], aNW[1] - aWmid[1]);
+    const wNx = (aNW[1] - aWmid[1]) / wLen;
+    const wNz = -(aNW[0] - aWmid[0]) / wLen;
+    const wPlacer = createFacadePlacer(aWmid, aNW, wNx, wNz, getElevation);
+    const wDec = new THREE.Group();
+    wDec.userData = { buildingId: b.id, wallKey: `${part1.id}_annex_w`, isFacadeDetail: true, isMainDetail: false };
+    // Small stone-framed recessed square opening high on the stone gable wall
+    const wOp = wPlacer.placeOnFacade(0.72, 14.30, 0.02);
+    addBox(wOp, 0.36, 0.36, 0.05, materials.belfryDark, 0, 0, 0.02);
+    addBox(wOp, 0.58, 0.12, 0.12, materials.c08CorbelStone, 0, 0.24, 0.04, true);
+    addBox(wOp, 0.52, 0.10, 0.12, materials.c08CorbelStone, 0, -0.23, 0.04, true);
+    addBox(wOp, 0.10, 0.36, 0.10, materials.c08CorbelStone, -0.23, 0, 0.04, true);
+    addBox(wOp, 0.10, 0.36, 0.10, materials.c08CorbelStone, 0.23, 0, 0.04, true);
+    wDec.add(wOp);
+    // Vertical grey metal downspout at right edge (s=0.96) draining the cobertizo gutter (zero cables)
+    const wDsG = wPlacer.groundAtS(0.96);
+    const wDsH = 15.32 - wDsG;
+    const wDs = wPlacer.placeOnFacade(0.96, wDsG + wDsH * 0.5, 0.09);
+    const wPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, wDsH, 10), materials.c08DownspoutGrey);
+    wPipe.castShadow = true;
+    wDs.add(wPipe);
+    const wElb = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 0.34), materials.c08DownspoutGrey);
+    wElb.position.set(0, wDsH * 0.5 - 0.04, 0.17);
+    wDs.add(wElb);
+    for (const fy of [-0.30, 0.0, 0.30]) {
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.05, 10), materials.iron);
+      strap.position.y = wDsH * fy;
+      wDs.add(strap);
+    }
+    wDec.add(wDs);
+    group.add(wDec);
+    registerFace(`${part1.id}_annex_w`, aWmid, aNW, wDsG - 0.15, yAnnexRidge, wDec, false, 'Lateral piedra anexo · 3,1 m');
+
+    // Asymmetric gable clay-tile roof over Block 1A-North + overhanging West timber gable soffit
     const ovN = [anNx * 0.42, anNz * 0.42];
-    const rNW = [aNW[0] + ovN[0], yAnnexEave - 0.10, aNW[1] + ovN[1]];
-    const rNE = [aNE[0] + ovN[0] + 0.05, yAnnexEave - 0.10, aNE[1] + ovN[1]];
-    const rSE = [aSE[0] + 0.08, yAnnexBack + 0.04, aSE[1]];
-    const rSW = [aSW[0] - 0.08, yAnnexBack + 0.04, aSW[1]];
-    // u runs East-West, v runs N->S up the slope so teja ribs flow downhill
-    addRoofQuad(group, rNW, rNE, rSE, rSW, clayRoofMat, 2.4, 2.4);
-    addBeam3D(group, rNW, rSW, 0.10, 0.11, materials.darkTimber);
+    const ovW = [wNx * 0.36, wNz * 0.36];
+    const rNW = [aNW[0] + ovN[0] + ovW[0], yAnnexEave - 0.14, aNW[1] + ovN[1] + ovW[1]];
+    const rNE = [aNE[0] + ovN[0] + 0.05, yAnnexEave - 0.14, aNE[1] + ovN[1]];
+    const rWridge = [aWridge[0] + ovW[0], yAnnexRidge + 0.04, aWridge[1] + ovW[1]];
+    const rEridge = [aEridge[0] + 0.08, yAnnexRidge + 0.04, aEridge[1]];
+    const rWmid = [aWmid[0] + ovW[0], yAnnexSouthEave - 0.05, aWmid[1] + ovW[1]];
+    const rEmid = [aEmid[0] + 0.08, yAnnexSouthEave - 0.05, aEmid[1]];
+    addRoofQuad(group, rNW, rNE, rEridge, rWridge, clayRoofMat, 2.4, 2.4);
+    addRoofQuad(group, rWmid, rEmid, rEridge, rWridge, clayRoofMat, 2.4, 2.4);
+    addBeam3D(group, rWridge, rEridge, 0.13, 0.13, materials.c08GutterRed);
+    // Dark timber bargeboards & plank soffit underside along overhanging West gable
+    addBeam3D(group, rNW, rWridge, 0.10, 0.13, materials.darkTimber);
+    addBeam3D(group, rWridge, rWmid, 0.10, 0.13, materials.darkTimber);
+    const sNW = [aNW[0] + ovN[0], yAnnexEave - 0.19, aNW[1] + ovN[1]];
+    const sWr = [aWridge[0], yAnnexRidge - 0.02, aWridge[1]];
+    const sWm = [aWmid[0], yAnnexSouthEave - 0.10, aWmid[1]];
+    addRoofQuad(group, [rNW[0], rNW[1] - 0.05, rNW[2]], sNW, sWr, [rWridge[0], rWridge[1] - 0.05, rWridge[2]], materials.darkTimber, 1.8, 1.8);
+    addRoofQuad(group, [rWmid[0], rWmid[1] - 0.05, rWmid[2]], sWm, sWr, [rWridge[0], rWridge[1] - 0.05, rWridge[2]], materials.darkTimber, 1.8, 1.8);
 
-    // Recessed dark-framed blue-grey Velux skylight on left slope (s ~ 0.24)
-    const skU = 0.72; // closer to NE/part3 (LEFT from street)
-    const skV = 0.34;
+    // Blue-grey Velux skylight on North clay-tile slope (flush & parallel to slope)
+    const skU = 0.68; // closer to NE/part3 (LEFT from street)
+    const skV = 0.48;
     const skL = [rNW[0] + (rNE[0] - rNW[0]) * skU, rNW[1] + (rNE[1] - rNW[1]) * skU, rNW[2] + (rNE[2] - rNW[2]) * skU];
-    const skB = [rSW[0] + (rSE[0] - rSW[0]) * skU, rSW[1] + (rSE[1] - rSW[1]) * skU, rSW[2] + (rSE[2] - rSW[2]) * skU];
+    const skB = [rWridge[0] + (rEridge[0] - rWridge[0]) * skU, rWridge[1] + (rEridge[1] - rWridge[1]) * skU, rWridge[2] + (rEridge[2] - rWridge[2]) * skU];
     const skPos = [skL[0] + (skB[0] - skL[0]) * skV, skL[1] + (skB[1] - skL[1]) * skV + 0.05, skL[2] + (skB[2] - skL[2]) * skV];
     const skGrp = new THREE.Group();
     skGrp.position.set(skPos[0], skPos[1], skPos[2]);
     const slopeDist = Math.hypot(skB[0] - skL[0], skB[2] - skL[2]);
     skGrp.rotation.order = 'YXZ';
     skGrp.rotation.set(Math.atan2(skB[1] - skL[1], slopeDist), anPlacer.fYaw, 0, 'YXZ');
-    addBox(skGrp, 0.62, 0.07, 0.82, materials.iron, 0, 0, 0, true);
+    addBox(skGrp, 0.58, 0.07, 0.72, materials.iron, 0, 0, 0, true);
     addBox(
       skGrp,
-      0.50,
+      0.46,
       0.06,
-      0.70,
+      0.60,
       new THREE.MeshStandardMaterial({ color: 0x6b8eb0, roughness: 0.25, metalness: 0.20 }),
       0,
       0.015,
@@ -816,23 +875,96 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     );
     group.add(skGrp);
 
-    registerFace(`${part1.id}_annex_n`, aNW, aNE, anG - 0.15, yAnnexEave, anDec, false, 'Anexo ocre (Portón pajar) · 2,6 m');
+    // --- 2A-SOUTH: COVERED COBERTIZO PORCH & ELEVATED WOODEN DOOR (matching image.png right side) ---
+    const pBackN = [25.08, -4.55];
+    const pBackS = [24.57, -2.82];
+    // Recessed back stone wall + side closing walls (front aSW -> aWmid stays completely open above yLanding)
+    addWallQuadRange(group, pBackS, pBackN, base1, base1, 15.85, 15.85, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(group, aWmid, pBackN, base1, base1, 15.85, 15.85, darkRubbleStoneMat, 3.2, 3.0);
+    addWallQuadRange(group, aSW, pBackS, base1, base1, 15.85, 15.85, darkRubbleStoneMat, 3.2, 3.0);
+    // Solid stone platform floor inside the cobertizo connecting smoothly to the stair landing
+    const platShape = new THREE.Shape();
+    platShape.moveTo(aSW[0], -aSW[1]);
+    platShape.lineTo(aWmid[0], -aWmid[1]);
+    platShape.lineTo(pBackN[0], -pBackN[1]);
+    platShape.lineTo(pBackS[0], -pBackS[1]);
+    platShape.closePath();
+    const platGeo = new THREE.ExtrudeGeometry(platShape, { depth: yLanding - base1 - 0.06, bevelEnabled: false });
+    platGeo.rotateX(-Math.PI / 2);
+    const platMesh = new THREE.Mesh(platGeo, darkRubbleStoneMat);
+    platMesh.position.y = base1;
+    platMesh.receiveShadow = true;
+    group.add(platMesh);
+    const capGeo = new THREE.ExtrudeGeometry(platShape, { depth: 0.06, bevelEnabled: false });
+    capGeo.rotateX(-Math.PI / 2);
+    const capMesh = new THREE.Mesh(capGeo, materials.c08PlinthStone);
+    capMesh.position.y = yLanding - 0.06;
+    capMesh.receiveShadow = true;
+    group.add(capMesh);
+
+    // Rustic vertical-plank wooden door inside the covered porch
+    const pbLen = Math.hypot(pBackN[0] - pBackS[0], pBackN[1] - pBackS[1]);
+    const pbNx = (pBackN[1] - pBackS[1]) / pbLen;
+    const pbNz = -(pBackN[0] - pBackS[0]) / pbLen;
+    const pbPlacer = createFacadePlacer(pBackS, pBackN, pbNx, pbNz, getElevation);
+    const pbDec = new THREE.Group();
+    const pdW = 1.06;
+    const pdH = 1.94;
+    const cdH = pbPlacer.placeOnFacade(0.50, yLanding + pdH * 0.5, 0.02);
+    addBox(cdH, pdW + 0.16, pdH + 0.08, 0.10, materials.belfryDark, 0, 0, 0.01);
+    addBox(cdH, pdW, pdH, 0.06, materials.c08AnnexBarnDoor, 0, 0, 0.045, true, true);
+    addBox(cdH, 1.34, 0.16, 0.18, materials.darkTimber, 0, pdH * 0.5 + 0.08, 0.06, true);
+    addBox(cdH, 0.10, pdH, 0.14, materials.darkTimber, -pdW * 0.5 - 0.05, 0, 0.05, true);
+    addBox(cdH, 0.10, pdH, 0.14, materials.darkTimber, pdW * 0.5 + 0.05, 0, 0.05, true);
+    pbDec.add(cdH);
+    group.add(pbDec);
+
+    // Overhanging mono-pitch cobertizo timber + clay-tile roof
+    const cNW = [aWmid[0] + wNx * 0.42, 15.32, aWmid[1] + wNz * 0.42];
+    const cSW = [aSW[0] + wNx * 0.42 - 0.08, 15.32, aSW[1] + wNz * 0.42 + 0.32];
+    const cNE = [pBackN[0] + 0.40, 15.82, pBackN[1]];
+    const cSE = [pBackS[0] + 0.40, 15.82, pBackS[1] + 0.32];
+    addRoofQuad(group, cSW, cNW, cNE, cSE, clayRoofMat, 2.2, 2.2);
+    addRoofQuad(
+      group,
+      [cSW[0], cSW[1] - 0.06, cSW[2]],
+      [cNW[0], cNW[1] - 0.06, cNW[2]],
+      [cNE[0], cNE[1] - 0.06, cNE[2]],
+      [cSE[0], cSE[1] - 0.06, cSE[2]],
+      materials.darkTimber,
+      1.8,
+      1.8
+    );
+    // 2 heavy transverse timber beams spanning N-S across the porch under the rafters
+    for (const bt of [0.22, 0.62]) {
+      const bN = [cNW[0] + (cNE[0] - cNW[0]) * bt, cNW[1] + (cNE[1] - cNW[1]) * bt - 0.18, cNW[2] + (cNE[2] - cNW[2]) * bt];
+      const bS = [cSW[0] + (cSE[0] - cSW[0]) * bt, cSW[1] + (cSE[1] - cSW[1]) * bt - 0.18, cSW[2] + (cSE[2] - cSW[2]) * bt];
+      addBeam3D(group, bN, bS, 0.18, 0.20, materials.darkTimber);
+    }
+    // 5 sloped dark timber rafters running E-W under the soffit
+    for (let k = 0; k < 5; k++) {
+      const rt = (k + 0.35) / 4.7;
+      const rF = [cNW[0] + (cSW[0] - cNW[0]) * rt, cNW[1] + (cSW[1] - cNW[1]) * rt - 0.10, cNW[2] + (cSW[2] - cNW[2]) * rt];
+      const rB = [cNE[0] + (cSE[0] - cNE[0]) * rt, cNE[1] + (cSE[1] - cNE[1]) * rt - 0.10, cNE[2] + (cSE[2] - cNE[2]) * rt];
+      addBeam3D(group, rF, rB, 0.09, 0.11, materials.darkTimber);
+    }
+    // Terracotta front gutter along cobertizo eave
+    addBeam3D(group, cNW, cSW, 0.11, 0.10, materials.c08GutterRed);
 
     // --- 2B) UNPLASTERED GREY RUBBLE-STONE BARN (1B) ---
     const barnPoly = [
       [16.77, 6.38],
       [18.89, -3.41],
       [23.16, -2.37],
-      [27.16, -3.64],
-      [28.27, -3.39],
+      [27.88, -1.44],
       [26.12, 7.27],
       [25.53, 7.12],
       [25.16, 7.03],
       [24.99, 8.49],
       [18.31, 6.74],
     ];
-    const yStoneBarnEave = 17.35;
-    buildingMaxY = Math.max(buildingMaxY, yStoneBarnEave + 2.0);
+    const yStoneBarnEave = 16.95;
+    buildingMaxY = Math.max(buildingMaxY, yStoneBarnEave + 3.0);
     for (let i = 0; i < barnPoly.length; i++) {
       addWallQuadRange(
         group,
@@ -848,50 +980,144 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       );
     }
 
-    // North wall e6 ([18.89,-3.41] -> [23.16,-2.37]): small shuttered window at s=0.14 + base weeds
+    // North wall e6 ([18.89,-3.41] -> [23.16,-2.37], s=0 East/cobertizo, s=1 West/plaza corner)
     const bN1 = [18.89, -3.41];
     const bN2 = [23.16, -2.37];
     const bnLen = Math.hypot(bN2[0] - bN1[0], bN2[1] - bN1[1]);
-    const bnPlacer = createFacadePlacer(bN1, bN2, (bN2[1] - bN1[1]) / bnLen, -(bN2[0] - bN1[0]) / bnLen, getElevation);
+    const bnNx = (bN2[1] - bN1[1]) / bnLen;
+    const bnNz = -(bN2[0] - bN1[0]) / bnLen;
+    const bnPlacer = createFacadePlacer(bN1, bN2, bnNx, bnNz, getElevation);
     const bnDec = new THREE.Group();
-    const bwH = bnPlacer.placeOnFacade(0.14, 13.85, 0.02);
+    // Small shuttered wood window above middle of stone stairs (matching image.png far right)
+    const bwH = bnPlacer.placeOnFacade(0.44, 14.05, 0.02);
     addBox(bwH, 0.88, 0.12, 0.12, materials.darkTimber, 0, 0.48, 0.04, true);
     addBox(bwH, 0.72, 0.88, 0.06, materials.belfryDark, 0, 0, 0.02);
     addBox(bwH, 0.60, 0.76, 0.04, materials.c08AnnexBarnDoor, 0, 0, 0.04);
     bnDec.add(bwH);
-    const weedMat = new THREE.MeshStandardMaterial({ color: 0x3d4d2c, roughness: 0.92, metalness: 0.0 });
-    const weedStops = [
-      [0.12, 0.11],
-      [0.19, 0.09],
-      [0.36, 0.14],
-      [0.58, 0.10],
-      [0.65, 0.13],
-      [0.82, 0.11],
-    ];
-    for (const [ws, wRad] of weedStops) {
-      const wg = bnPlacer.groundAtS(ws);
-      const wh = bnPlacer.placeOnFacade(ws, wg + 0.06, 0.16);
-      const tuft = new THREE.Mesh(new THREE.IcosahedronGeometry(wRad, 0), weedMat);
-      tuft.scale.set(1.4, 0.45, 0.9);
-      wh.add(tuft);
-      bnDec.add(wh);
-    }
-    group.add(bnDec);
-    registerFace(`${part1.id}_barn_n`, bN1, bN2, base1, yStoneBarnEave, bnDec, false, 'Pajar de piedra gris · 4,4 m');
 
-    // Pitched rough grey stone losa roof over stone barn aligned with e6 (E-W ridge)
-    const bux = (bN2[0] - bN1[0]) / bnLen;
-    const buz = (bN2[1] - bN1[1]) / bnLen;
-    const bvx = -buz;
+    // Clean grass-free exterior stone staircase descending East -> West along e6
+    const stairW = 1.12;
+    const gBot = bnPlacer.groundAtS(0.98);
+    // Top stone landing (s = 0.00..0.26)
+    const landLen = 0.26 * bnLen;
+    const landH = yLanding - 0.06 - base1;
+    const landBox = bnPlacer.placeOnFacade(0.13, base1 + landH * 0.5, stairW * 0.5);
+    addBox(landBox, landLen + 0.04, landH, stairW, darkRubbleStoneMat, 0, 0, 0, true, true);
+    const landSlab = bnPlacer.placeOnFacade(0.13, yLanding - 0.03, stairW * 0.5 + 0.01);
+    addBox(landSlab, landLen + 0.06, 0.07, stairW + 0.04, materials.c08PlinthStone, 0, 0, 0, true, true);
+    bnDec.add(landBox, landSlab);
+
+    // 9 crisp cut-stone steps from s = 0.26 down to s = 1.02
+    const numSteps = 9;
+    const sStart = 0.26;
+    const sEnd = 1.02;
+    const stepLen = ((sEnd - sStart) * bnLen) / numSteps;
+    for (let st = 0; st < numSteps; st++) {
+      const frac = (st + 0.5) / numSteps;
+      const sc = sStart + (sEnd - sStart) * frac;
+      const topY = yLanding - ((st + 1) / numSteps) * (yLanding - gBot);
+      const rH = Math.max(0.25, topY - 0.05 - base1);
+      const riser = bnPlacer.placeOnFacade(sc, base1 + rH * 0.5, stairW * 0.5);
+      addBox(riser, stepLen + 0.02, rH, stairW, darkRubbleStoneMat, 0, 0, 0, true, true);
+      const tread = bnPlacer.placeOnFacade(sc, topY - 0.03, stairW * 0.5 + 0.01);
+      addBox(tread, stepLen + 0.05, 0.06, stairW + 0.04, materials.c08PlinthStone, 0, 0, 0, true, true);
+      bnDec.add(riser, tread);
+    }
+
+    // Outer rubble-stone retaining cheek wall & parapet (depthOut = 0.98..1.28 m)
+    const wallD = 0.30;
+    const wallDepthCenter = 1.13;
+    const wallSegs = [
+      [0.00, 0.26, yLanding + 0.62, yLanding + 0.62],
+      [0.26, 0.54, yLanding + 0.62, (yLanding + gBot) * 0.5 + 0.60],
+      [0.54, 0.78, (yLanding + gBot) * 0.5 + 0.60, gBot + 0.92],
+      [0.78, 1.00, gBot + 0.92, gBot + 0.55],
+    ];
+    for (const [s0, s1, y0, y1] of wallSegs) {
+      const p0 = bnPlacer.placeOnFacade(s0, 0, wallDepthCenter).position;
+      const p1 = bnPlacer.placeOnFacade(s1, 0, wallDepthCenter).position;
+      const wpA = [p0.x, p0.z];
+      const wpB = [p1.x, p1.z];
+      const ox = bnNx * (wallD * 0.5);
+      const oz = bnNz * (wallD * 0.5);
+      addWallQuadRange(group, [wpA[0] + ox, wpA[1] + oz], [wpB[0] + ox, wpB[1] + oz], base1, base1, y0, y1, darkRubbleStoneMat, 2.8, 2.4);
+      addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpA[0] - ox, wpA[1] - oz], base1, base1, y0, y1, darkRubbleStoneMat, 2.8, 2.4);
+      // Close outer end of parapet cleanly at s=1.00
+      if (s1 === 1.00) {
+        addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpB[0] + ox, wpB[1] + oz], base1, base1, y1, y1, darkRubbleStoneMat, 2.0, 2.0);
+      }
+    }
+    // 7 irregular rounded/beveled grey coping stones along parapet top (ZERO grass)
+    const copingSpecs = [
+      [0.08, 0.52, 0.20, yLanding + 0.68],
+      [0.21, 0.48, 0.18, yLanding + 0.66],
+      [0.35, 0.54, 0.21, yLanding + 0.52],
+      [0.50, 0.46, 0.19, (yLanding + gBot) * 0.5 + 0.67],
+      [0.64, 0.52, 0.20, gBot + 1.15],
+      [0.78, 0.48, 0.18, gBot + 0.96],
+      [0.92, 0.50, 0.19, gBot + 0.72],
+    ];
+    for (const [cs, cw, ch, cy] of copingSpecs) {
+      const chGrp = bnPlacer.placeOnFacade(cs, cy, wallDepthCenter);
+      addBox(chGrp, cw, ch, wallD + 0.08, materials.c08CorbelStone, 0, 0, 0, true, true);
+      bnDec.add(chGrp);
+    }
+
+    // Weathered wooden handrail bar along top landing (s = 0.02..0.34, y ~ 13.48)
+    const hrA = bnPlacer.placeOnFacade(0.02, 13.52, wallDepthCenter).position;
+    const hrB = bnPlacer.placeOnFacade(0.34, 13.42, wallDepthCenter).position;
+    const hrVec = new THREE.Vector3(hrB.x - hrA.x, hrB.y - hrA.y, hrB.z - hrA.z);
+    const hrMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.042, hrVec.length(), 10),
+      materials.c08PortalWood
+    );
+    hrMesh.position.set((hrA.x + hrB.x) * 0.5, (hrA.y + hrB.y) * 0.5, (hrA.z + hrB.z) * 0.5);
+    hrMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hrVec.clone().normalize());
+    hrMesh.castShadow = true;
+    group.add(hrMesh);
+    for (const ps of [0.06, 0.30]) {
+      const postY = ps < 0.2 ? 13.38 : 13.28;
+      const pH = 0.28;
+      const ph = bnPlacer.placeOnFacade(ps, postY, wallDepthCenter);
+      addBox(ph, 0.075, pH, 0.075, materials.darkTimber, 0, 0, 0, true);
+      bnDec.add(ph);
+    }
+
+    // Compact collision polygon around the exterior stone staircase (leaving >5.2 m open street)
+    const stS0 = bnPlacer.placeOnFacade(0.00, 0, 0).position;
+    const stS1 = bnPlacer.placeOnFacade(1.02, 0, 0).position;
+    const stS2 = bnPlacer.placeOnFacade(1.02, 0, 1.28).position;
+    const stS3 = bnPlacer.placeOnFacade(0.00, 0, 1.28).position;
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        [stS0.x, stS0.z],
+        [stS1.x, stS1.z],
+        [stS2.x, stS2.z],
+        [stS3.x, stS3.z],
+      ],
+      holes: [],
+    });
+
+    group.add(bnDec);
+    registerFace(`${part1.id}_barn_n`, bN1, bN2, base1, yStoneBarnEave, bnDec, false, 'Pajar de piedra y escalera · 4,4 m');
+
+    // e5-aligned pitched grey stone losa gable roof over part1B (west gable flush with e5 plaza wall)
+    const e5S = [16.77, 6.38];
+    const e5N = [18.89, -3.41];
+    const e5Len = Math.hypot(e5N[0] - e5S[0], e5N[1] - e5S[1]);
+    const bux = -(e5N[1] - e5S[1]) / e5Len; // Eastward ridge vector (+0.977, +0.212)
+    const buz = (e5N[0] - e5S[0]) / e5Len;
+    const bvx = -buz;                        // Southward along e5 (-0.212, +0.977)
     const bvz = bux;
-    let bMinU = Infinity, bMaxU = -Infinity, bMinV = Infinity, bMaxV = -Infinity;
+    const vN = e5N[0] * bvx + e5N[1] * bvz;
+    const vS = e5S[0] * bvx + e5S[1] * bvz;
+    const bMinV = Math.min(vN, vS);
+    const bMaxV = Math.max(vN, vS);
+    let bMinU = Infinity, bMaxU = -Infinity;
     for (const [px, pz] of barnPoly) {
       const u = px * bux + pz * buz;
-      const v = px * bvx + pz * bvz;
       if (u < bMinU) bMinU = u;
       if (u > bMaxU) bMaxU = u;
-      if (v < bMinV) bMinV = v;
-      if (v > bMaxV) bMaxV = v;
     }
     addUnifiedGableRoof(
       group,
@@ -906,13 +1132,145 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
         lenV: bMaxV - bMinV,
       },
       yStoneBarnEave,
-      0.38,
+      0.54,
       losaRoofMat,
       darkRubbleStoneMat,
       materials,
       -1,
       false
     );
+
+    // --- WEST PLAZA GABLE FACADE e5 ([16.77, 6.38] -> [18.89, -3.41], s=0 North/LEFT, s=1 South/RIGHT) ---
+    const e5nx = (e5N[1] - e5S[1]) / e5Len;
+    const e5nz = -(e5N[0] - e5S[0]) / e5Len;
+    const e5Placer = createFacadePlacer(e5S, e5N, e5nx, e5nz, getElevation);
+    const e5Dec = new THREE.Group();
+    e5Dec.userData = { buildingId: b.id, wallKey: `${part1.id}_plaza_w`, isFacadeDetail: true, isMainDetail: false };
+
+    // Alpha-feathered weathered lime mortar wash patch in the middle of the rubble gable
+    const mwH = e5Placer.placeOnFacade(0.45, 14.35, 0.02);
+    const mwPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.5), materials.c08PlazaMortarWash);
+    mwH.add(mwPlane);
+    e5Dec.add(mwH);
+
+    // Top gable vertical dark ventilation slit
+    const ventH = e5Placer.placeOnFacade(0.42, 18.75, 0.02);
+    addBox(ventH, 0.26, 0.62, 0.06, materials.belfryDark, 0, 0, 0.02);
+    addBox(ventH, 0.42, 0.08, 0.09, materials.c08CorbelStone, 0, 0.34, 0.03);
+    addBox(ventH, 0.42, 0.08, 0.09, materials.c08CorbelStone, 0, -0.34, 0.03);
+    e5Dec.add(ventH);
+
+    // Hanging wrought-iron street lantern (farol, zero aerial cables)
+    const lntH = e5Placer.placeOnFacade(0.37, 15.15, 0.03);
+    addBox(lntH, 0.14, 0.34, 0.04, materials.iron, 0, 0, 0, true);
+    addBox(lntH, 0.04, 0.04, 0.50, materials.iron, 0, 0.10, 0.25, true);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.34), materials.iron);
+    brace.position.set(0, -0.02, 0.14);
+    brace.rotation.x = -0.68;
+    lntH.add(brace);
+    const lGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4b0,
+      emissive: 0xffb350,
+      emissiveIntensity: 0.18,
+      roughness: 0.25,
+    });
+    const lHood = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.16, 6), materials.iron);
+    lHood.position.set(0, -0.04, 0.46);
+    lHood.castShadow = true;
+    lntH.add(lHood);
+    const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.24, 6), lGlassMat);
+    lGlass.position.set(0, -0.20, 0.46);
+    lntH.add(lGlass);
+    const lBase = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.08, 6), materials.iron);
+    lBase.rotation.x = Math.PI;
+    lBase.position.set(0, -0.36, 0.46);
+    lntH.add(lBase);
+    const lLight = new THREE.PointLight(0xffb860, 0.0, 18, 1.7);
+    lLight.position.set(0, -0.22, 0.62);
+    lntH.add(lLight);
+    lanternRefs.push({ glassMat: lGlassMat, light: lLight });
+    e5Dec.add(lntH);
+
+    // Low recessed square barred basement window (4x4 iron grille over weathered wood shutter)
+    const bwG = e5Placer.groundAtS(0.50);
+    const bWinH = e5Placer.placeOnFacade(0.50, bwG + 0.98, 0.02);
+    addBox(bWinH, 1.12, 0.24, 0.14, materials.c08PlinthStone, 0, 0.56, 0.05, true);
+    addBox(bWinH, 0.98, 0.12, 0.16, materials.c08PlinthStone, 0, -0.50, 0.06, true);
+    addBox(bWinH, 0.84, 0.90, 0.05, materials.c08PortalWood, 0, 0, 0.02);
+    for (let v = 0; v < 4; v++) {
+      const bx = ((v + 0.5) / 4 - 0.5) * 0.76;
+      addBox(bWinH, 0.022, 0.86, 0.022, materials.iron, bx, 0, 0.075, true);
+    }
+    for (let hz = 0; hz < 4; hz++) {
+      const by = ((hz + 0.5) / 4 - 0.5) * 0.80;
+      addBox(bWinH, 0.80, 0.022, 0.022, materials.iron, 0, by, 0.075, true);
+    }
+    e5Dec.add(bWinH);
+
+    // Three subtle flush historic stone lintels marking walled-up openings
+    for (const [ls, lyOff] of [[0.22, 2.30], [0.35, 1.98], [0.66, 2.30]]) {
+      const lg = e5Placer.groundAtS(ls);
+      const lintH = e5Placer.placeOnFacade(ls, lg + lyOff, 0.035);
+      addBox(lintH, 1.05, 0.18, 0.06, materials.c08PlinthStone, 0, 0, 0, false, true);
+      e5Dec.add(lintH);
+    }
+
+    // Cast-iron metal plaza fountain (fuente de metal) matching image_2.png
+    const fG = e5Placer.groundAtS(0.80);
+    const fH = e5Placer.placeOnFacade(0.80, fG, 0.55);
+    // Cut-stone square pedestal & basin seated into plaza cobblestones
+    addBox(fH, 0.78, 0.46, 0.72, materials.c08PlinthStone, 0, 0.11, 0, true, true);
+    addBox(fH, 0.56, 0.04, 0.34, materials.belfryDark, 0, 0.345, 0.12);
+    for (let gi = -2; gi <= 2; gi++) {
+      addBox(fH, 0.022, 0.02, 0.32, materials.iron, gi * 0.10, 0.36, 0.12);
+    }
+    // Arched cast-iron vertical stele
+    const fShape = new THREE.Shape();
+    fShape.moveTo(-0.21, 0);
+    fShape.lineTo(0.21, 0);
+    fShape.lineTo(0.21, 0.82);
+    fShape.absarc(0, 0.82, 0.21, 0, Math.PI, false);
+    fShape.closePath();
+    const fSteleGeo = new THREE.ExtrudeGeometry(fShape, { depth: 0.18, bevelEnabled: false, curveSegments: 16 });
+    const fStele = new THREE.Mesh(fSteleGeo, materials.c08CastIron);
+    fStele.position.set(0, 0.34, -0.22);
+    fStele.castShadow = true;
+    fStele.receiveShadow = true;
+    fH.add(fStele);
+    // Subtle raised border & front embossed medallion panel
+    const fReliefMat = new THREE.MeshStandardMaterial({ color: 0x7e92a0, roughness: 0.44, metalness: 0.28 });
+    addBox(fH, 0.32, 0.64, 0.03, fReliefMat, 0, 0.72, -0.025);
+    const fMed = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 16), fReliefMat);
+    fMed.rotation.x = Math.PI / 2;
+    fMed.position.set(0, 1.08, -0.025);
+    fH.add(fMed);
+    // Brass spout (caño) & push button
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.20, 10), materials.c08BrassSpout);
+    spout.rotation.x = Math.PI / 2 + 0.18;
+    spout.position.set(0, 0.86, 0.06);
+    spout.castShadow = true;
+    fH.add(spout);
+    const pushBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.05, 10), materials.c08BrassSpout);
+    pushBtn.rotation.x = Math.PI / 2;
+    pushBtn.position.set(0, 1.00, -0.01);
+    fH.add(pushBtn);
+    e5Dec.add(fH);
+
+    // Two small tidy dark-green shrubs flanking the fountain base (far from stone stairs)
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x2e4a23, roughness: 0.90, metalness: 0.0 });
+    for (const [bs, br, bh] of [[0.73, 0.28, 0.36], [0.88, 0.34, 0.44]]) {
+      const bg = e5Placer.groundAtS(bs);
+      const bGrp = e5Placer.placeOnFacade(bs, bg + bh * 0.55, 0.32);
+      const sMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(br, 1), bushMat);
+      sMesh.scale.set(1.15, bh / br, 0.85);
+      sMesh.castShadow = true;
+      sMesh.receiveShadow = true;
+      bGrp.add(sMesh);
+      e5Dec.add(bGrp);
+    }
+
+    group.add(e5Dec);
+    registerFace(`${part1.id}_plaza_w`, e5S, e5N, base1, yStoneBarnEave + 2.7, e5Dec, false, 'Fachada hastial plaza (Fuente y farol) · 10,0 m');
   }
 
   // =========================================================================
@@ -980,7 +1338,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     walls: wallsMap,
     mainFacade: mainFacadeInfo,
     buildingMaxY,
-    lanternRefs: [],
+    lanternRefs,
     customFocus: {
       x: 24.5,
       z: -15.5,
@@ -989,6 +1347,6 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       pitch: 0.14,
     },
     customStyleLabel:
-      'Arquitectura real modelada en 3D (C/ Única, nº 23: revoco tirolés, esquinales rojo/crema, frisos esgrafiados, portada "23", anexo ocre con portón y pajar de piedra)',
+      'Arquitectura real modelada en 3D (C/ Única, nº 23: revoco tirolés, esquinales rojo/crema, frisos esgrafiados, portada "23", anexo con portón, cobertizo, escalera de piedra y fuente metálica de plaza)',
   };
 }

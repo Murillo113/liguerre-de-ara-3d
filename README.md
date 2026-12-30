@@ -13,8 +13,9 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-01` | C/ Única, nº 22 | Modelada en 3D (revoco teja, balcones remetidos, portón y farol) | [`src/houses/c01.js`](src/houses/c01.js) |
 | `C-02` | C/ Única, nº 7 | Modelada en 3D (doble galería de 5 arcos, 5 buhardillas, fachadas Este/Oeste ocres, borda con hiedra, ala de piedra de 2 plantas y jardín de césped con cerca de madera y árboles) | [`src/houses/c02.js`](src/houses/c02.js) |
 | `C-03` | Borda / Nave (C/ Única, nº 20) | Modelada en 3D (mampostería del Sobrarbe, teja árabe, portón metálico Norte, cartel *Ligüerre de Ara*, *Camino de Santiago* y farol de forja) | [`src/houses/c03.js`](src/houses/c03.js) |
+| `C-04` | Borda / Cobertizo (C/ Única, nº 25) | Modelada en 3D (mampostería gris, cubierta de losa, terraza de piedra y portón elevado de madera) | [`src/houses/c04.js`](src/houses/c04.js) |
 | `C-06` | C/ Única, nº 9 (*Casa Rural*) | Modelada en 3D (piedra del Sobrarbe, balcones de forja panzuda, banco corrido, placa CR y chimenea *espantabrujas*) | [`src/houses/c06.js`](src/houses/c06.js) |
-| `C-08` | C/ Única, nº 23 | Modelada en 3D (revoco tirolés gris-ocre, esquinales rojo/crema, dos frisos esgrafiados, portada en arco "23", balcones azules, anexo ocre con portón y pajar de piedra con cubierta de losa) | [`src/houses/c08.js`](src/houses/c08.js) |
+| `C-08` | C/ Única, nº 23 | Modelada en 3D (revoco tirolés, esquinales rojo/crema, frisos esgrafiados, portada "23", frente Norte ocre con portón, lateral y cobertizo de piedra con escalera exterior y fuente metálica en la plaza) | [`src/houses/c08.js`](src/houses/c08.js) |
 | `C-10` | C/ Única, nº 6 | Modelada en 3D (4 volúmenes: casona caliza dorada con balcones y terraza verde, galería Sur con canecillos, terraza Norte, farol y garaje Oeste) | [`src/houses/c10.js`](src/houses/c10.js) |
 | `C-12` | C/ Única, nº 11 | Modelada en 3D (fachada Sur ocre con esquinales rojo/blanco, galería en arco y buhardillas; fachada Norte de piedra con 14 ventanas escalonadas, 2 buhardillas y borda trasera con gran cristalera pentagonal) | [`src/houses/c12.js`](src/houses/c12.js) |
 | `C-13` | C/ Única, nº 16 | Modelada en 3D (caliza luminosa, doble escalinata de sillería, balcones con ménsulas, buhardilla y pajar con escalera exterior) | [`src/houses/c13.js`](src/houses/c13.js) |
@@ -25,7 +26,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-24` | Casa Rural / Local (C/ Única, nº 15) | Modelada en 3D (mampostería rústica, cubierta unificada, escalera exterior transitable de piedra y portada acristalada) | [`src/houses/c24.js`](src/houses/c24.js) |
 | `C-26` | Casa en Afueras (*La Cabañera*) | Modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, pérgola y muro de piedra hasta la iglesia) | [`src/houses/c26.js`](src/houses/c26.js) |
 | `C-27` | Iglesia de la Asunción | Modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa y campanas, pórtico abovedado encalado, sacristía, contrafuertes, murete y crucero) | [`src/houses/c27.js`](src/houses/c27.js) |
-| Resto (`C-04`–`C-43`) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
+| Resto (`C-07`, `C-09`, `C-11`…) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
 ## Controles
 
@@ -56,6 +57,7 @@ src/
     c01.js         # Casa C-01 (C/ Única, nº 22)
     c02.js         # Parcela C-02 (C/ Única, nº 7)
     c03.js         # Borda C-03 (C/ Única, nº 20)
+    c04.js         # Borda / Cobertizo C-04 (C/ Única, nº 25)
     c06.js         # Casa C-06 (C/ Única, nº 9 — Casa Rural)
     c08.js         # Casa C-08 (C/ Única, nº 23)
     c10.js         # Casa C-10 (C/ Única, nº 6)

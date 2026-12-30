@@ -6181,6 +6181,54 @@ function createC08Materials() {
     bumpMap: configureRepeat(new THREE.CanvasTexture(ctb), false),
   };
 
+  // 11. Organic alpha-feathered weathered lime mortar wash patch for C-08 West plaza gable (e5)
+  const mwc = makeCanvas(512, 512);
+  const mwctx = mwc.getContext('2d');
+  mwctx.clearRect(0, 0, 512, 512);
+  const mwRng = mulberry32(8055);
+  for (let i = 0; i < 65; i++) {
+    const cx = 140 + mwRng() * 232;
+    const cy = 120 + mwRng() * 272;
+    const rad = 42 + mwRng() * 92;
+    const g = mwctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    const tone = mwRng();
+    if (tone < 0.5) {
+      g.addColorStop(0, `rgba(174, 167, 150, ${0.16 + mwRng() * 0.16})`);
+      g.addColorStop(0.55, `rgba(164, 158, 142, ${0.09 + mwRng() * 0.09})`);
+    } else {
+      g.addColorStop(0, `rgba(153, 147, 132, ${0.15 + mwRng() * 0.15})`);
+      g.addColorStop(0.55, `rgba(146, 140, 126, ${0.08 + mwRng() * 0.08})`);
+    }
+    g.addColorStop(1, 'rgba(164, 158, 142, 0)');
+    mwctx.fillStyle = g;
+    mwctx.beginPath();
+    mwctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    mwctx.fill();
+  }
+  // Subtle mineral speckles strictly within soft interior ellipse
+  for (let i = 0; i < 900; i++) {
+    const ang = mwRng() * Math.PI * 2;
+    const dist = Math.sqrt(mwRng()) * 175;
+    const px = 256 + Math.cos(ang) * dist;
+    const py = 256 + Math.sin(ang) * dist * 1.08;
+    const alpha = Math.max(0, (1 - dist / 185) * 0.22);
+    mwctx.fillStyle = mwRng() > 0.5 ? `rgba(120, 114, 102, ${alpha})` : `rgba(210, 202, 184, ${alpha})`;
+    const sz = 1.5 + mwRng() * 3.0;
+    mwctx.fillRect(px, py, sz, sz);
+  }
+  // Enforce smooth elliptical fade to alpha=0 well inside canvas edges
+  mwctx.globalCompositeOperation = 'destination-in';
+  const fade = mwctx.createRadialGradient(256, 256, 60, 256, 256, 232);
+  fade.addColorStop(0, 'rgba(255,255,255,1)');
+  fade.addColorStop(0.65, 'rgba(255,255,255,0.75)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  mwctx.fillStyle = fade;
+  mwctx.fillRect(0, 0, 512, 512);
+  mwctx.globalCompositeOperation = 'source-over';
+  const c08PlazaMortarWashTex = new THREE.CanvasTexture(mwc);
+  c08PlazaMortarWashTex.colorSpace = THREE.SRGBColorSpace;
+  c08PlazaMortarWashTex.anisotropy = 4;
+
   return {
     c08RoughStucco,
     c08DarkRubbleStone,
@@ -6267,6 +6315,25 @@ function createC08Materials() {
       color: 0x7d7f7e,
       roughness: 0.55,
       metalness: 0.40,
+    }),
+    c08PlazaMortarWash: new THREE.MeshStandardMaterial({
+      map: c08PlazaMortarWashTex,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.96,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }),
+    c08CastIron: new THREE.MeshStandardMaterial({
+      color: 0x6b7e8c,
+      roughness: 0.48,
+      metalness: 0.30,
+    }),
+    c08BrassSpout: new THREE.MeshStandardMaterial({
+      color: 0x8f7a4a,
+      roughness: 0.38,
+      metalness: 0.72,
     }),
   };
 }
