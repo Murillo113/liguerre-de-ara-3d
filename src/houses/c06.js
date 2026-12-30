@@ -346,12 +346,6 @@ export function buildHouseC06(group, b, getElevation, materials, clickableMeshes
   eastInfo.decGroup.add(lampH);
 
   // --- 1B. EAST ALLEY FACADE DETAILS (s=0 SE/left .. s=1 NE/right) ---
-  // Upper whitewashed/cream plaster panel on right 66% of East wall (above stone ground floor)
-  const plasterBotY = gMid + 3.05;
-  const plasterH = eaveY - plasterBotY;
-  const plasterPanel = ePlacer.placeOnFacade(0.67, plasterBotY + plasterH * 0.5, 0.015);
-  addBox(plasterPanel, eLen * 0.66, plasterH, 0.03, materials.c02GalleryCream, 0, 0, 0, false, true);
-  eastInfo.decGroup.add(plasterPanel);
 
   // Exposed wooden eave rafters (canecillos) along East eave
   for (let r = 0; r < 14; r++) {
@@ -418,25 +412,43 @@ export function buildHouseC06(group, b, getElevation, materials, clickableMeshes
 
   // Ground floor: arched stone entrance doorway (s=0.40) + brown wooden plaque (s=0.22)
   const nDoorG = nPlacer.groundAtS(0.40);
-  const nDoorH = nPlacer.placeOnFacade(0.40, nDoorG, 0.03);
-  addBox(nDoorH, 1.38, 1.65, 0.16, materials.c06CutStone, 0, 0.82, 0.04, true);
-  const nArch = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.69, 0.69, 0.16, 12, 1, false, 0, Math.PI),
+  const nDoorH = nPlacer.placeOnFacade(0.40, nDoorG, 0.02);
+  const archRIn = 0.48;
+  const archROut = 0.72;
+  const springH = 1.62;
+  // Stone arch surround (jambs + semicircular voussoir arch)
+  const archFrameSh = new THREE.Shape();
+  archFrameSh.moveTo(-archROut, 0);
+  archFrameSh.lineTo(-archROut, springH);
+  archFrameSh.absarc(0, springH, archROut, Math.PI, 0, true);
+  archFrameSh.lineTo(archROut, 0);
+  archFrameSh.lineTo(archRIn, 0);
+  archFrameSh.lineTo(archRIn, springH);
+  archFrameSh.absarc(0, springH, archRIn, 0, Math.PI, false);
+  archFrameSh.lineTo(-archRIn, 0);
+  archFrameSh.closePath();
+  const archFrameMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(archFrameSh, { depth: 0.14, bevelEnabled: false, curveSegments: 16 }),
     materials.c06CutStone
   );
-  nArch.rotation.z = Math.PI / 2;
-  nArch.rotation.x = Math.PI / 2;
-  nArch.position.set(0, 1.65, 0.04);
-  nDoorH.add(nArch);
-  addBox(nDoorH, 1.02, 1.65, 0.06, materials.c06DoorWood, 0, 0.82, 0.10);
-  const nDoorArch = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.51, 0.51, 0.06, 12, 1, false, 0, Math.PI),
+  archFrameMesh.position.z = 0.01;
+  archFrameMesh.castShadow = true;
+  archFrameMesh.receiveShadow = true;
+  nDoorH.add(archFrameMesh);
+
+  // Recessed dark oak arched door
+  const doorSh = new THREE.Shape();
+  doorSh.moveTo(-archRIn, 0);
+  doorSh.lineTo(-archRIn, springH);
+  doorSh.absarc(0, springH, archRIn, Math.PI, 0, true);
+  doorSh.lineTo(archRIn, 0);
+  doorSh.closePath();
+  const doorMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(doorSh, { depth: 0.06, bevelEnabled: false, curveSegments: 16 }),
     materials.c06DoorWood
   );
-  nDoorArch.rotation.z = Math.PI / 2;
-  nDoorArch.rotation.x = Math.PI / 2;
-  nDoorArch.position.set(0, 1.65, 0.10);
-  nDoorH.add(nDoorArch);
+  doorMesh.position.z = 0.02;
+  nDoorH.add(doorMesh);
   northInfo.decGroup.add(nDoorH);
 
   // Small brown wooden plaque to the left of arched doorway
