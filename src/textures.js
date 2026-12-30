@@ -7775,38 +7775,40 @@ function createC33Materials() {
 
 /**
  * Generates procedural architectural textures for Casa C-31 (22152B00500184) and
- * adjacent Borda C-34 (22152B00500396):
- * - C-31: dark blue-grey Pyrenean masonry with warm ochre accent stones, terracotta barrel
- *   tiles (teja árabe), vertical-plank honey-wood shutters/lintels, and terracotta porch tiles.
- * - C-34: weathered grey/ochre rubble stone and pale silver-grey Pyrenean slate roof slabs.
+ * adjacent Borda C-34 (22152B00500396), using softened real-world colors sampled from photos:
+ * - C-31: weathered grey-taupe limestone with muted ochre accents, sun-bleached salmon-terracotta
+ *   barrel tiles, desaturated pale honey-beige pine shutters, blonde-oak lintels, dusty terracotta
+ *   patio tiles, bright limestone retaining wall, spring-green mowed lawn, and pale limestone flags.
+ * - C-34: pale weathered grey-buff rubble stone and sun-bleached silver-grey Pyrenean slate roof.
  */
 function createC31C34Materials() {
   const rng = mulberry32(313402);
 
-  // 1. C-31 dark charcoal/blue-grey Pyrenean stone with occasional warm ochre stones
+  // 1. C-31 softened weathered grey-taupe Pyrenean limestone with muted warm ochre stones
   const c31Stone = generateStonePair(
     3102,
     {
-      mortar: '#837c70',
+      mortar: '#aca598',
       stones: [
-        [78, 82, 86],
-        [96, 98, 100],
-        [116, 114, 108],
-        [156, 128, 88],
-        [66, 70, 76],
-        [134, 122, 102],
-        [88, 92, 98],
+        [126, 128, 130],
+        [142, 141, 136],
+        [158, 154, 144],
+        [174, 156, 124],
+        [112, 115, 118],
+        [164, 152, 132],
+        [134, 136, 138],
+        [182, 168, 138],
       ],
     },
     { rows: 22, gap: 2.6, ashlar: false }
   );
 
-  // 2. C-31 terracotta barrel-tile roof (teja árabe)
+  // 2. C-31 softer sun-bleached salmon-terracotta barrel-tile roof (teja árabe)
   const rc = makeCanvas(512, 512);
   const rb = makeCanvas(512, 512);
   const rctx = rc.getContext('2d');
   const rbctx = rb.getContext('2d');
-  rctx.fillStyle = '#5a3826';
+  rctx.fillStyle = '#765848';
   rctx.fillRect(0, 0, 512, 512);
   rbctx.fillStyle = '#383838';
   rbctx.fillRect(0, 0, 512, 512);
@@ -7815,35 +7817,35 @@ function createC31C34Materials() {
   const tw = 512 / tCols;
   const th = 512 / tRows;
   const tPal = [
-    [182, 118, 78],
-    [164, 102, 66],
-    [194, 134, 92],
-    [144, 88, 56],
-    [172, 116, 82],
+    [206, 154, 120],
+    [194, 142, 108],
+    [216, 168, 134],
+    [182, 130, 98],
+    [202, 150, 118],
   ];
   for (let r = 0; r < tRows; r++) {
     const ry = r * th;
     for (let c = 0; c < tCols; c++) {
       const rx = c * tw + ((r % 2) * tw * 0.12);
       const base = tPal[Math.floor(rng() * tPal.length)];
-      const tone = 0.88 + rng() * 0.24;
+      const tone = 0.90 + rng() * 0.20;
       const rr = Math.min(255, Math.round(base[0] * tone));
       const gg = Math.min(255, Math.round(base[1] * tone));
       const bb = Math.min(255, Math.round(base[2] * tone));
       const g = rctx.createLinearGradient(rx, 0, rx + tw, 0);
-      g.addColorStop(0, `rgb(${Math.round(rr * 0.58)},${Math.round(gg * 0.56)},${Math.round(bb * 0.52)})`);
-      g.addColorStop(0.42, `rgb(${rr},${gg},${bb})`);
-      g.addColorStop(0.84, `rgb(${Math.round(rr * 0.82)},${Math.round(gg * 0.80)},${Math.round(bb * 0.78)})`);
-      g.addColorStop(1, `rgb(${Math.round(rr * 0.48)},${Math.round(gg * 0.46)},${Math.round(bb * 0.44)})`);
+      g.addColorStop(0, `rgb(${Math.round(rr * 0.66)},${Math.round(gg * 0.64)},${Math.round(bb * 0.62)})`);
+      g.addColorStop(0.44, `rgb(${rr},${gg},${bb})`);
+      g.addColorStop(0.84, `rgb(${Math.round(rr * 0.86)},${Math.round(gg * 0.84)},${Math.round(bb * 0.82)})`);
+      g.addColorStop(1, `rgb(${Math.round(rr * 0.56)},${Math.round(gg * 0.54)},${Math.round(bb * 0.52)})`);
       rctx.fillStyle = g;
       rctx.fillRect(rx, ry, tw - 1.2, th - 1.6);
-      rctx.fillStyle = 'rgba(38, 22, 14, 0.52)';
-      rctx.fillRect(rx, ry + th - 2.6, tw, 2.6);
+      rctx.fillStyle = 'rgba(58, 38, 28, 0.42)';
+      rctx.fillRect(rx, ry + th - 2.4, tw, 2.4);
 
       const bg = rbctx.createLinearGradient(rx, 0, rx + tw, 0);
-      bg.addColorStop(0, '#323232');
-      bg.addColorStop(0.48, '#e0e0e0');
-      bg.addColorStop(1, '#2c2c2c');
+      bg.addColorStop(0, '#363636');
+      bg.addColorStop(0.48, '#dcdcdc');
+      bg.addColorStop(1, '#303030');
       rbctx.fillStyle = bg;
       rbctx.fillRect(rx, ry, tw - 1.2, th - 1.6);
     }
@@ -7851,67 +7853,127 @@ function createC31C34Materials() {
   const c31RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
   const c31RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
 
-  // 3. C-31 vertical-plank honey wood (shutters, gable hood, timber lintels)
+  // 3. C-31 desaturated pale honey-beige vertical-plank pine shutters
   const hc = makeCanvas(256, 256);
   const hctx = hc.getContext('2d');
-  hctx.fillStyle = '#c4985a';
+  hctx.fillStyle = '#d5c29c';
   hctx.fillRect(0, 0, 256, 256);
   const plankCount = 12;
   const pw = 256 / plankCount;
   for (let i = 0; i < plankCount; i++) {
     const px = i * pw;
-    const shade = 0.90 + rng() * 0.20;
-    hctx.fillStyle = `rgb(${Math.round(196 * shade)},${Math.round(152 * shade)},${Math.round(92 * shade)})`;
+    const s = 0.94 + rng() * 0.12;
+    hctx.fillStyle = `rgb(${Math.round(212 * s)},${Math.round(192 * s)},${Math.round(154 * s)})`;
     hctx.fillRect(px + 1, 0, pw - 2, 256);
-    hctx.fillStyle = 'rgba(66, 42, 18, 0.45)';
-    hctx.fillRect(px, 0, 1.5, 256);
-    for (let g = 0; g < 6; g++) {
-      hctx.fillStyle = 'rgba(110, 72, 32, 0.14)';
-      hctx.fillRect(px + 2 + rng() * (pw - 4), 0, 1.1, 256);
+    hctx.fillStyle = 'rgba(118, 96, 66, 0.28)';
+    hctx.fillRect(px, 0, 1.3, 256);
+    for (let g = 0; g < 5; g++) {
+      hctx.fillStyle = 'rgba(138, 114, 78, 0.10)';
+      hctx.fillRect(px + 2 + rng() * (pw - 4), 0, 1.0, 256);
     }
   }
   const c31HoneyTex = new THREE.CanvasTexture(hc);
   c31HoneyTex.colorSpace = THREE.SRGBColorSpace;
   c31HoneyTex.anisotropy = 4;
 
-  // 4. C-31 terracotta patio floor tile
+  // 4. C-31 dusty salmon-terracotta patio floor tiles
   const fc = makeCanvas(256, 256);
   const fctx = fc.getContext('2d');
-  fctx.fillStyle = '#755b48';
+  fctx.fillStyle = '#a89888';
   fctx.fillRect(0, 0, 256, 256);
   for (let r = 0; r < 6; r++) {
     for (let c = 0; c < 6; c++) {
-      const sh = 0.88 + rng() * 0.22;
-      fctx.fillStyle = `rgb(${Math.round(182 * sh)},${Math.round(126 * sh)},${Math.round(96 * sh)})`;
+      const sh = 0.90 + rng() * 0.18;
+      fctx.fillStyle = `rgb(${Math.round(196 * sh)},${Math.round(142 * sh)},${Math.round(112 * sh)})`;
       fctx.fillRect(c * 42.6 + 2, r * 42.6 + 2, 38.6, 38.6);
     }
   }
   const c31TerracottaMap = configureRepeat(new THREE.CanvasTexture(fc), true);
 
-  // 5. C-34 weathered warm grey/ochre rubble masonry
+  // 5. C-31 soft bright pale grey-buff limestone retaining wall rubble
+  const c31RetainingStone = generateStonePair(
+    3105,
+    {
+      mortar: '#cdc6b6',
+      stones: [
+        [178, 174, 162],
+        [194, 186, 168],
+        [164, 160, 150],
+        [204, 196, 176],
+        [154, 152, 144],
+      ],
+    },
+    { rows: 16, gap: 2.5, ashlar: false }
+  );
+
+  // 6. C-31 short mowed spring-green Pyrenean lawn grass (512x512 seamless)
+  const lc = makeCanvas(512, 512);
+  const lctx = lc.getContext('2d');
+  lctx.fillStyle = '#748840';
+  lctx.fillRect(0, 0, 512, 512);
+  const lawnCols = ['#748840', '#647a38', '#84964c', '#5a6e32'];
+  for (let i = 0; i < 420; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const rad = 18 + rng() * 52;
+    lctx.fillStyle = lawnCols[Math.floor(rng() * lawnCols.length)];
+    lctx.globalAlpha = 0.22 + rng() * 0.16;
+    for (const ox of [0, -512, 512]) {
+      for (const oy of [0, -512, 512]) {
+        if (cx + ox + rad < 0 || cx + ox - rad > 512 || cy + oy + rad < 0 || cy + oy - rad > 512) continue;
+        lctx.beginPath();
+        lctx.arc(cx + ox, cy + oy, rad, 0, Math.PI * 2);
+        lctx.fill();
+      }
+    }
+  }
+  lctx.globalAlpha = 1.0;
+  for (let i = 0; i < 9000; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 512;
+    lctx.fillStyle = rng() > 0.45 ? 'rgba(148, 168, 86, 0.24)' : 'rgba(66, 84, 34, 0.24)';
+    lctx.fillRect(gx, gy, 1.5, 3.0 + rng() * 3.0);
+  }
+  const c31LawnMap = configureRepeat(new THREE.CanvasTexture(lc), true);
+
+  // 7. C-31 speckled pale limestone stepping stone material (256x256)
+  const stc = makeCanvas(256, 256);
+  const stctx = stc.getContext('2d');
+  stctx.fillStyle = '#c8cecc';
+  stctx.fillRect(0, 0, 256, 256);
+  const stCols = ['#c8cecc', '#b8bebc', '#d5d9d6'];
+  for (let i = 0; i < 900; i++) {
+    stctx.fillStyle = stCols[Math.floor(rng() * stCols.length)];
+    stctx.globalAlpha = 0.35 + rng() * 0.35;
+    stctx.fillRect(rng() * 256, rng() * 256, 3 + rng() * 14, 3 + rng() * 10);
+  }
+  stctx.globalAlpha = 1.0;
+  const c31SteppingMap = configureRepeat(new THREE.CanvasTexture(stc), true);
+
+  // 8. C-34 softened pale weathered grey-buff rubble masonry
   const c34Stone = generateStonePair(
     3401,
     {
-      mortar: '#9a9386',
+      mortar: '#bdb7a8',
       stones: [
-        [128, 122, 112],
-        [146, 134, 114],
-        [108, 106, 100],
-        [162, 148, 122],
-        [94, 92, 86],
+        [158, 154, 144],
+        [174, 166, 148],
+        [142, 140, 134],
+        [186, 176, 156],
+        [130, 128, 122],
       ],
     },
     { rows: 20, gap: 2.8, ashlar: false }
   );
 
-  // 6. C-34 pale weathered silver-grey Pyrenean slate slabs (pizarra)
+  // 9. C-34 sun-bleached pale silver-grey Pyrenean slate slabs (pizarra)
   const sc = makeCanvas(512, 512);
   const sb = makeCanvas(512, 512);
   const sctx = sc.getContext('2d');
   const sbctx = sb.getContext('2d');
-  sctx.fillStyle = '#727578';
+  sctx.fillStyle = '#9ba0a4';
   sctx.fillRect(0, 0, 512, 512);
-  sbctx.fillStyle = '#484848';
+  sbctx.fillStyle = '#4c4c4c';
   sbctx.fillRect(0, 0, 512, 512);
   const sRows = 16;
   const sCols = 10;
@@ -7921,15 +7983,23 @@ function createC31C34Materials() {
     const sy = r * sh;
     for (let c = 0; c < sCols; c++) {
       const sx = c * sw + ((r % 2) * sw * 0.5);
-      const tone = 0.86 + rng() * 0.28;
-      const v = Math.min(255, Math.round(142 * tone));
-      sctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
-      sctx.fillRect(sx % 512, sy + 1, sw - 2, sh - 2.2);
-      sctx.fillStyle = 'rgba(46, 48, 50, 0.45)';
-      sctx.fillRect(sx % 512, sy + sh - 2.2, sw, 2.2);
-      const bv = Math.min(255, Math.round(165 * tone));
-      sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      sbctx.fillRect(sx % 512, sy + 1, sw - 2, sh - 2.2);
+      const lum = Math.min(230, Math.round(182 + rng() * 36));
+      const warm = rng() > 0.72 ? 6 : 0;
+      const drawSlab = (ox) => {
+        sctx.fillStyle = `rgb(${lum + warm},${lum + Math.round(warm * 0.7)},${lum + 2})`;
+        sctx.fillRect(sx + ox, sy + 1, sw - 1.8, sh - 2.0);
+        if (rng() > 0.80) {
+          sctx.fillStyle = 'rgba(176, 168, 132, 0.20)';
+          sctx.fillRect(sx + ox + 4, sy + 3, sw * 0.45, sh * 0.55);
+        }
+        sctx.fillStyle = 'rgba(92, 96, 102, 0.35)';
+        sctx.fillRect(sx + ox, sy + sh - 2.2, sw, 2.2);
+        const bv = Math.min(240, Math.round(170 + rng() * 42));
+        sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        sbctx.fillRect(sx + ox, sy + 1, sw - 1.8, sh - 2.0);
+      };
+      drawSlab(0);
+      if (sx + sw > 512) drawSlab(-512);
     }
   }
   const c34SlateMap = configureRepeat(new THREE.CanvasTexture(sc), true);
@@ -7940,13 +8010,39 @@ function createC31C34Materials() {
     c31TileRoof: { map: c31RoofMap, bumpMap: c31RoofBump },
     c31HoneyWood: new THREE.MeshStandardMaterial({
       map: c31HoneyTex,
-      roughness: 0.78,
-      metalness: 0.02,
+      roughness: 0.82,
+      metalness: 0.01,
+    }),
+    c31LintelWood: new THREE.MeshStandardMaterial({
+      color: 0xcab186,
+      roughness: 0.84,
+      metalness: 0.01,
+    }),
+    c31SleeperWood: new THREE.MeshStandardMaterial({
+      color: 0x91887b,
+      roughness: 0.92,
+      metalness: 0.01,
+    }),
+    c31PlanterWood: new THREE.MeshStandardMaterial({
+      color: 0xc8beaa,
+      roughness: 0.90,
+      metalness: 0.01,
     }),
     c31TerracottaFloor: new THREE.MeshStandardMaterial({
       map: c31TerracottaMap,
-      roughness: 0.86,
+      roughness: 0.88,
       metalness: 0.02,
+    }),
+    c31RetainingStone,
+    c31LawnGrass: new THREE.MeshStandardMaterial({
+      map: c31LawnMap,
+      roughness: 0.95,
+      metalness: 0.0,
+    }),
+    c31SteppingStone: new THREE.MeshStandardMaterial({
+      map: c31SteppingMap,
+      roughness: 0.88,
+      metalness: 0.01,
     }),
     c34Stone,
     c34SlateRoof: { map: c34SlateMap, bumpMap: c34SlateBump },
