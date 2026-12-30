@@ -213,18 +213,89 @@ function addThickWall(parent, pA, pB, botY, topY, thickness, mat, tileMeters = 1
 }
 
 /**
- * Adds a terrain-conforming solid low stone retaining wall ribbon (murete)
- * with flat cut-stone coping cap and collision polygon registration.
+ * Adds a terrain-conforming solid low stone retaining wall ribbon (murete) along a 2D polyline
+ * of `[x, z, topY]` control nodes, with exact mitered corners, continuous overhanging cut-stone
+ * coping cap, closed end caps, and per-segment collision polygon registration.
  */
-function addRetainingWall(group, pA, pB, hA, hB, thickness, buryDepth, wallMat, capMat, getElevation, collisionPolys, buildingId, tileMeters = 2.4) {
-  const dx = pB[0] - pA[0];
-  const dz = pB[1] - pA[1];
-  const len = Math.hypot(dx, dz);
-  if (len < 0.1) return;
-  const nx = -dz / len;
-  const nz = dx / len;
+function addRetainingWallPolyline(
+  group,
+  nodes,
+  thickness,
+  buryDepth,
+  wallMat,
+  capMat,
+  getElevation,
+  collisionPolys,
+  buildingId,
+  tileMeters = 2.4
+) {
+  if (nodes.length < 2) return;
   const halfT = thickness * 0.5;
-  const steps = Math.max(4, Math.ceil(len / 1.4));
+  const capHalf = halfT + 0.045;
+  const colHalf = halfT + 0.05;
+  const ct = 0.09;
+
+  // Per-segment outward right-hand normal R = (-uz, ux):
+  // Walking West (P0->P1): R points North (outer street side).
+  // Walking SSW (P1->P6): R points WNW (outer street side).
+  const segNormals = [];
+  const segLens = [];
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const dx = nodes[i + 1][0] - nodes[i][0];
+    const dz = nodes[i + 1][1] - nodes[i][1];
+    const len = Math.hypot(dx, dz) || 1;
+    segLens.push(len);
+    segNormals.push([-dz / len, dx / len]);
+  }
+
+  // Exact miter vector (mx, mz) and scale at every polyline vertex
+  const samples = [];
+  let accLen = 0;
+  let minBotY = Infinity;
+  for (let k = 0; k < nodes.length; k++) {
+    if (k > 0) accLen += segLens[k - 1];
+    const [cx, cz, topY] = nodes[k];
+    let mx, mz, scale;
+    if (k === 0) {
+      [mx, mz] = segNormals[0];
+      scale = 1.0;
+    } else if (k === nodes.length - 1) {
+      [mx, mz] = segNormals[segNormals.length - 1];
+      scale = 1.0;
+    } else {
+      const [n0x, n0z] = segNormals[k - 1];
+      const [n1x, n1z] = segNormals[k];
+      const bx = n0x + n1x;
+      const bz = n0z + n1z;
+      const bl = Math.hypot(bx, bz) || 1;
+      mx = bx / bl;
+      mz = bz / bl;
+      const denom = Math.max(0.45, mx * n0x + mz * n0z);
+      scale = 1.0 / denom;
+    }
+    const fX = cx + mx * halfT * scale;
+    const fZ = cz + mz * halfT * scale;
+    const bX = cx - mx * halfT * scale;
+    const bZ = cz - mz * halfT * scale;
+    const cfX = cx + mx * capHalf * scale;
+    const cfZ = cz + mz * capHalf * scale;
+    const cbX = cx - mx * capHalf * scale;
+    const cbZ = cz - mz * capHalf * scale;
+    const colFX = cx + mx * colHalf * scale;
+    const colFZ = cz + mz * colHalf * scale;
+    const colBX = cx - mx * colHalf * scale;
+    const colBZ = cz - mz * colHalf * scale;
+    const botY = Math.min(getElevation(cx, cz), getElevation(fX, fZ), getElevation(bX, bZ)) - buryDepth;
+    if (botY < minBotY) minBotY = botY;
+    samples.push({
+      u: accLen / tileMeters,
+      topY,
+      botY,
+      fX, fZ, bX, bZ,
+      cfX, cfZ, cbX, cbZ,
+      colFX, colFZ, colBX, colBZ,
+    });
+  }
 
   const verts = [];
   const uvs = [];
@@ -234,49 +305,84 @@ function addRetainingWall(group, pA, pB, hA, hB, thickness, buryDepth, wallMat, 
     vArr.push(...a, ...b, ...c, ...a, ...c, ...d);
     uArr.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
   };
+  const pushQuadUV = (vArr, uArr, a, b, c, d, ua, va, ub, vb, uc, vc, ud, vd) => {
+    vArr.push(...a, ...b, ...c, ...a, ...c, ...d);
+    uArr.push(ua, va, ub, vb, uc, vc, ua, va, uc, vc, ud, vd);
+  };
 
-  const samples = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const cx = pA[0] + dx * t;
-    const cz = pA[1] + dz * t;
-    const gy = getElevation(cx, cz);
-    const topY = gy + hA + (hB - hA) * t;
-    const botY = gy - buryDepth;
-    samples.push({
-      u: (t * len) / tileMeters,
-      topY,
-      botY,
-      fX: cx + nx * halfT,
-      fZ: cz + nz * halfT,
-      bX: cx - nx * halfT,
-      bZ: cz - nz * halfT,
-      cfX: cx + nx * (halfT + 0.045),
-      cfZ: cz + nz * (halfT + 0.045),
-      cbX: cx - nx * (halfT + 0.045),
-      cbZ: cz - nz * (halfT + 0.045),
+  for (let i = 0; i < samples.length - 1; i++) {
+    const s0 = samples[i];
+    const s1 = samples[i + 1];
+    const vBot0 = (s0.botY - minBotY) / tileMeters;
+    const vTop0 = (s0.topY - minBotY) / tileMeters;
+    const vBot1 = (s1.botY - minBotY) / tileMeters;
+    const vTop1 = (s1.topY - minBotY) / tileMeters;
+    // Outer (street) face (+R normal) with world-horizontal masonry courses
+    pushQuadUV(
+      verts, uvs,
+      [s0.fX, s0.botY, s0.fZ],
+      [s1.fX, s1.botY, s1.fZ],
+      [s1.fX, s1.topY, s1.fZ],
+      [s0.fX, s0.topY, s0.fZ],
+      s0.u, vBot0, s1.u, vBot1, s1.u, vTop1, s0.u, vTop0
+    );
+    // Inner (grass bank) face (-R normal) with world-horizontal masonry courses
+    pushQuadUV(
+      verts, uvs,
+      [s1.bX, s1.botY, s1.bZ],
+      [s0.bX, s0.botY, s0.bZ],
+      [s0.bX, s0.topY, s0.bZ],
+      [s1.bX, s1.topY, s1.bZ],
+      s1.u, vBot1, s0.u, vBot0, s0.u, vTop0, s1.u, vTop1
+    );
+    // Overhanging flat cut-stone coping slab (top +Y, front +R, back -R)
+    pushQuad(
+      capVerts, capUvs,
+      [s0.cfX, s0.topY + ct, s0.cfZ],
+      [s1.cfX, s1.topY + ct, s1.cfZ],
+      [s1.cbX, s1.topY + ct, s1.cbZ],
+      [s0.cbX, s0.topY + ct, s0.cbZ],
+      s0.u, 0, s1.u, 0.35
+    );
+    pushQuad(
+      capVerts, capUvs,
+      [s0.cfX, s0.topY, s0.cfZ],
+      [s1.cfX, s1.topY, s1.cfZ],
+      [s1.cfX, s1.topY + ct, s1.cfZ],
+      [s0.cfX, s0.topY + ct, s0.cfZ],
+      s0.u, 0, s1.u, 0.12
+    );
+    pushQuad(
+      capVerts, capUvs,
+      [s1.cbX, s1.topY, s1.cbZ],
+      [s0.cbX, s0.topY, s0.cbZ],
+      [s0.cbX, s0.topY + ct, s0.cbZ],
+      [s1.cbX, s1.topY + ct, s1.cbZ],
+      s1.u, 0, s0.u, 0.12
+    );
+
+    registerCollisionPoly(collisionPolys, buildingId, {
+      exterior: [
+        [s0.colFX, s0.colFZ],
+        [s1.colFX, s1.colFZ],
+        [s1.colBX, s1.colBZ],
+        [s0.colBX, s0.colBZ],
+      ],
+      holes: [],
     });
   }
 
-  for (let i = 0; i < steps; i++) {
-    const s0 = samples[i];
-    const s1 = samples[i + 1];
-    const vTop0 = (s0.topY - s0.botY) / tileMeters;
-    const vTop1 = (s1.topY - s1.botY) / tileMeters;
-    // Side walls
-    pushQuad(verts, uvs, [s0.fX, s0.botY, s0.fZ], [s1.fX, s1.botY, s1.fZ], [s1.fX, s1.topY, s1.fZ], [s0.fX, s0.topY, s0.fZ], s0.u, 0, s1.u, vTop1);
-    pushQuad(verts, uvs, [s1.bX, s1.botY, s1.bZ], [s0.bX, s0.botY, s0.bZ], [s0.bX, s0.topY, s0.bZ], [s1.bX, s1.topY, s1.bZ], s1.u, 0, s0.u, vTop0);
-    // Flat stone coping slab (0.09 m thick overhanging 4.5 cm on each side)
-    const ct = 0.09;
-    pushQuad(capVerts, capUvs, [s0.cfX, s0.topY + ct, s0.cfZ], [s1.cfX, s1.topY + ct, s1.cfZ], [s1.cbX, s1.topY + ct, s1.cbZ], [s0.cbX, s0.topY + ct, s0.cbZ], s0.u, 0, s1.u, 0.35);
-    pushQuad(capVerts, capUvs, [s0.cfX, s0.topY, s0.cfZ], [s1.cfX, s1.topY, s1.cfZ], [s1.cfX, s1.topY + ct, s1.cfZ], [s0.cfX, s0.topY + ct, s0.cfZ], s0.u, 0, s1.u, 0.12);
-    pushQuad(capVerts, capUvs, [s1.cbX, s1.topY, s1.cbZ], [s0.cbX, s0.topY, s0.cbZ], [s0.cbX, s0.topY + ct, s0.cbZ], [s1.cbX, s1.topY + ct, s1.cbZ], s1.u, 0, s0.u, 0.12);
-  }
+  // Watertight start & end vertical caps (both masonry body and coping slab)
   const sA = samples[0];
-  const sB = samples[steps];
-  pushQuad(verts, uvs, [sA.bX, sA.botY, sA.bZ], [sA.fX, sA.botY, sA.fZ], [sA.fX, sA.topY, sA.fZ], [sA.bX, sA.topY, sA.bZ], 0, 0, 0.3, 1.0);
-  pushQuad(verts, uvs, [sB.fX, sB.botY, sB.fZ], [sB.bX, sB.botY, sB.bZ], [sB.bX, sB.topY, sB.bZ], [sB.fX, sB.topY, sB.fZ], 0, 0, 0.3, 1.0);
-  pushQuad(capVerts, capUvs, [sB.cfX, sB.topY, sB.cfZ], [sB.cbX, sB.topY, sB.cbZ], [sB.cbX, sB.topY + 0.09, sB.cbZ], [sB.cfX, sB.topY + 0.09, sB.cfZ], 0, 0, 0.35, 0.12);
+  const sB = samples[samples.length - 1];
+  const vTopA = (sA.topY - minBotY) / tileMeters;
+  const vBotA = (sA.botY - minBotY) / tileMeters;
+  const vTopB = (sB.topY - minBotY) / tileMeters;
+  const vBotB = (sB.botY - minBotY) / tileMeters;
+  pushQuad(verts, uvs, [sA.bX, sA.botY, sA.bZ], [sA.fX, sA.botY, sA.fZ], [sA.fX, sA.topY, sA.fZ], [sA.bX, sA.topY, sA.bZ], 0, vBotA, 0.3, vTopA);
+  pushQuad(verts, uvs, [sB.fX, sB.botY, sB.fZ], [sB.bX, sB.botY, sB.bZ], [sB.bX, sB.topY, sB.bZ], [sB.fX, sB.topY, sB.fZ], 0, vBotB, 0.3, vTopB);
+  pushQuad(capVerts, capUvs, [sA.cbX, sA.topY, sA.cbZ], [sA.cfX, sA.topY, sA.cfZ], [sA.cfX, sA.topY + ct, sA.cfZ], [sA.cbX, sA.topY + ct, sA.cbZ], 0, 0, 0.35, 0.12);
+  pushQuad(capVerts, capUvs, [sB.cfX, sB.topY, sB.cfZ], [sB.cbX, sB.topY, sB.cbZ], [sB.cbX, sB.topY + ct, sB.cbZ], [sB.cfX, sB.topY + ct, sB.cfZ], 0, 0, 0.35, 0.12);
 
   const wGeo = new THREE.BufferGeometry();
   wGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
@@ -295,17 +401,6 @@ function addRetainingWall(group, pA, pB, hA, hB, thickness, buryDepth, wallMat, 
   cMesh.castShadow = true;
   cMesh.receiveShadow = true;
   group.add(cMesh);
-
-  const cHalf = halfT + 0.05;
-  registerCollisionPoly(collisionPolys, buildingId, {
-    exterior: [
-      [pA[0] + nx * cHalf, pA[1] + nz * cHalf],
-      [pB[0] + nx * cHalf, pB[1] + nz * cHalf],
-      [pB[0] - nx * cHalf, pB[1] - nz * cHalf],
-      [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
-    ],
-    holes: [],
-  });
 }
 
 /**
@@ -924,14 +1019,21 @@ export function buildHouseC17(group, b, getElevation, materials, clickableMeshes
   });
 
   // --- FOREGROUND LOW STONE RETAINING WALL (MURETE) & LUSH GRASSY BANK ---
-  const retA = [v1[0], v1[1]]; // SW corner of C-17 [42.87, -39.89]
-  const retB = [41.65, -32.2]; // tapers gently well clear of C-14 (z=-27.7)
-  addRetainingWall(
+  // Starts tucked into C-17 SW corner masonry, juts West to the exact East cobblestone
+  // border of street Segment 1B forming a crisp ~97° corner at the lower/North-West end,
+  // then hugs Segment 1B's exact East border South-Southwestward down to the gravel lane.
+  const retNodes = [
+    [43.05, -39.86, 9.18], // P0: tucked 0.18 m into C-17 SW corner (v1=[42.87,-39.89])
+    [42.09, -40.02, 9.16], // P1: crisp ~97° NW/lower corner right on 1B East cobblestone edge
+    [41.58, -38.25, 9.20], // P2: hugs 1B East border
+    [40.83, -35.99, 9.24], // P3: hugs 1B East border
+    [40.02, -33.89, 9.22], // P4: hugs 1B East border
+    [39.19, -31.81, 9.13], // P5: hugs 1B East border, starting gentle taper
+    [38.75, -30.77, 8.95], // P6: South tapered tip (~3.8 m clear of C-14 gravel lane)
+  ];
+  addRetainingWallPolyline(
     group,
-    retA,
-    retB,
-    0.78,
-    0.25,
+    retNodes,
     0.48,
     2.2,
     lowerStoneMat,
@@ -942,45 +1044,99 @@ export function buildHouseC17(group, b, getElevation, materials, clickableMeshes
     2.4
   );
 
-  // Terrain-conforming spring grassy bank behind retaining wall strictly in front of C-17 stone wall
-  const gTopL = [v1[0] + 0.12, v1[1] + 0.08];
-  const gTopR = [pSplitS[0] - sux * 0.12, pSplitS[1] - suz * 0.12];
-  const gBotL = [retB[0] + 0.18, retB[1] + 0.05];
-  const gBotR = [46.6, -33.2];
+  // Expanded terrain-conforming spring grassy bank tucked 12 cm behind wall centerline
+  // (36 cm behind outer street face so zero green bleeds onto the street paving).
+  const gNW = [42.18, -39.88];
+  const gNE = [pSplitS[0] - sux * 0.12, pSplitS[1] - suz * 0.12];
+  const gSW = [38.86, -30.73];
+  const gSE = [42.90, -31.85];
+  const gTopPoly = [gNW, [42.90, -39.78], gNE];
+  const gLeftPoly = [
+    gNW,
+    [41.70, -38.22],
+    [40.95, -35.95],
+    [40.13, -33.85],
+    [39.30, -31.77],
+    gSW,
+  ];
+  const gRightPoly = [gNE, [46.35, -36.40], [45.00, -33.75], gSE];
+  const gBotPoly = [gSW, [40.95, -31.22], gSE];
+
+  const streetWallSegs = [];
+  let streetWallTotal = 0;
+  for (let i = 1; i < retNodes.length - 1; i++) {
+    const l = Math.hypot(retNodes[i + 1][0] - retNodes[i][0], retNodes[i + 1][1] - retNodes[i][1]);
+    streetWallSegs.push({ l, y0: retNodes[i][2], y1: retNodes[i + 1][2] });
+    streetWallTotal += l;
+  }
+  const wallTopAtV = (v) => {
+    const target = Math.max(0, Math.min(1, v)) * streetWallTotal;
+    let acc = 0;
+    for (const seg of streetWallSegs) {
+      if (acc + seg.l >= target) {
+        const f = seg.l > 1e-6 ? (target - acc) / seg.l : 0;
+        return seg.y0 + (seg.y1 - seg.y0) * f;
+      }
+      acc += seg.l;
+    }
+    return retNodes[retNodes.length - 1][2];
+  };
+
+  const grassOffsetFn = (u, v, x, z) => {
+    const gy = getElevation(x, z);
+    const wTop = wallTopAtV(v);
+    const wallFillH = Math.max(0.03, wTop - 0.08 - gy);
+    const southFade = v > 0.84 ? Math.max(0, 1 - (v - 0.84) / 0.16) : 1;
+    const eastFade = Math.pow(Math.max(0, 1 - u), 1.35);
+    const baseFill = 0.03 + (wallFillH - 0.03) * eastFade * southFade;
+    const mound = 0.12 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * (1 - v * 0.45);
+    const raw = baseFill + mound;
+    const maxSafe = u < 0.25 ? Math.max(0.03, wTop - 0.04 - gy) : 2.0;
+    return Math.min(raw, maxSafe);
+  };
+
   group.add(
     buildCoonsTerrainSheet(
-      [gTopL, gTopR],
-      [gBotL, gBotR],
-      [gTopL, gBotL],
-      [gTopR, gBotR],
-      10,
-      10,
-      (u, v) => {
-        const edgeFade = Math.sin(Math.min(1, u * 1.1) * Math.PI) * (1 - v * 0.88);
-        return 0.03 + 0.24 * Math.max(0, edgeFade);
-      },
+      gTopPoly,
+      gBotPoly,
+      gLeftPoly,
+      gRightPoly,
+      14,
+      18,
+      grassOffsetFn,
       getElevation,
       materials.c17MeadowGrass,
       2.6
     )
   );
 
-  // ~40 instanced volumetric 3D spring grass tufts with occasional yellow dandelion flecks (clear of carport bay)
+  // 78 instanced volumetric 3D spring grass tufts sampled via the exact same Coons patch
+  // so every tuft stays strictly inside both retaining wall legs and clears the carport bay.
   const tuftRng = seededRng(17099);
   const tuftPts = [];
-  for (let i = 0; i < 40; i++) {
-    const u = 0.06 + tuftRng() * 0.76;
-    const v = 0.08 + tuftRng() * 0.78;
-    // Sample quad bilinearly
-    const tx = gTopL[0] + (gTopR[0] - gTopL[0]) * u;
-    const tz = gTopL[1] + (gTopR[1] - gTopL[1]) * u;
-    const bx = gBotL[0] + (gBotR[0] - gBotL[0]) * u;
-    const bz = gBotL[1] + (gBotR[1] - gBotL[1]) * u;
-    const px = tx + (bx - tx) * v;
-    const pz = tz + (bz - tz) * v;
-    const edgeFade = Math.sin(Math.min(1, u * 1.1) * Math.PI) * (1 - v * 0.88);
-    const py = getElevation(px, pz) + 0.01 + 0.2 * Math.max(0, edgeFade);
-    tuftPts.push({ px, py, pz, s: 0.44 + tuftRng() * 0.36, ry: tuftRng() * Math.PI });
+  for (let i = 0; i < 78; i++) {
+    const u = 0.08 + tuftRng() * 0.80;
+    const v = 0.06 + tuftRng() * 0.84;
+    const tu = samplePolyline(gTopPoly, u);
+    const bu = samplePolyline(gBotPoly, u);
+    const lv = samplePolyline(gLeftPoly, v);
+    const rv = samplePolyline(gRightPoly, v);
+    const px =
+      (1 - v) * tu[0] +
+      v * bu[0] +
+      (1 - u) * lv[0] +
+      u * rv[0] -
+      ((1 - u) * (1 - v) * gNW[0] + u * (1 - v) * gNE[0] + (1 - u) * v * gSW[0] + u * v * gSE[0]);
+    const pz =
+      (1 - v) * tu[1] +
+      v * bu[1] +
+      (1 - u) * lv[1] +
+      u * rv[1] -
+      ((1 - u) * (1 - v) * gNW[1] + u * (1 - v) * gNE[1] + (1 - u) * v * gSW[1] + u * v * gSE[1]);
+    const py = getElevation(px, pz) + grassOffsetFn(u, v, px, pz) - 0.02;
+    const inCenter = u >= 0.16 && u <= 0.56 && v >= 0.14 && v <= 0.68;
+    const s = inCenter ? 0.56 + tuftRng() * 0.34 : 0.36 + tuftRng() * 0.24;
+    tuftPts.push({ px, py, pz, s, ry: tuftRng() * Math.PI });
   }
   const tuftGeo = createGrassTuftGeo();
   const tuftInst = new THREE.InstancedMesh(tuftGeo, materials.c17GrassTuftCard, tuftPts.length);
@@ -1007,11 +1163,11 @@ export function buildHouseC17(group, b, getElevation, materials, clickableMeshes
     buildingMaxY: 12.25,
     lanternRefs,
     customFocus: {
-      x: 37.8,
-      z: -33.2,
-      lookX: 50.6,
-      lookZ: -40.3,
-      pitch: 0.05,
+      x: 35.8,
+      z: -34.2,
+      lookX: 46.2,
+      lookZ: -38.8,
+      pitch: 0.04,
     },
     customStyleLabel:
       'Arquitectura real modelada en 3D (muro de piedra con viga, ventanuco, farol de forja, cochera abierta de bloques con coche azul y murete con talud verde)',
