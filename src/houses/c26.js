@@ -283,7 +283,7 @@ function addYardTree(parent, x, z, getElevation, trunkH, trunkR, canopyR, foliag
 }
 
 /**
- * Casa C-26 ("La Cabañera", ref. 22152B00500182, año 2002):
+ * Casa C-26 ("La Concellata", ref. 22152B00500182, año 2002):
  * mampostería gris-azulada del Sobrarbe, cubierta de teja mixta gris-parda con gran voladizo
  * lateral Este (sin chimenea), balconera de forja, dinteles de madera, placas talladas,
  * porchete con cancela de madera, pérgola y caseta Este, árbol florido y muro continuo de
@@ -553,7 +553,7 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
   addTimberLintelWindow(uWinL, 0.62, 0.96, materials.c26TimberLintel, materials.lintelStone, materials.darkGlass, true);
   frontDec.add(uWinL);
 
-  // Upper-left "La Cabañera" honey-wood carved plaque
+  // Upper-left "La Concellata" honey-wood carved plaque
   const pCab = placer.placeOnFacade(0.27, 7.82, 0.045);
   addBox(pCab, 0.54, 0.58, 0.05, materials.c26PlaqueCabanera, 0, 0, 0, true);
   frontDec.add(pCab);

@@ -4282,7 +4282,7 @@ function createPlazaNorthMaterials() {
 }
 
 /**
- * Generates procedural architectural textures for Casa C-26 ("La Cabañera") and the
+ * Generates procedural architectural textures for Casa C-26 ("La Concellata") and the
  * continuous Pyrenean dry-stone street wall leading toward Iglesia de la Asunción (C-27):
  * - Cool blue-grey coursed Sobrarbe flat-stone masonry
  * - Weathered grey-brown interlocking ribbed tile roof (teja mixta gris-parda)
@@ -4471,7 +4471,7 @@ function createC26Materials() {
   }
   const c26GateRoofTex = configureRepeat(new THREE.CanvasTexture(grc), true);
 
-  // 6. Carved honey-wood plaque "La Cabañera"
+  // 6. Carved honey-wood plaque "La Concellata"
   const p1c = makeCanvas(256, 256);
   const p1ctx = p1c.getContext('2d');
   p1ctx.fillStyle = '#c99b59';
@@ -4488,8 +4488,8 @@ function createC26Materials() {
   p1ctx.textAlign = 'center';
   p1ctx.textBaseline = 'middle';
   p1ctx.fillText('La', 128, 92);
-  p1ctx.font = 'italic bold 36px Georgia, serif';
-  p1ctx.fillText('Cabañera', 128, 146);
+  p1ctx.font = 'italic bold 34px Georgia, serif';
+  p1ctx.fillText('Concellata', 128, 146, 204);
   p1ctx.fillStyle = '#734420';
   p1ctx.beginPath();
   p1ctx.arc(128, 198, 8, 0, Math.PI * 2);
