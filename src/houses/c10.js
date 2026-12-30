@@ -1067,7 +1067,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
           [ax + nx, az + nz],
         ],
         holes: [],
-      });
+      }, { jumpable: true });
     }
   }
 

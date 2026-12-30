@@ -213,7 +213,7 @@ function addTerrainWallSegment(group, pA, pB, hA, hB, thickness, buryDepth, mat,
     [pB[0] - nx * cHalf, pB[1] - nz * cHalf],
     [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
   ];
-  registerCollisionPoly(collisionPolys, buildingId, { exterior: colRing, holes: [] });
+  registerCollisionPoly(collisionPolys, buildingId, { exterior: colRing, holes: [] }, { jumpable: true });
 }
 
 /**

@@ -651,7 +651,7 @@ export function buildHouseC33(group, b, getElevation, materials, clickableMeshes
   registerCollisionPoly(collisionPolys, b.id, {
     exterior: [pt(-5.25, 8.2), pt(1.25, 8.2), pt(1.25, 8.45), pt(-5.25, 8.45)],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Rustic wooden 2-rail post-and-rail fence along outer NE lawn rim (dF=+1.2..+8.2, dR=9.10)
   for (const ry of [0.46, 0.92]) {
@@ -663,7 +663,7 @@ export function buildHouseC33(group, b, getElevation, materials, clickableMeshes
   registerCollisionPoly(collisionPolys, b.id, {
     exterior: [pt(1.15, 8.98), pt(8.25, 8.98), pt(8.25, 9.25), pt(1.15, 9.25)],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Short decorative wrought-iron fence along front-left corner approach (dF=7.75, dR=-6.3..-2.8)
   addLocalBox(group, 7.72, 7.78, -6.3, -2.8, floorY + 0.85, floorY + 0.9, ironMat, true);

@@ -313,7 +313,7 @@ function addDryStoneWall(group, pts, hStart, hEnd, thickness, buryDepth, wallMat
         [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
     acc += segLen;
   }
 
@@ -464,7 +464,7 @@ function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat
         [px - cNx, pz - cNz],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
   }
 
   // Footing curb mesh
@@ -558,7 +558,7 @@ function addWoodenPostFence(group, pts, wallTopH, getElevation, woodMat, collisi
         [px - cNx, pz - cNz],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
   }
 
   // Final end stake + dark-green metal mailbox mounted on Northernmost post (image_4.png)
@@ -636,7 +636,7 @@ function addGreenWireFence(group, pts, getElevation, meshMat, postMat, collision
         [px - cNx, pz - cNz],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
   }
 }
 
@@ -1919,7 +1919,7 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
         [px - 0.26, pz + 0.26],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
   }
 
   // Wide double wooden farm gate for car access (non-blocking leaves so player can walk inside)

@@ -10,8 +10,8 @@ const CAM_COLLISION_RADIUS = 0.42;
 const CAM_COLLISION_STEPS = 18;
 const CAM_MIN_SAFE_DIST = 0.65;
 const CHAR_HIDE_DIST = 0.85;
-const JUMP_VELOCITY = 6.95; // m/s (~1.15 m peak height on flat ground)
-const JUMP_GRAVITY = 21.0; // m/s^2
+const JUMP_VELOCITY = 8.4; // m/s (~1.72 m peak height, ~0.82 s air time to vault walls cleanly)
+const JUMP_GRAVITY = 20.5; // m/s^2
 const JUMP_BUFFER_TIME = 0.12; // seconds
 
 /**
@@ -112,7 +112,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       const sx = pivotX - look.x * dist;
       const sy = pivotY - look.y * dist;
       const sz = pivotZ - look.z * dist;
-      if (isBlocked(sx, sz, CAM_COLLISION_RADIUS) || sy < getElevation(sx, sz, null) + CAM_COLLISION_RADIUS) {
+      if (isBlocked(sx, sz, CAM_COLLISION_RADIUS, { ignoreJumpable: true }) || sy < getElevation(sx, sz, null) + CAM_COLLISION_RADIUS) {
         return Math.max(CAM_MIN_SAFE_DIST, prevDist || CAM_MIN_SAFE_DIST);
       }
       prevDist = dist;
@@ -559,12 +559,21 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       if (isGroundMode) {
         const nextX = Math.max(-465, Math.min(465, state.pos.x + mx));
         const nextZ = Math.max(-465, Math.min(465, state.pos.z + mz));
-        if (!isBlocked(nextX, nextZ, 0.7)) {
+        const isOverlappingJumpableWall =
+          !isBlocked(state.pos.x, state.pos.z, 0.7, { ignoreJumpable: true }) &&
+          isBlocked(state.pos.x, state.pos.z, 0.7);
+        const allowWallVault =
+          !state.isGrounded ||
+          state.jumpBuffer > 0 ||
+          state.jumpOffset > 0.05 ||
+          isOverlappingJumpableWall;
+        const moveBlockOpts = allowWallVault ? { ignoreJumpable: true } : null;
+        if (!isBlocked(nextX, nextZ, 0.7, moveBlockOpts)) {
           state.pos.x = nextX;
           state.pos.z = nextZ;
-        } else if (!isBlocked(nextX, state.pos.z, 0.7)) {
+        } else if (!isBlocked(nextX, state.pos.z, 0.7, moveBlockOpts)) {
           state.pos.x = nextX;
-        } else if (!isBlocked(state.pos.x, nextZ, 0.7)) {
+        } else if (!isBlocked(state.pos.x, nextZ, 0.7, moveBlockOpts)) {
           state.pos.z = nextZ;
         }
         state.groundPos.x = state.pos.x;

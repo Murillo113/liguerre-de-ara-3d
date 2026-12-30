@@ -980,7 +980,7 @@ export function buildHouseC32(group, b, getElevation, materials, clickableMeshes
   registerCollisionPoly(collisionPolys, b.id, {
     exterior: [ptUV2D(-6.6, 1.56), ptUV2D(0.1, 1.56), ptUV2D(0.1, 1.80), ptUV2D(-6.6, 1.80)],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Rustic 2-rail wooden post-and-rail fence along North-East lawn rim & East edge
   for (const ry of [0.46, 0.92]) {
@@ -996,11 +996,11 @@ export function buildHouseC32(group, b, getElevation, materials, clickableMeshes
   registerCollisionPoly(collisionPolys, b.id, {
     exterior: [ptUV2D(-14.75, 4.16), ptUV2D(-6.5, 4.16), ptUV2D(-6.5, 4.4), ptUV2D(-14.75, 4.4)],
     holes: [],
-  });
+  }, { jumpable: true });
   registerCollisionPoly(collisionPolys, b.id, {
     exterior: [ptUV2D(-14.78, 4.2), ptUV2D(-14.52, 4.2), ptUV2D(-14.52, 10.55), ptUV2D(-14.78, 10.55)],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Decorative black wrought-iron fence & ball-finial gate post on SW approach (leaving u=3.5..6.2 open!)
   addUVBox(group, 6.2, 10.8, 10.07, 10.13, floorY + 0.87, floorY + 0.92, ironMat, true);
@@ -1022,7 +1022,7 @@ export function buildHouseC32(group, b, getElevation, materials, clickableMeshes
   registerCollisionPoly(collisionPolys, b.id, {
     exterior: [ptUV2D(6.15, 9.98), ptUV2D(10.85, 9.98), ptUV2D(10.85, 10.22), ptUV2D(6.15, 10.22)],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Giant Green Walnut Tree (nogal) outside NE patio & wooden fence corner
   const [wtX, , wtZ] = ptUV(-7.2, 2.0, 0);

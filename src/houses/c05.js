@@ -407,7 +407,7 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
         [a[0] - nx, a[1] - nz],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
   };
 
   // 4A. Straight terrain-following dry-stone garden wall (P0 -> P1, 5.69 m) with coping cap & end faces

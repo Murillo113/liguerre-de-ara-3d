@@ -515,7 +515,7 @@ export function createPyreneanHiker() {
     const groundTorsoTwist = Math.sin(walkPhase) * 0.09 * moveWeight;
 
     // Airborne jump pose
-    const riseNorm = clamp(jumpVel / 6.95, -1, 1);
+    const riseNorm = clamp(jumpVel / 8.4, -1, 1);
     const riseT = clamp((riseNorm + 0.5) / 1.5, 0, 1);
     const strideBias = clamp(smoothSpeed / 3.0, 0, 1);
     const leadSign = Math.sin(walkPhase) >= 0 ? 1 : -1;

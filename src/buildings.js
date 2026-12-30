@@ -679,6 +679,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
           maxX: Math.max(...ext.map((p) => p[0])),
           minZ: Math.min(...ext.map((p) => p[1])),
           maxZ: Math.max(...ext.map((p) => p[1])),
+          jumpable: part.floors === 0,
         });
 
         // Find which edge is the default main street-facing facade of this building
@@ -904,8 +905,10 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
         ref.light.intensity = intensity * 12.0;
       }
     },
-    isBlocked(px, pz, radius = 0.65) {
+    isBlocked(px, pz, radius = 0.65, options = null) {
+      const ignoreJumpable = Boolean(options && options.ignoreJumpable);
       for (const poly of collisionPolys) {
+        if (ignoreJumpable && poly.jumpable) continue;
         if (
           px < poly.minX - radius ||
           px > poly.maxX + radius ||

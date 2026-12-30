@@ -501,7 +501,7 @@ function addCourtyardWall(
         [pA[0] - nx * cH, pA[1] - nz * cH],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
     acc += len;
   }
   const wGeo = new THREE.BufferGeometry();

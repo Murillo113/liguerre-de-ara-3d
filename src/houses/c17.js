@@ -369,7 +369,7 @@ function addRetainingWallPolyline(
         [s0.colBX, s0.colBZ],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
   }
 
   // Watertight start & end vertical caps (both masonry body and coping slab)

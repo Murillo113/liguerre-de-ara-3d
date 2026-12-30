@@ -707,7 +707,7 @@ export function buildHouseC31(group, b, getElevation, materials, clickableMeshes
             [a[0] - cnx, a[1] - cnz],
           ],
           holes: [],
-        });
+        }, { jumpable: true });
       }
     }
   }
@@ -949,7 +949,7 @@ export function buildHouseC31(group, b, getElevation, materials, clickableMeshes
         [rwA[0] - nOutX * cwHalf, rwA[1] - nOutZ * cwHalf],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
 
     // Semi-cylindrical stone buttress pier tucked against lawn side at t=0.46 (~[32.4, -110.05])
     const bpX = rwA[0] + rwDx * 0.46 - nOutX * 0.24;

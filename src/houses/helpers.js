@@ -59,7 +59,7 @@ export function getCardinalLabel(nx, nz, edgeLen) {
 /**
  * Registra el polígono exterior (y patios interiores si los hay) para colisiones de paseo.
  */
-export function registerCollisionPoly(collisionPolys, buildingId, part) {
+export function registerCollisionPoly(collisionPolys, buildingId, part, options = {}) {
   const ext = part.exterior;
   collisionPolys.push({
     buildingId,
@@ -69,6 +69,7 @@ export function registerCollisionPoly(collisionPolys, buildingId, part) {
     maxX: Math.max(...ext.map((p) => p[0])),
     minZ: Math.min(...ext.map((p) => p[1])),
     maxZ: Math.max(...ext.map((p) => p[1])),
+    jumpable: Boolean(options.jumpable !== undefined ? options.jumpable : part.jumpable),
   });
 }
 

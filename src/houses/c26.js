@@ -213,7 +213,7 @@ function addPyreneanCopingWall(
           [b[0] + nx, b[1] + nz],
           [a[0] + nx, a[1] + nz],
         ];
-        registerCollisionPoly(collisionPolys, buildingId, { exterior: colRing, holes: [] });
+        registerCollisionPoly(collisionPolys, buildingId, { exterior: colRing, holes: [] }, { jumpable: true });
       }
     }
   }

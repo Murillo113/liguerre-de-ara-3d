@@ -896,7 +896,7 @@ export function buildHouseC23(group, b, getElevation, materials, clickableMeshes
       [-30.50, 75.15],
     ],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Low rustic stone retaining wall along z = 74.67 (x = -42.80..-30.50)
   const wallSegs = 6;

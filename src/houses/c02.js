@@ -1410,7 +1410,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
           [bwAx - bwNx, bwAz - bwNz],
         ],
         holes: [],
-      });
+      }, { jumpable: true });
     }
 
     const caminoWallPts = [
@@ -1511,7 +1511,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
           [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
         ],
         holes: [],
-      });
+      }, { jumpable: true });
       acc += segLen;
     }
 
@@ -2468,7 +2468,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
           [a[0] - nx * halfT, a[1] - nz * halfT],
         ],
         holes: [],
-      });
+      }, { jumpable: true });
 
       const numBays = Math.max(2, Math.round(segLen / 2.2));
       for (let k = 0; k <= numBays; k++) {

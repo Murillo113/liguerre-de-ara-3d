@@ -508,7 +508,7 @@ export function buildHouseC16(group, b, getElevation, materials, clickableMeshes
       [wB[0] - 0.24, wB[1]],
     ],
     holes: [],
-  });
+  }, { jumpable: true });
 
   // Rust-brown vertical-bar foreground fence running East from concrete corner wall
   const fA = [-19.45, 62.95];
@@ -550,7 +550,7 @@ export function buildHouseC16(group, b, getElevation, materials, clickableMeshes
       [fA[0], fA[1] + 0.15],
     ],
     holes: [],
-  });
+  }, { jumpable: true });
 
   return {
     walls: wallsMap,

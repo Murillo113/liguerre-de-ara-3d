@@ -1225,7 +1225,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
         [pC3.x, pC3.z],
       ],
       holes: [],
-    });
+    }, { jumpable: true });
     const stTx = (bN2[0] - bN1[0]) / bnLen;
     const stTz = (bN2[1] - bN1[1]) / bnLen;
     const stPt = (u, d) => [aSW[0] + u * stTx + d * bnNx, aSW[1] + u * stTz + d * bnNz];
