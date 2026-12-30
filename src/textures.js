@@ -4260,6 +4260,9 @@ function createPlazaNorthMaterials() {
       map: c17MeadowGrassMap,
       roughness: 0.95,
       metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       side: THREE.DoubleSide,
     }),
     c17GrassTuftCard: new THREE.MeshStandardMaterial({
@@ -6069,6 +6072,253 @@ function createVillageGroundMaterials() {
           roughness: 0.76,
           metalness: 0.02,
         }),
+        ...(() => {
+          // 4. Compacted Pyrenean stony courtyard dirt (c14YardDirt) — seamless in X & Y
+          const ydRng = mulberry32(141701);
+          const ydSz = 512;
+          const ydC = makeCanvas(ydSz, ydSz);
+          const ydB = makeCanvas(ydSz, ydSz);
+          const ydCtx = ydC.getContext('2d');
+          const ydBCtx = ydB.getContext('2d');
+
+          ydCtx.fillStyle = '#8b7f6e';
+          ydCtx.fillRect(0, 0, ydSz, ydSz);
+          ydBCtx.fillStyle = '#6e6e6e';
+          ydBCtx.fillRect(0, 0, ydSz, ydSz);
+
+          const soilCols = ['#7b6f5e', '#9a8e7a', '#6f6454', '#a69b88'];
+          for (let i = 0; i < 360; i++) {
+            const ex = ydRng() * ydSz;
+            const ey = ydRng() * ydSz;
+            const er = 12 + ydRng() * 36;
+            ydCtx.fillStyle = soilCols[Math.floor(ydRng() * soilCols.length)];
+            ydCtx.globalAlpha = 0.26 + ydRng() * 0.12;
+            for (const ox of [0, -ydSz, ydSz]) {
+              for (const oy of [0, -ydSz, ydSz]) {
+                if (ex + ox + er < 0 || ex + ox - er > ydSz || ey + oy + er < 0 || ey + oy - er > ydSz) continue;
+                ydCtx.beginPath();
+                ydCtx.arc(ex + ox, ey + oy, er, 0, Math.PI * 2);
+                ydCtx.fill();
+              }
+            }
+          }
+          ydCtx.globalAlpha = 1.0;
+
+          // ~520 embedded irregular pale-grey & buff Pyrenean limestone pebbles/cobble fragments
+          const pebCols = ['#b6afa2', '#9f9789', '#c4bdb0', '#877f72'];
+          for (let i = 0; i < 520; i++) {
+            const cx = ydRng() * ydSz;
+            const cy = ydRng() * ydSz;
+            const rx = 3 + ydRng() * 11;
+            const ry = rx * (0.55 + ydRng() * 0.45);
+            const rot = ydRng() * Math.PI;
+            const sides = 5 + Math.floor(ydRng() * 3);
+            const col = pebCols[Math.floor(ydRng() * pebCols.length)];
+            const bv = 155 + Math.floor(ydRng() * 71);
+            const verts = [];
+            for (let k = 0; k < sides; k++) {
+              const ang = (k / sides) * Math.PI * 2 + rot;
+              const j = 0.78 + ydRng() * 0.36;
+              verts.push([Math.cos(ang) * rx * j, Math.sin(ang) * ry * j]);
+            }
+            for (const ox of [0, -ydSz, ydSz]) {
+              for (const oy of [0, -ydSz, ydSz]) {
+                if (cx + ox + rx * 1.4 < 0 || cx + ox - rx * 1.4 > ydSz || cy + oy + rx * 1.4 < 0 || cy + oy - rx * 1.4 > ydSz) continue;
+                ydCtx.beginPath();
+                ydBCtx.beginPath();
+                verts.forEach(([vx, vy], idx) => {
+                  if (idx === 0) {
+                    ydCtx.moveTo(cx + ox + vx, cy + oy + vy);
+                    ydBCtx.moveTo(cx + ox + vx, cy + oy + vy);
+                  } else {
+                    ydCtx.lineTo(cx + ox + vx, cy + oy + vy);
+                    ydBCtx.lineTo(cx + ox + vx, cy + oy + vy);
+                  }
+                });
+                ydCtx.closePath();
+                ydCtx.fillStyle = col;
+                ydCtx.fill();
+                ydCtx.strokeStyle = 'rgba(56,48,38,0.35)';
+                ydCtx.lineWidth = 1.2;
+                ydCtx.stroke();
+
+                ydBCtx.closePath();
+                ydBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                ydBCtx.fill();
+              }
+            }
+          }
+
+          // Sparse subtle tiny moss/grass flecks
+          ydCtx.fillStyle = 'rgba(78,108,42,0.28)';
+          for (let i = 0; i < 65; i++) {
+            const mx = ydRng() * ydSz;
+            const my = ydRng() * ydSz;
+            const mr = 2.5 + ydRng() * 5.5;
+            for (const ox of [0, -ydSz, ydSz]) {
+              for (const oy of [0, -ydSz, ydSz]) {
+                if (mx + ox + mr < 0 || mx + ox - mr > ydSz || my + oy + mr < 0 || my + oy - mr > ydSz) continue;
+                ydCtx.beginPath();
+                ydCtx.arc(mx + ox, my + oy, mr, 0, Math.PI * 2);
+                ydCtx.fill();
+              }
+            }
+          }
+
+          // Fine mineral grit & gravel speckles
+          for (let i = 0; i < 3200; i++) {
+            const sx = ydRng() * ydSz;
+            const sy = ydRng() * ydSz;
+            const szP = 1.5 + ydRng();
+            ydCtx.fillStyle = ydRng() > 0.5 ? 'rgba(236,228,214,0.09)' : 'rgba(42,35,26,0.12)';
+            ydCtx.fillRect(sx, sy, szP, szP);
+          }
+
+          const ydMap = configureRepeat(new THREE.CanvasTexture(ydC), true);
+          const ydBump = configureRepeat(new THREE.CanvasTexture(ydB), false);
+
+          // 5. Rural 2-track stony dirt lane with outer grass verges & worn center strip (c14YardTrack)
+          const trRng = mulberry32(141702);
+          const trSz = 512;
+          const trC = makeCanvas(trSz, trSz);
+          const trB = makeCanvas(trSz, trSz);
+          const trCtx = trC.getContext('2d');
+          const trBCtx = trB.getContext('2d');
+
+          trCtx.fillStyle = '#8a7e6d';
+          trCtx.fillRect(0, 0, trSz, trSz);
+          trBCtx.fillStyle = '#6c6c6c';
+          trBCtx.fillRect(0, 0, trSz, trSz);
+
+          // Earthy wheel-rut shading & lengthwise streaks (u=0.16..0.42 & 0.58..0.84)
+          for (let i = 0; i < 280; i++) {
+            const rutCenter = trRng() > 0.5 ? 0.29 : 0.71;
+            const u = rutCenter + (trRng() - 0.5) * 0.24;
+            const x = u * trSz;
+            const y = trRng() * trSz;
+            const rw = 8 + trRng() * 18;
+            const rh = 34 + trRng() * 72;
+            trCtx.fillStyle = soilCols[Math.floor(trRng() * soilCols.length)];
+            trCtx.globalAlpha = 0.24;
+            for (const oy of [0, -trSz, trSz]) {
+              trCtx.beginPath();
+              trCtx.ellipse(x, y + oy, rw, rh, 0, 0, Math.PI * 2);
+              trCtx.fill();
+            }
+          }
+          trCtx.globalAlpha = 1.0;
+
+          // Embedded pebbles concentrated in wheel ruts
+          for (let i = 0; i < 360; i++) {
+            const rutCenter = trRng() > 0.5 ? 0.29 : 0.71;
+            const u = Math.max(0.08, Math.min(0.92, rutCenter + (trRng() - 0.5) * 0.26));
+            const cx = u * trSz;
+            const cy = trRng() * trSz;
+            const rx = 2.8 + trRng() * 9.5;
+            const ry = rx * (0.6 + trRng() * 0.45);
+            const rot = trRng() * Math.PI;
+            const sides = 5 + Math.floor(trRng() * 3);
+            const col = pebCols[Math.floor(trRng() * pebCols.length)];
+            const bv = 158 + Math.floor(trRng() * 68);
+            const verts = [];
+            for (let k = 0; k < sides; k++) {
+              const ang = (k / sides) * Math.PI * 2 + rot;
+              const j = 0.8 + trRng() * 0.34;
+              verts.push([Math.cos(ang) * rx * j, Math.sin(ang) * ry * j]);
+            }
+            for (const oy of [0, -trSz, trSz]) {
+              trCtx.beginPath();
+              trBCtx.beginPath();
+              verts.forEach(([vx, vy], idx) => {
+                if (idx === 0) {
+                  trCtx.moveTo(cx + vx, cy + oy + vy);
+                  trBCtx.moveTo(cx + vx, cy + oy + vy);
+                } else {
+                  trCtx.lineTo(cx + vx, cy + oy + vy);
+                  trBCtx.lineTo(cx + vx, cy + oy + vy);
+                }
+              });
+              trCtx.closePath();
+              trCtx.fillStyle = col;
+              trCtx.fill();
+              trCtx.strokeStyle = 'rgba(56,48,38,0.34)';
+              trCtx.lineWidth = 1.1;
+              trCtx.stroke();
+              trBCtx.closePath();
+              trBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+              trBCtx.fill();
+            }
+          }
+
+          // Lush Pyrenean spring grass outer verges (u=0..0.18, 0.82..1.0) & center strip (0.43..0.57)
+          const trGrassCols = ['#436d28', '#568333', '#365b20', '#68923d'];
+          for (let i = 0; i < 1100; i++) {
+            const pick = trRng();
+            let u;
+            let r;
+            if (pick < 0.37) {
+              u = Math.pow(trRng(), 1.35) * 0.19;
+              r = 4.5 + trRng() * 12;
+            } else if (pick < 0.74) {
+              u = 1.0 - Math.pow(trRng(), 1.35) * 0.19;
+              r = 4.5 + trRng() * 12;
+            } else {
+              u = 0.50 + (trRng() - 0.5) * 0.15;
+              r = 4.0 + trRng() * 9.5;
+            }
+            const gx = u * trSz;
+            const gy = trRng() * trSz;
+            const col = trGrassCols[Math.floor(trRng() * trGrassCols.length)];
+            const bv = 92 + Math.floor(trRng() * 44);
+            trCtx.globalAlpha = pick >= 0.74 ? 0.68 : 0.86;
+            for (const oy of [0, -trSz, trSz]) {
+              trCtx.fillStyle = col;
+              trCtx.beginPath();
+              trCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+              trCtx.fill();
+              trBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+              trBCtx.beginPath();
+              trBCtx.arc(gx, gy + oy, r * 0.85, 0, Math.PI * 2);
+              trBCtx.fill();
+            }
+          }
+          trCtx.globalAlpha = 1.0;
+
+          for (let i = 0; i < 2400; i++) {
+            const sx = trRng() * trSz;
+            const sy = trRng() * trSz;
+            trCtx.fillStyle = trRng() > 0.5 ? 'rgba(236,228,214,0.08)' : 'rgba(38,32,22,0.10)';
+            trCtx.fillRect(sx, sy, 1.8, 1.8);
+          }
+
+          const trMap = configureRepeat(new THREE.CanvasTexture(trC), true);
+          const trBump = configureRepeat(new THREE.CanvasTexture(trB), false);
+
+          return {
+            c14YardDirt: new THREE.MeshStandardMaterial({
+              map: ydMap,
+              bumpMap: ydBump,
+              bumpScale: 0.11,
+              roughness: 0.96,
+              metalness: 0.01,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2,
+              side: THREE.DoubleSide,
+            }),
+            c14YardTrack: new THREE.MeshStandardMaterial({
+              map: trMap,
+              bumpMap: trBump,
+              bumpScale: 0.10,
+              roughness: 0.95,
+              metalness: 0.01,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2,
+              side: THREE.DoubleSide,
+            }),
+          };
+        })(),
       };
     })(),
   };

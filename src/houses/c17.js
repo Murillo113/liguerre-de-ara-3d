@@ -876,6 +876,7 @@ export function buildHouseC17(group, b, getElevation, materials, clickableMeshes
 
   // --- EASTERN OPEN-FRONTED CARPORT / COCHERA ---
   // 1. Solid concrete/earth carport floor slab buried to y = 5.0
+  // (Exterior dirt courtyard apron is rendered seamlessly by src/streets.js using c14YardDirt.)
   const cpShape = new THREE.Shape();
   const cpFloorPts = [pSplitS, v0, v5, v4, pSplitN];
   cpFloorPts.forEach(([x, z], idx) => {
@@ -890,27 +891,6 @@ export function buildHouseC17(group, b, getElevation, materials, clickableMeshes
   cpFlMesh.position.y = 5.0;
   cpFlMesh.receiveShadow = true;
   group.add(cpFlMesh);
-
-  // Subtle gravel/dirt driveway apron blending carport entrance seamlessly into ground
-  const apL0 = lerp2(pSplitS, v0, 0.28);
-  const apR0 = v0;
-  const apL1 = [apL0[0] - inX * 4.4, apL0[1] - inZ * 4.4];
-  const apR1 = [apR0[0] - inX * 4.4, apR0[1] - inZ * 4.4];
-  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8a8174, roughness: 0.98, metalness: 0.0, side: THREE.DoubleSide });
-  group.add(
-    buildCoonsTerrainSheet(
-      [apL0, apR0],
-      [apL1, apR1],
-      [apL0, apL1],
-      [apR0, apR1],
-      6,
-      6,
-      (u, v) => 0.04 * (1 - v * 0.7) * Math.sin(u * Math.PI * 0.9 + 0.15),
-      getElevation,
-      dirtMat,
-      3.0
-    )
-  );
 
   // 2. Recessed pale-grey concrete-block front-left panel (recessed 0.55 m North of e0) + return wall
   const blkInL = [pSplitS[0] + inX * 0.55, pSplitS[1] + inZ * 0.55];

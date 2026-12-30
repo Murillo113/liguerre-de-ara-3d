@@ -573,9 +573,9 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   const darkRoofMat = createRoofMaterial(materials.c14DarkRoof, 1.0, 1.0);
   const bridgeClayRoofMat = createRoofMaterial(materials.c14BridgeTileRoof, 1.0, 1.0);
 
-  // Garage (part7) sloped shed roof elevations
-  const garageBackY = 12.45;
-  const garageFrontNY = 11.75;
+  // Garage (part7) sloped shed roof elevations (~20.1 deg pitch matching real Street View)
+  const garageBackY = 12.92;
+  const garageFrontNY = 11.12;
 
   // Build walls for all 7 Catastro parts with unified Sobrarbe rubble stone masonry
   for (const part of b.parts) {
@@ -2310,16 +2310,19 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     flMesh.receiveShadow = true;
     group.add(flMesh);
 
-    // 3. Sloped shed roof overhanging North (0.22 m) and West opening (0.24 m) + timber soffit & beams
+    // 3. Sloped shed roof overhanging North (0.28 m) and West opening (0.26 m) + timber soffit, fascia & beams
     const nDirX = 0.22;
     const nDirZ = -0.98;
     const wDirX = -0.965;
     const wDirZ = -0.26;
+    const nOver = 0.28;
+    const wOver = 0.26;
+    const nDrop = nOver * ((garageBackY - garageFrontNY) / 4.91);
     const rV0 = [gV0[0], garageBackY, gV0[1]];
-    const rV1 = [gV1[0] + wDirX * 0.24, garageBackY, gV1[1] + wDirZ * 0.24];
-    const rV2 = [gV2[0] + wDirX * 0.24 + nDirX * 0.22, garageFrontNY - 0.04, gV2[1] + wDirZ * 0.24 + nDirZ * 0.22];
-    const rV3 = [gV3[0] + nDirX * 0.22, garageFrontNY - 0.04, gV3[1] + nDirZ * 0.22];
-    const rV4 = [gV4[0] + nDirX * 0.22, garageFrontNY - 0.04, gV4[1] + nDirZ * 0.22];
+    const rV1 = [gV1[0] + wDirX * wOver, garageBackY, gV1[1] + wDirZ * wOver];
+    const rV2 = [gV2[0] + wDirX * wOver + nDirX * nOver, garageFrontNY - nDrop, gV2[1] + wDirZ * wOver + nDirZ * nOver];
+    const rV3 = [gV3[0] + nDirX * nOver, garageFrontNY - nDrop, gV3[1] + nDirZ * nOver];
+    const rV4 = [gV4[0] + nDirX * nOver, garageFrontNY - nDrop, gV4[1] + nDirZ * nOver];
 
     const addRoofTri = (a, bPt, c) => {
       const geo = new THREE.BufferGeometry();
@@ -2339,6 +2342,24 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     addRoofTri(rV0, rV2, rV1);
     addRoofTri(rV0, rV3, rV2);
     addRoofTri(rV0, rV4, rV3);
+
+    // Crisp 3D dark fascia/rake trim along steep West edge, low North eave, and high back flashing
+    const addEdgeTrim = (pA, pB, thick, h, mat, yOff = -0.05) => {
+      const dx = pB[0] - pA[0];
+      const dy = pB[1] - pA[1];
+      const dz = pB[2] - pA[2];
+      const len3D = Math.hypot(dx, dy, dz);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(thick, h, len3D + 0.04), mat);
+      trim.position.set((pA[0] + pB[0]) * 0.5, (pA[1] + pB[1]) * 0.5 + yOff, (pA[2] + pB[2]) * 0.5);
+      trim.lookAt(pB[0], pB[1] + yOff, pB[2]);
+      trim.castShadow = true;
+      trim.receiveShadow = true;
+      group.add(trim);
+    };
+    addEdgeTrim(rV1, rV2, 0.10, 0.15, materials.darkTimber, -0.06); // sloped West rake fascia
+    addEdgeTrim(rV2, rV3, 0.09, 0.14, materials.darkTimber, -0.055); // North eave trim (west span)
+    addEdgeTrim(rV3, rV4, 0.09, 0.14, materials.darkTimber, -0.055); // North eave trim (east span)
+    addEdgeTrim(rV1, rV0, 0.12, 0.09, materials.darkTimber, 0.04); // high back flashing against part6
 
     // Dark timber ceiling underside soffit just below shed roof
     const addSoffitTri = (a, bPt, c) => {
@@ -2361,48 +2382,49 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     addSoffitTri(rV0, rV3, rV2);
     addSoffitTri(rV0, rV4, rV3);
 
-    // 4 transverse interior timber ceiling beams spanning from back wall toward North wall
+    // 4 transverse interior timber ceiling beams spanning true 3D sloped length from back wall to North wall
     for (const t of [0.2, 0.42, 0.64, 0.86]) {
       const bx0 = gV1[0] + (gV0[0] - gV1[0]) * t;
       const bz0 = gV1[1] + (gV0[1] - gV1[1]) * t;
       const bx1 = gV2[0] + (gV3[0] - gV2[0]) * t;
       const bz1 = gV2[1] + (gV3[1] - gV2[1]) * t;
       const bLen = Math.hypot(bx1 - bx0, bz1 - bz0);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, bLen), materials.c14TimberLintel);
-      beam.position.set((bx0 + bx1) * 0.5, (garageBackY + garageFrontNY) * 0.5 - 0.22, (bz0 + bz1) * 0.5);
-      beam.lookAt(bx1, garageFrontNY - 0.22, bz1);
+      const slopeLen = Math.hypot(bLen, garageBackY - garageFrontNY);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.20, slopeLen), materials.c14TimberLintel);
+      beam.position.set((bx0 + bx1) * 0.5, (garageBackY + garageFrontNY) * 0.5 - 0.20, (bz0 + bz1) * 0.5);
+      beam.lookAt(bx1, garageFrontNY - 0.20, bz1);
       group.add(beam);
     }
 
-    // 4. Open West-Northwest garage portal (e1: V1 -> V2): stone piers + sloped concrete lintel + subtle rail
+    // 4. Open West-Northwest garage portal (e1: V1 -> V2): stone piers + sleeker sloped concrete lintel + subtle rail
     const e1Dx = gV2[0] - gV1[0];
     const e1Dz = gV2[1] - gV1[1];
     const e1Len = Math.hypot(e1Dx, e1Dz);
     const e1Yaw = Math.atan2(-(gV1[1] - gV2[1]), gV1[0] - gV2[0]); // local +X -> V1, -X -> V2
 
-    // Left outer stone corner pier at V2 (width 0.52, depth 0.55)
+    // Left outer stone corner pier at V2 (width 0.44, depth 0.48)
     const pierLeft = new THREE.Group();
-    pierLeft.position.set(gV2[0] - (e1Dx / e1Len) * 0.26, gFloorY, gV2[1] - (e1Dz / e1Len) * 0.26);
+    pierLeft.position.set(gV2[0] - (e1Dx / e1Len) * 0.22, gFloorY, gV2[1] - (e1Dz / e1Len) * 0.22);
     pierLeft.rotation.y = e1Yaw;
     const pLH = garageFrontNY - gFloorY + 0.02;
-    addBox(pierLeft, 0.52, pLH, 0.55, stoneMat, 0, pLH * 0.5, 0, true, true);
+    addBox(pierLeft, 0.44, pLH, 0.48, stoneMat, 0, pLH * 0.5, 0, true, true);
     group.add(pierLeft);
 
-    // Right inner stone jamb pier at V1 (width 0.38, depth 0.48)
+    // Right inner stone jamb pier at V1 (width 0.34, depth 0.48)
     const pierRight = new THREE.Group();
-    pierRight.position.set(gV1[0] + (e1Dx / e1Len) * 0.19, gFloorY, gV1[1] + (e1Dz / e1Len) * 0.19);
+    pierRight.position.set(gV1[0] + (e1Dx / e1Len) * 0.17, gFloorY, gV1[1] + (e1Dz / e1Len) * 0.17);
     pierRight.rotation.y = e1Yaw;
     const pRH = garageBackY - gFloorY + 0.02;
-    addBox(pierRight, 0.38, pRH, 0.48, stoneMat, 0, pRH * 0.5, 0, true, true);
+    addBox(pierRight, 0.34, pRH, 0.48, stoneMat, 0, pRH * 0.5, 0, true, true);
     group.add(pierRight);
 
-    // Sloped pale grey-beige concrete/stone lintel fascia beam spanning V1 -> V2
+    // Sleeker sloped pale grey-beige concrete/stone lintel fascia beam spanning V1 -> V2
     const beamGrp = new THREE.Group();
     beamGrp.position.set((gV1[0] + gV2[0]) * 0.5, 0, (gV1[1] + gV2[1]) * 0.5);
     beamGrp.rotation.y = e1Yaw;
     const bShape = new THREE.Shape();
-    bShape.moveTo(-e1Len * 0.5 - 0.14, garageFrontNY - 0.43);
-    bShape.lineTo(e1Len * 0.5 + 0.06, garageBackY - 0.43);
+    bShape.moveTo(-e1Len * 0.5 - 0.14, garageFrontNY - 0.26);
+    bShape.lineTo(e1Len * 0.5 + 0.06, garageBackY - 0.26);
     bShape.lineTo(e1Len * 0.5 + 0.06, garageBackY);
     bShape.lineTo(-e1Len * 0.5 - 0.14, garageFrontNY);
     bShape.closePath();

@@ -2003,5 +2003,299 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
 
   group.add(gateGroup);
 
+  // =========================================================================
+  // 7. C-17 / C-20 / C-14 COURTYARD STONY DIRT, RURAL 2-TRACK, PUDDLE & GRASS
+  // =========================================================================
+  const yardRng = (() => {
+    let a = 141799 >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  })();
+
+  // Sheet 1A: Main courtyard stony compacted dirt (tucks under 1B, C-17 grass bank & C-14 garage floor)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[38.50, -30.85], [43.30, -32.40], [48.20, -33.70], [54.00, -32.30]],
+      [[36.90, -27.55], [41.66, -25.95], [43.71, -25.28], [48.76, -23.67], [51.45, -22.82]],
+      [[38.50, -30.85], [37.75, -29.20], [36.90, -27.55]],
+      [[54.00, -32.30], [53.20, -29.60], [52.72, -27.55], [51.45, -22.82]],
+      16,
+      14,
+      (u, v, x, z) => {
+        let off = 0.046;
+        if (u < 0.12) {
+          off = 0.024 + (0.046 - 0.024) * (u / 0.12);
+        }
+        if (v < 0.16 && u < 0.44) {
+          const tv = v / 0.16;
+          off = Math.min(off, 0.022 + (0.046 - 0.022) * tv);
+        }
+        if (u > 0.88) {
+          const tu = (u - 0.88) / 0.12;
+          off = Math.min(off, 0.046 - 0.012 * tu);
+        }
+        if (x > 50.8 && z > -28.0) {
+          off = Math.min(off, 8.91 - getElevation(x, z));
+        }
+        return off;
+      },
+      getElevation,
+      materials.c14YardDirt,
+      4.0
+    )
+  );
+
+  // Sheet 1B: C-17 carport dirt apron (seamless shared edge along v=1 with 1A)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[46.90, -39.20], [51.55, -38.45]],
+      [[44.60, -32.85], [48.20, -33.70], [53.20, -32.50]],
+      [[46.90, -39.20], [46.25, -36.20], [44.60, -32.85]],
+      [[51.55, -38.45], [52.40, -35.50], [53.20, -32.50]],
+      10,
+      10,
+      (u, v) => {
+        let off = 0.046;
+        if (u < 0.18) off = Math.min(off, 0.022 + (0.046 - 0.022) * (u / 0.18));
+        if (u > 0.82) off = Math.min(off, 0.024 + (0.046 - 0.024) * ((1 - u) / 0.18));
+        if (v < 0.16) off = Math.min(off, 0.026 + (0.046 - 0.026) * (v / 0.16));
+        return off;
+      },
+      getElevation,
+      materials.c14YardDirt,
+      4.0
+    )
+  );
+
+  // Sheet 1C: Under-bridge (C-14 part5 tunnel) compacted dirt floor
+  group.add(
+    buildCoonsTerrainSheet(
+      [[48.76, -23.67], [51.40, -22.82]],
+      [[47.65, -18.78], [50.29, -17.94]],
+      [[48.76, -23.67], [47.65, -18.78]],
+      [[51.40, -22.82], [50.29, -17.94]],
+      6,
+      8,
+      (_u, v) => (v > 0.8 ? 0.046 - 0.02 * ((v - 0.8) / 0.2) : 0.046),
+      getElevation,
+      materials.c14YardDirt,
+      4.0
+    )
+  );
+
+  // East rural 2-track dirt lane with outer grass verges & worn center strip
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [52.8, -30.1, 2.5, 2.5],
+        [56.5, -28.9, 2.4, 2.4],
+        [61.8, -28.4, 2.3, 2.3],
+        [68.0, -29.0, 2.2, 2.2],
+        [74.5, -29.8, 2.1, 2.1],
+        [80.5, -30.8, 2.0, 2.0],
+      ],
+      getElevation,
+      materials.c14YardTrack,
+      { spacing: 1.0, crossSegs: 8, yOffset: 0.052, edgeDrop: 0.028, vTile: 4.4 }
+    )
+  );
+
+  // Grass Zone 2A: C-20 terrace front, yard tree & North meadow
+  group.add(
+    buildCoonsTerrainSheet(
+      [[51.40, -38.10], [56.80, -37.20], [61.80, -38.10], [68.60, -38.60], [80.00, -39.00]],
+      [[52.50, -32.80], [57.50, -30.60], [63.80, -29.90], [71.50, -30.60], [80.00, -31.80]],
+      [[51.40, -38.10], [51.95, -35.40], [52.50, -32.80]],
+      [[80.00, -39.00], [80.00, -31.80]],
+      16,
+      12,
+      (u, v) => {
+        let off = 0.054;
+        if (u < 0.14) off = Math.min(off, 0.024 + (0.054 - 0.024) * (u / 0.14));
+        if (v > 0.84) off = Math.min(off, 0.024 + (0.054 - 0.024) * ((1 - v) / 0.16));
+        return off;
+      },
+      getElevation,
+      materials.c17MeadowGrass,
+      3.2
+    )
+  );
+
+  // Grass Zone 2B: East pasture South of 2-track lane & East of C-14 garage
+  group.add(
+    buildCoonsTerrainSheet(
+      [[61.60, -26.80], [69.50, -27.20], [80.00, -28.60]],
+      [[60.20, -20.20], [69.50, -19.80], [80.00, -20.20]],
+      [[61.60, -26.80], [62.13, -25.53], [60.20, -20.20]],
+      [[80.00, -28.60], [80.00, -20.20]],
+      12,
+      10,
+      (_u, v) => (v < 0.16 ? 0.024 + (0.048 - 0.024) * (v / 0.16) : 0.048),
+      getElevation,
+      materials.c17MeadowGrass,
+      3.2
+    )
+  );
+
+  // Grass Zone 2C: Narrow wild grass fringe hugging C-14 North stone walls (part1..part4)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[37.30, -28.25], [41.40, -26.90], [43.45, -26.25], [48.45, -24.65]],
+      [[36.90, -27.50], [41.66, -25.95], [43.71, -25.28], [48.76, -23.67]],
+      [[37.30, -28.25], [36.90, -27.50]],
+      [[48.45, -24.65], [48.76, -23.67]],
+      14,
+      4,
+      (_u, v) => 0.022 + 0.036 * v,
+      getElevation,
+      materials.c17MeadowGrass,
+      3.2
+    )
+  );
+
+  // Subtle rainwater puddle (charco) matching real Street View between C-17 bank and C-14 yard
+  const addYardPuddleLayer = (cx, cz, rx, rz, rot, yOff, mat) => {
+    const segs = 16;
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const verts = [cx, getElevation(cx, cz) + yOff, cz];
+    const indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const lobe = 1.0 + 0.09 * Math.sin(a * 3 + 0.4) + 0.05 * Math.cos(a * 5 - 0.8);
+      const lx = Math.cos(a) * rx * lobe;
+      const lz = Math.sin(a) * rz * lobe;
+      const wx = cx + lx * cosR - lz * sinR;
+      const wz = cz + lx * sinR + lz * cosR;
+      verts.push(wx, getElevation(wx, wz) + yOff, wz);
+      if (i < segs) {
+        indices.push(0, i + 2, i + 1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
+  addYardPuddleLayer(
+    46.8,
+    -32.6,
+    1.38,
+    0.72,
+    -0.18,
+    0.053,
+    new THREE.MeshStandardMaterial({
+      color: 0x554c40,
+      roughness: 0.78,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      side: THREE.DoubleSide,
+    })
+  );
+  addYardPuddleLayer(
+    46.8,
+    -32.6,
+    1.08,
+    0.52,
+    -0.18,
+    0.058,
+    new THREE.MeshStandardMaterial({
+      color: 0x8ea2b3,
+      roughness: 0.11,
+      metalness: 0.34,
+      transparent: true,
+      opacity: 0.74,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  // Instanced 3D spring grass tufts (~105 non-blocking tufts around C-20 terrace/tree & C-14 walls)
+  const yardTuftPts = [];
+  // Cluster 1 (~55 lush tufts): C-20 terrace front, spreading yard tree & North verge of East track
+  for (let i = 0; i < 22; i++) {
+    const px = 51.8 + yardRng() * 8.7;
+    const pz = -37.0 + yardRng() * 2.8;
+    yardTuftPts.push({ px, pz, s: 0.48 + yardRng() * 0.32, ry: yardRng() * Math.PI, off: 0.05 });
+  }
+  for (let i = 0; i < 20; i++) {
+    const ang = yardRng() * Math.PI * 2;
+    const rad = 1.0 + yardRng() * 3.0;
+    const px = 64.5 + Math.cos(ang) * rad;
+    const pz = -34.5 + Math.sin(ang) * rad * 0.85;
+    yardTuftPts.push({ px, pz, s: 0.50 + yardRng() * 0.36, ry: yardRng() * Math.PI, off: 0.05 });
+  }
+  for (let i = 0; i < 13; i++) {
+    const px = 56.0 + yardRng() * 16.0;
+    const pz = -32.5 + yardRng() * 2.0;
+    yardTuftPts.push({ px, pz, s: 0.38 + yardRng() * 0.26, ry: yardRng() * Math.PI, off: 0.045 });
+  }
+  // Cluster 2 (~32 smaller wild tufts): hugging base of C-14 North stone walls (part1..part4)
+  for (let i = 0; i < 32; i++) {
+    const t = i / 31;
+    const bx = 37.4 + (48.5 - 37.4) * t;
+    const bz = -27.4 + (-23.9 - -27.4) * t;
+    const nOff = 0.15 + yardRng() * 0.50;
+    const px = bx - 0.30 * nOff;
+    const pz = bz - 0.95 * nOff;
+    yardTuftPts.push({ px, pz, s: 0.28 + yardRng() * 0.22, ry: yardRng() * Math.PI, off: 0.045 });
+  }
+  // Cluster 3 (~18 small edge tufts): C-14 garage North wall base & C-17 bank shoulder (clear of puddle)
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9;
+    const px = 53.0 + (62.0 - 53.0) * t;
+    const pz = -27.6 + (-25.7 - -27.6) * t - (0.14 + yardRng() * 0.28);
+    yardTuftPts.push({ px, pz, s: 0.28 + yardRng() * 0.20, ry: yardRng() * Math.PI, off: 0.04 });
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const px = 44.2 + (46.8 - 44.2) * t + (yardRng() - 0.5) * 0.45;
+    const pz = -33.2 + (-36.8 - -33.2) * t + (yardRng() - 0.5) * 0.45;
+    if (Math.hypot(px - 46.8, pz - -32.6) < 1.8) continue;
+    yardTuftPts.push({ px, pz, s: 0.34 + yardRng() * 0.24, ry: yardRng() * Math.PI, off: 0.042 });
+  }
+
+  {
+    const gPos = [
+      -0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0,
+      0, 0, -0.5, 0, 0, 0.5, 0, 1, 0.5, 0, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5,
+    ];
+    const gUv = [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1];
+    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+    tuftGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gUv, 2));
+    tuftGeo.computeVertexNormals();
+    const tuftInst = new THREE.InstancedMesh(tuftGeo, materials.c17GrassTuftCard, yardTuftPts.length);
+    tuftInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    yardTuftPts.forEach((p, idx) => {
+      const py = getElevation(p.px, p.pz) + p.off - 0.03;
+      dummy.position.set(p.px, py, p.pz);
+      dummy.rotation.set(0, p.ry, 0);
+      dummy.scale.set(p.s, p.s * 0.62, p.s);
+      dummy.updateMatrix();
+      tuftInst.setMatrixAt(idx, dummy.matrix);
+      const br = 0.86 + yardRng() * 0.24;
+      tint.setRGB(br, br * (0.95 + yardRng() * 0.09), br * 0.88);
+      tuftInst.setColorAt(idx, tint);
+    });
+    tuftInst.instanceMatrix.needsUpdate = true;
+    if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+    group.add(tuftInst);
+  }
+
   return { group };
 }
