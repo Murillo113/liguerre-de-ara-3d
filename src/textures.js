@@ -370,6 +370,7 @@ export function createMaterialLibrary() {
     ...createC27Materials(),
     ...createC10Materials(),
     ...createVillageGroundMaterials(),
+    ...createC08Materials(),
   };
 }
 
@@ -5382,6 +5383,472 @@ function createVillageGroundMaterials() {
       color: 0x56524b,
       roughness: 0.62,
       metalness: 0.25,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-08 (C/ Única, nº 23, año 1894):
+ * rough pebbled grey-ochre tirolesa stucco, two ornate sgraffito horizontal frieze bands,
+ * alternating terracotta-red & cream corner quoins, silver-grey arched portal door,
+ * dusty-blue French balcony doors, ceramic plaque "23", yellow-ochre annex lime plaster,
+ * weathered antique barn door, unplastered grey rubble stone, and clay tile roof.
+ */
+function createC08Materials() {
+  const rng = mulberry32(801894);
+
+  // 1. Weathered rough pebbled tirolesa grey-ochre lime stucco
+  const sc = makeCanvas(512, 512);
+  const sb = makeCanvas(512, 512);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#bab19d';
+  sctx.fillRect(0, 0, 512, 512);
+  sbctx.fillStyle = '#808080';
+  sbctx.fillRect(0, 0, 512, 512);
+  // Subtle organic sandy-ochre & darker grey weathering blotches
+  for (let i = 0; i < 120; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const rad = 26 + rng() * 82;
+    const g = sctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    const tone = rng();
+    if (tone < 0.45) g.addColorStop(0, `rgba(136, 130, 116, ${0.09 + rng() * 0.12})`);
+    else if (tone < 0.8) g.addColorStop(0, `rgba(204, 192, 166, ${0.10 + rng() * 0.12})`);
+    else g.addColorStop(0, `rgba(108, 105, 96, ${0.07 + rng() * 0.10})`);
+    g.addColorStop(1, 'rgba(186, 177, 157, 0)');
+    sctx.fillStyle = g;
+    sctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  // Dense coarse granular tirolesa pebble speckles
+  for (let i = 0; i < 8500; i++) {
+    const px = rng() * 512;
+    const py = rng() * 512;
+    const sz = 1.4 + rng() * 2.8;
+    const v = rng();
+    if (v < 0.36) {
+      sctx.fillStyle = `rgba(96, 88, 74, ${0.28 + rng() * 0.25})`;
+      sbctx.fillStyle = '#484848';
+    } else if (v < 0.72) {
+      sctx.fillStyle = `rgba(214, 206, 186, ${0.26 + rng() * 0.22})`;
+      sbctx.fillStyle = '#d4d4d4';
+    } else {
+      sctx.fillStyle = `rgba(148, 138, 116, ${0.24 + rng() * 0.22})`;
+      sbctx.fillStyle = '#9a9a9a';
+    }
+    sctx.fillRect(px, py, sz, sz * (0.7 + rng() * 0.5));
+    sbctx.fillRect(px, py, sz, sz);
+  }
+  const c08RoughStucco = {
+    map: configureRepeat(new THREE.CanvasTexture(sc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(sb), false),
+  };
+
+  // 2. First-floor sgraffito frieze: vertical arched/scalloped folk-art relief motifs
+  const f1c = makeCanvas(512, 128);
+  const f1ctx = f1c.getContext('2d');
+  f1ctx.fillStyle = '#cbbda2';
+  f1ctx.fillRect(0, 0, 512, 128);
+  // Subtle top/bottom molded shadow lines
+  f1ctx.fillStyle = 'rgba(72, 64, 52, 0.55)';
+  f1ctx.fillRect(0, 0, 512, 8);
+  f1ctx.fillRect(0, 120, 512, 8);
+  f1ctx.fillStyle = 'rgba(242, 234, 218, 0.45)';
+  f1ctx.fillRect(0, 8, 512, 6);
+  const arches = 10;
+  const aw = 512 / arches;
+  for (let i = 0; i < arches; i++) {
+    const cx = i * aw + aw * 0.5;
+    // Outer scalloped relief outline
+    f1ctx.strokeStyle = 'rgba(92, 82, 66, 0.70)';
+    f1ctx.lineWidth = 4.2;
+    f1ctx.beginPath();
+    f1ctx.moveTo(i * aw + 6, 108);
+    f1ctx.lineTo(i * aw + 6, 52);
+    f1ctx.arc(cx, 52, aw * 0.5 - 6, Math.PI, 0, false);
+    f1ctx.lineTo((i + 1) * aw - 6, 108);
+    f1ctx.stroke();
+    // Inner teardrop/petal highlight
+    f1ctx.strokeStyle = 'rgba(242, 236, 222, 0.58)';
+    f1ctx.lineWidth = 2.6;
+    f1ctx.beginPath();
+    f1ctx.moveTo(cx, 28);
+    f1ctx.lineTo(cx, 102);
+    f1ctx.stroke();
+    f1ctx.fillStyle = 'rgba(110, 98, 80, 0.36)';
+    f1ctx.beginPath();
+    f1ctx.arc(cx, 62, 7.5, 0, Math.PI * 2);
+    f1ctx.fill();
+  }
+  const c08Frieze1Map = configureRepeat(new THREE.CanvasTexture(f1c), true);
+
+  // 3. Second-floor sgraffito frieze: flowing S-scroll / wave vine arabesques (volutas)
+  const f2c = makeCanvas(512, 128);
+  const f2ctx = f2c.getContext('2d');
+  f2ctx.fillStyle = '#cfc2a8';
+  f2ctx.fillRect(0, 0, 512, 128);
+  f2ctx.fillStyle = 'rgba(72, 64, 52, 0.55)';
+  f2ctx.fillRect(0, 0, 512, 8);
+  f2ctx.fillRect(0, 120, 512, 8);
+  f2ctx.fillStyle = 'rgba(242, 234, 218, 0.45)';
+  f2ctx.fillRect(0, 8, 512, 6);
+  const scrolls = 6;
+  const sw = 512 / scrolls;
+  for (let i = 0; i < scrolls; i++) {
+    const x0 = i * sw;
+    const xm = x0 + sw * 0.5;
+    const x1 = x0 + sw;
+    f2ctx.strokeStyle = 'rgba(88, 78, 62, 0.72)';
+    f2ctx.lineWidth = 4.6;
+    f2ctx.beginPath();
+    f2ctx.moveTo(x0, 90);
+    f2ctx.bezierCurveTo(x0 + sw * 0.25, 16, xm + sw * 0.1, 16, xm, 64);
+    f2ctx.bezierCurveTo(xm - sw * 0.1, 112, x1 - sw * 0.25, 112, x1, 90);
+    f2ctx.stroke();
+    // Inner curled volute dots
+    f2ctx.strokeStyle = 'rgba(244, 238, 224, 0.55)';
+    f2ctx.lineWidth = 2.4;
+    f2ctx.beginPath();
+    f2ctx.arc(x0 + sw * 0.28, 48, 12, 0.2, Math.PI * 1.75);
+    f2ctx.stroke();
+    f2ctx.beginPath();
+    f2ctx.arc(x0 + sw * 0.74, 80, 12, Math.PI + 0.2, Math.PI * 2.75);
+    f2ctx.stroke();
+  }
+  const c08Frieze2Map = configureRepeat(new THREE.CanvasTexture(f2c), true);
+
+  // 4. Textured terracotta-red & warm cream-ochre corner quoins
+  const makeSpeckledStone = (baseHex, darkRgba, lightRgba, seedOff) => {
+    const r = mulberry32(seedOff);
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = r() > 0.5 ? darkRgba : lightRgba;
+      ctx.fillRect(r() * 256, r() * 256, 18 + r() * 44, 12 + r() * 28);
+    }
+    for (let i = 0; i < 1200; i++) {
+      ctx.fillStyle = r() > 0.5 ? darkRgba : lightRgba;
+      const sz = 1.2 + r() * 2.4;
+      ctx.fillRect(r() * 256, r() * 256, sz, sz);
+    }
+    return configureRepeat(new THREE.CanvasTexture(c), true);
+  };
+  const c08QuoinRedMap = makeSpeckledStone('#b37464', 'rgba(84, 38, 30, 0.14)', 'rgba(224, 186, 168, 0.15)', 8021);
+  const c08QuoinCreamMap = makeSpeckledStone('#d4c5ab', 'rgba(116, 102, 82, 0.13)', 'rgba(246, 238, 224, 0.16)', 8022);
+  // Textured coursed limestone plinth with subtle mortar joints & base weathering
+  const plc = makeCanvas(512, 256);
+  const plctx = plc.getContext('2d');
+  const plr = mulberry32(8023);
+  plctx.fillStyle = '#8b8372';
+  plctx.fillRect(0, 0, 512, 256);
+  const plRows = 3;
+  const plRH = 256 / plRows;
+  for (let r = 0; r < plRows; r++) {
+    let x = r % 2 === 0 ? 0 : -44;
+    while (x < 512) {
+      const bw = 96 + plr() * 58;
+      const shade = 0.88 + plr() * 0.22;
+      plctx.fillStyle = `rgb(${Math.round(186 * shade)},${Math.round(175 * shade)},${Math.round(154 * shade)})`;
+      plctx.fillRect(x + 3, r * plRH + 3, bw - 6, plRH - 6);
+      for (let sp = 0; sp < 40; sp++) {
+        plctx.fillStyle = plr() > 0.5 ? 'rgba(92, 82, 66, 0.16)' : 'rgba(232, 222, 200, 0.14)';
+        plctx.fillRect(x + 4 + plr() * (bw - 8), r * plRH + 4 + plr() * (plRH - 8), 3 + plr() * 6, 2 + plr() * 4);
+      }
+      x += bw;
+    }
+  }
+  const plGrad = plctx.createLinearGradient(0, 140, 0, 256);
+  plGrad.addColorStop(0, 'rgba(66, 62, 48, 0)');
+  plGrad.addColorStop(1, 'rgba(66, 62, 48, 0.28)');
+  plctx.fillStyle = plGrad;
+  plctx.fillRect(0, 140, 512, 116);
+  const c08PlinthMap = configureRepeat(new THREE.CanvasTexture(plc), true);
+
+  const c08PortalStoneMap = makeSpeckledStone('#d7ceba', 'rgba(118, 108, 92, 0.14)', 'rgba(248, 242, 230, 0.16)', 8029);
+
+  // 5. Weathered silver-grey antique vertical-plank arched portal door
+  const pdc = makeCanvas(256, 512);
+  const pdctx = pdc.getContext('2d');
+  pdctx.fillStyle = '#9c9487';
+  pdctx.fillRect(0, 0, 256, 512);
+  const pdPlanks = 7;
+  const pdW = 256 / pdPlanks;
+  for (let i = 0; i < pdPlanks; i++) {
+    const px = i * pdW;
+    const tone = i % 2 === 0 ? '#a1998c' : '#8f877b';
+    pdctx.fillStyle = tone;
+    pdctx.fillRect(px + 2, 0, pdW - 4, 512);
+    for (let g = 0; g < 16; g++) {
+      pdctx.fillStyle = rng() > 0.5 ? 'rgba(54, 48, 42, 0.16)' : 'rgba(202, 194, 180, 0.18)';
+      pdctx.fillRect(px + 3 + rng() * (pdW - 6), 0, 1 + rng() * 1.6, 512);
+    }
+    pdctx.fillStyle = 'rgba(32, 28, 24, 0.65)';
+    pdctx.fillRect(px, 0, 2.5, 512);
+    // Small iron stud dots across horizontal cross-rail lines
+    pdctx.fillStyle = '#242220';
+    for (const sy of [130, 260, 390]) {
+      pdctx.beginPath();
+      pdctx.arc(px + pdW * 0.5, sy, 2.8, 0, Math.PI * 2);
+      pdctx.fill();
+    }
+  }
+  const pg = pdctx.createLinearGradient(0, 380, 0, 512);
+  pg.addColorStop(0, 'rgba(38, 35, 30, 0)');
+  pg.addColorStop(1, 'rgba(38, 35, 30, 0.28)');
+  pdctx.fillStyle = pg;
+  pdctx.fillRect(0, 380, 256, 132);
+  const c08PortalWoodTex = new THREE.CanvasTexture(pdc);
+  c08PortalWoodTex.colorSpace = THREE.SRGBColorSpace;
+  c08PortalWoodTex.anisotropy = 4;
+
+  // 6. White ceramic house number plaque "23"
+  const nc = makeCanvas(128, 96);
+  const nctx = nc.getContext('2d');
+  nctx.fillStyle = '#f2efe8';
+  nctx.fillRect(0, 0, 128, 96);
+  nctx.strokeStyle = '#2c2b29';
+  nctx.lineWidth = 6;
+  nctx.strokeRect(6, 6, 116, 84);
+  nctx.fillStyle = '#1f2022';
+  nctx.font = 'bold 54px Georgia, serif';
+  nctx.textAlign = 'center';
+  nctx.textBaseline = 'middle';
+  nctx.fillText('23', 64, 52);
+  const c08Num23Tex = new THREE.CanvasTexture(nc);
+  c08Num23Tex.colorSpace = THREE.SRGBColorSpace;
+
+  // 7. Warm golden yellow-ochre weathered lime plaster (annex part1A)
+  const ypc = makeCanvas(512, 512);
+  const ypb = makeCanvas(512, 512);
+  const ypctx = ypc.getContext('2d');
+  const ypbctx = ypb.getContext('2d');
+  ypctx.fillStyle = '#dbb776';
+  ypctx.fillRect(0, 0, 512, 512);
+  ypbctx.fillStyle = '#808080';
+  ypbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 130; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const rad = 24 + rng() * 88;
+    const g = ypctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    const t = rng();
+    if (t < 0.45) g.addColorStop(0, `rgba(164, 122, 66, ${0.12 + rng() * 0.14})`);
+    else if (t < 0.8) g.addColorStop(0, `rgba(236, 208, 148, ${0.13 + rng() * 0.13})`);
+    else g.addColorStop(0, `rgba(124, 106, 76, ${0.09 + rng() * 0.11})`);
+    g.addColorStop(1, 'rgba(219, 183, 118, 0)');
+    ypctx.fillStyle = g;
+    ypctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    const bv = 108 + Math.floor(rng() * 44);
+    ypbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    ypbctx.fillRect(cx - rad * 0.2, cy - rad * 0.2, rad * 0.4, rad * 0.4);
+  }
+  // Subtle weathering cracks
+  ypctx.strokeStyle = 'rgba(92, 70, 42, 0.20)';
+  ypctx.lineWidth = 1.4;
+  for (let i = 0; i < 6; i++) {
+    let cx = rng() * 512;
+    let cy = rng() * 512;
+    ypctx.beginPath();
+    ypctx.moveTo(cx, cy);
+    for (let s = 0; s < 5; s++) {
+      cx += (rng() - 0.5) * 32;
+      cy += 18 + rng() * 26;
+      ypctx.lineTo(cx, cy);
+    }
+    ypctx.stroke();
+  }
+  const c08YellowPlasterMap = configureRepeat(new THREE.CanvasTexture(ypc), true);
+  const c08YellowPlasterBump = configureRepeat(new THREE.CanvasTexture(ypb), false);
+
+  // 8. Antique weathered grey-brown rustic barn door (top 65% vertical, bottom 35% horizontal repair)
+  const abc = makeCanvas(512, 512);
+  const abctx = abc.getContext('2d');
+  abctx.fillStyle = '#847360';
+  abctx.fillRect(0, 0, 512, 512);
+  const topH = Math.round(512 * 0.65);
+  const vPlanks = 10;
+  const vPW = 512 / vPlanks;
+  for (let p = 0; p < vPlanks; p++) {
+    const px = p * vPW;
+    const tone = 0.88 + rng() * 0.22;
+    abctx.fillStyle = `rgb(${Math.round(134 * tone)},${Math.round(116 * tone)},${Math.round(98 * tone)})`;
+    abctx.fillRect(px + 2, 0, vPW - 4, topH);
+    for (let g = 0; g < 12; g++) {
+      abctx.fillStyle = rng() > 0.5 ? 'rgba(42, 34, 26, 0.18)' : 'rgba(176, 158, 134, 0.18)';
+      abctx.fillRect(px + 3 + rng() * (vPW - 6), 0, 1 + rng() * 1.4, topH);
+    }
+    abctx.fillStyle = 'rgba(28, 22, 16, 0.72)';
+    abctx.fillRect(px, 0, 3, topH);
+  }
+  // Bottom 35% rough horizontal repair planks with dark gaps
+  const hRows = 5;
+  const hRH = (512 - topH) / hRows;
+  for (let r = 0; r < hRows; r++) {
+    const ry = topH + r * hRH;
+    const tone = 0.86 + rng() * 0.24;
+    abctx.fillStyle = `rgb(${Math.round(126 * tone)},${Math.round(108 * tone)},${Math.round(90 * tone)})`;
+    abctx.fillRect(0, ry + 2, 512, hRH - 4);
+    for (let g = 0; g < 14; g++) {
+      abctx.fillStyle = rng() > 0.5 ? 'rgba(38, 30, 22, 0.20)' : 'rgba(172, 154, 130, 0.18)';
+      abctx.fillRect(0, ry + 4 + rng() * (hRH - 8), 512, 1 + rng() * 1.5);
+    }
+    abctx.fillStyle = 'rgba(24, 18, 14, 0.80)';
+    abctx.fillRect(0, ry, 512, 3.5);
+  }
+  const c08AnnexBarnDoorTex = new THREE.CanvasTexture(abc);
+  c08AnnexBarnDoorTex.colorSpace = THREE.SRGBColorSpace;
+  c08AnnexBarnDoorTex.anisotropy = 4;
+
+  // 9. Unplastered rough grey Pyrenean rubble-stone masonry (part1B & part2)
+  const c08DarkRubbleStone = generateStonePair(
+    8044,
+    {
+      mortar: '#838079',
+      stones: [
+        [142, 140, 134],
+        [118, 118, 114],
+        [160, 155, 146],
+        [102, 104, 102],
+        [170, 162, 150],
+      ],
+    },
+    { rows: 18, gap: 2.6, ashlar: false }
+  );
+
+  // 10. Weathered reddish-brown curved clay tiles (teja árabe) for part3 & yellow annex
+  const ctc = makeCanvas(512, 512);
+  const ctb = makeCanvas(512, 512);
+  const ctctx = ctc.getContext('2d');
+  const ctbctx = ctb.getContext('2d');
+  ctctx.fillStyle = '#4a2e24';
+  ctctx.fillRect(0, 0, 512, 512);
+  ctbctx.fillStyle = '#262626';
+  ctbctx.fillRect(0, 0, 512, 512);
+  const ctCols = 16;
+  const ctRows = 8;
+  const ctCW = 512 / ctCols;
+  const ctRH = 512 / ctRows;
+  const ctPal = ['#7a4c3b', '#643f32', '#8a5844', '#724637', '#6c493a'];
+  for (let r = 0; r < ctRows; r++) {
+    const ry = r * ctRH;
+    for (let c = 0; c < ctCols; c++) {
+      const cx = c * ctCW;
+      const col = ctPal[Math.floor(rng() * ctPal.length)];
+      const grd = ctctx.createLinearGradient(cx, 0, cx + ctCW, 0);
+      grd.addColorStop(0.0, '#3a2219');
+      grd.addColorStop(0.32, col);
+      grd.addColorStop(0.55, '#9d6852');
+      grd.addColorStop(0.82, col);
+      grd.addColorStop(1.0, '#321e16');
+      ctctx.fillStyle = grd;
+      ctctx.fillRect(cx + 1, ry, ctCW - 2, ctRH - 2.5);
+      ctctx.fillStyle = 'rgba(28, 16, 12, 0.58)';
+      ctctx.fillRect(cx, ry + ctRH - 3, ctCW, 3);
+      if (rng() > 0.78) {
+        ctctx.fillStyle = `rgba(92, 92, 62, ${0.14 + rng() * 0.14})`;
+        ctctx.fillRect(cx + 4, ry + ctRH * 0.4, ctCW - 8, ctRH * 0.45);
+      }
+      const bgrd = ctbctx.createLinearGradient(cx, 0, cx + ctCW, 0);
+      bgrd.addColorStop(0.0, '#222222');
+      bgrd.addColorStop(0.5, '#eaeaea');
+      bgrd.addColorStop(1.0, '#222222');
+      ctbctx.fillStyle = bgrd;
+      ctbctx.fillRect(cx + 1, ry, ctCW - 2, ctRH - 3);
+    }
+  }
+  const c08ClayRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(ctc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(ctb), false),
+  };
+
+  return {
+    c08RoughStucco,
+    c08DarkRubbleStone,
+    c08ClayRoof,
+    c08Frieze1: new THREE.MeshStandardMaterial({
+      map: c08Frieze1Map,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    c08Frieze2: new THREE.MeshStandardMaterial({
+      map: c08Frieze2Map,
+      roughness: 0.88,
+      metalness: 0.0,
+    }),
+    c08QuoinRed: new THREE.MeshStandardMaterial({
+      map: c08QuoinRedMap,
+      roughness: 0.88,
+      metalness: 0.01,
+    }),
+    c08QuoinCream: new THREE.MeshStandardMaterial({
+      map: c08QuoinCreamMap,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c08PlinthStone: new THREE.MeshStandardMaterial({
+      map: c08PlinthMap,
+      roughness: 0.88,
+      metalness: 0.01,
+    }),
+    c08PortalStone: new THREE.MeshStandardMaterial({
+      map: c08PortalStoneMap,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c08PortalWood: new THREE.MeshStandardMaterial({
+      map: c08PortalWoodTex,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c08BlueWood: new THREE.MeshStandardMaterial({
+      color: 0x687e7e,
+      roughness: 0.72,
+      metalness: 0.02,
+    }),
+    c08Number23: new THREE.MeshStandardMaterial({
+      map: c08Num23Tex,
+      roughness: 0.45,
+      metalness: 0.04,
+    }),
+    c08YellowPlaster: new THREE.MeshStandardMaterial({
+      map: c08YellowPlasterMap,
+      bumpMap: c08YellowPlasterBump,
+      bumpScale: 0.055,
+      roughness: 0.93,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c08AnnexBarnDoor: new THREE.MeshStandardMaterial({
+      map: c08AnnexBarnDoorTex,
+      roughness: 0.90,
+      metalness: 0.02,
+    }),
+    c08CorbelStone: new THREE.MeshStandardMaterial({
+      color: 0x82807a,
+      roughness: 0.90,
+      metalness: 0.02,
+    }),
+    c08TrimOchre: new THREE.MeshStandardMaterial({
+      color: 0xc7b698,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c08TrimWhite: new THREE.MeshStandardMaterial({
+      color: 0xeee8da,
+      roughness: 0.84,
+      metalness: 0.01,
+    }),
+    c08GutterRed: new THREE.MeshStandardMaterial({
+      color: 0x7d4432,
+      roughness: 0.65,
+      metalness: 0.30,
+    }),
+    c08DownspoutGrey: new THREE.MeshStandardMaterial({
+      color: 0x7d7f7e,
+      roughness: 0.55,
+      metalness: 0.40,
     }),
   };
 }
