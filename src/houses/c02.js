@@ -1391,6 +1391,314 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
   cypGroup.add(cypCrown2);
   group.add(cypGroup);
 
+  // --- GRASS-AND-IVY BOUNDARY WALL (separating northern camino from C-02) ---
+  {
+    // Register collision for the existing solid NE ivy wall segment (bgWallPts[0] -> [1])
+    const [bwAx, bwAz] = bgWallPts[0];
+    const [bwBx, bwBz] = bgWallPts[1];
+    const bwDx = bwBx - bwAx;
+    const bwDz = bwBz - bwAz;
+    const bwLen = Math.hypot(bwDx, bwDz);
+    if (bwLen > 0.05) {
+      const bwNx = (-bwDz / bwLen) * 0.28;
+      const bwNz = (bwDx / bwLen) * 0.28;
+      registerCollisionPoly(collisionPolys, b.id, {
+        exterior: [
+          [bwAx + bwNx, bwAz + bwNz],
+          [bwBx + bwNx, bwBz + bwNz],
+          [bwBx - bwNx, bwBz - bwNz],
+          [bwAx - bwNx, bwAz - bwNz],
+        ],
+        holes: [],
+      });
+    }
+
+    const caminoWallPts = [
+      [10.48, -27.88], // butts seamlessly into bgWallPts[0]->[1] at [10.4, -28.0]
+      [10.05, -30.45], // passes NE of cypress (9.4, -29.8) and ~1.0 m West of wire fence
+      [5.80, -32.45], // follows South edge of pale camino (~4.66 m clear of C-12 part2)
+      [1.12, -34.28], // embeds ~0.10 m into C-02 part2 NE corner [1.22, -34.25]
+    ];
+    const hStart = 2.25;
+    const hEnd = 2.55;
+    const thickness = 0.52;
+    const halfT = thickness * 0.5;
+    const buryDepth = 1.6;
+    const tileM = 2.2;
+
+    let totalLen = 0;
+    for (let i = 0; i < caminoWallPts.length - 1; i++) {
+      totalLen += Math.hypot(
+        caminoWallPts[i + 1][0] - caminoWallPts[i][0],
+        caminoWallPts[i + 1][1] - caminoWallPts[i][1]
+      );
+    }
+
+    const heightAtArc = (d) => hStart + (hEnd - hStart) * (totalLen > 0 ? d / totalLen : 0);
+    const verts = [];
+    const uvs = [];
+    const pushQuad = (a, bPt, c, d, u0, v0, u1, v1) => {
+      verts.push(...a, ...bPt, ...c, ...a, ...c, ...d);
+      uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    };
+
+    let acc = 0;
+    const cHalf = halfT + 0.06;
+    for (let i = 0; i < caminoWallPts.length - 1; i++) {
+      const pA = caminoWallPts[i];
+      const pB = caminoWallPts[i + 1];
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.05) continue;
+      // Walking WNW (dx < 0, dz < 0): (-dz/segLen, dx/segLen) points NE toward camino
+      const nx = -dz / segLen;
+      const nz = dx / segLen;
+      const steps = Math.max(2, Math.ceil(segLen / 1.4));
+
+      for (let s = 0; s < steps; s++) {
+        const f0 = s / steps;
+        const f1 = (s + 1) / steps;
+        const d0 = acc + f0 * segLen;
+        const d1 = acc + f1 * segLen;
+        const h0 = heightAtArc(d0);
+        const h1 = heightAtArc(d1);
+        const x0 = pA[0] + dx * f0;
+        const z0 = pA[1] + dz * f0;
+        const x1 = pA[0] + dx * f1;
+        const z1 = pA[1] + dz * f1;
+        const g0 = getElevation(x0, z0);
+        const g1 = getElevation(x1, z1);
+        const t0 = g0 + h0;
+        const t1 = g1 + h1;
+        const b0 = g0 - buryDepth;
+        const b1 = g1 - buryDepth;
+        const u0 = d0 / tileM;
+        const u1 = d1 / tileM;
+        const vt0 = (t0 - b0) / tileM;
+        const vt1 = (t1 - b1) / tileM;
+
+        const f0x = x0 + nx * halfT;
+        const f0z = z0 + nz * halfT;
+        const f1x = x1 + nx * halfT;
+        const f1z = z1 + nz * halfT;
+        const b0x = x0 - nx * halfT;
+        const b0z = z0 - nz * halfT;
+        const b1x = x1 - nx * halfT;
+        const b1z = z1 - nz * halfT;
+
+        // Camino-facing (+n) and yard-facing (-n) vertical walls
+        pushQuad([f0x, b0, f0z], [f1x, b1, f1z], [f1x, t1, f1z], [f0x, t0, f0z], u0, 0, u1, vt1);
+        pushQuad([b1x, b1, b1z], [b0x, b0, b0z], [b0x, t0, b0z], [b1x, t1, b1z], u1, 0, u0, vt0);
+        // Flat top cap (+Y)
+        pushQuad([b0x, t0, b0z], [f0x, t0, f0z], [f1x, t1, f1z], [b1x, t1, b1z], u0, 0, u1, thickness / tileM);
+
+        // Closed vertical end-caps on open wall ends
+        const endU = thickness / tileM;
+        if (i === 0 && s === 0) {
+          pushQuad([b0x, b0, b0z], [f0x, b0, f0z], [f0x, t0, f0z], [b0x, t0, b0z], 0, 0, endU, vt0);
+        }
+        if (i === caminoWallPts.length - 2 && s === steps - 1) {
+          pushQuad([f1x, b1, f1z], [b1x, b1, b1z], [b1x, t1, b1z], [f1x, t1, f1z], 0, 0, endU, vt1);
+        }
+      }
+
+      registerCollisionPoly(collisionPolys, b.id, {
+        exterior: [
+          [pA[0] + nx * cHalf, pA[1] + nz * cHalf],
+          [pB[0] + nx * cHalf, pB[1] + nz * cHalf],
+          [pB[0] - nx * cHalf, pB[1] - nz * cHalf],
+          [pA[0] - nx * cHalf, pA[1] - nz * cHalf],
+        ],
+        holes: [],
+      });
+      acc += segLen;
+    }
+
+    const caminoWallGeo = new THREE.BufferGeometry();
+    caminoWallGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    caminoWallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    caminoWallGeo.computeVertexNormals();
+    const caminoWallMat = materials.c14IvyWallMat.clone();
+    caminoWallMat.side = THREE.DoubleSide;
+    const caminoWallMesh = new THREE.Mesh(caminoWallGeo, caminoWallMat);
+    caminoWallMesh.castShadow = true;
+    caminoWallMesh.receiveShadow = true;
+    group.add(caminoWallMesh);
+
+    // Lush 3D foliage crown mounds, overhanging ivy cards on both faces, and wild grass tufts
+    const cwRng = seededRng(20312);
+    const moundSpecs = [];
+    const ivyCardSpecs = [];
+    acc = 0;
+
+    for (let i = 0; i < caminoWallPts.length - 1; i++) {
+      const pA = caminoWallPts[i];
+      const pB = caminoWallPts[i + 1];
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.05) continue;
+      const nx = -dz / segLen;
+      const nz = dx / segLen;
+      const caminoYaw = Math.atan2(nx, nz);
+
+      // 1. Organic crown mounds spaced ~0.68 m
+      const moundCount = Math.max(2, Math.round(segLen / 0.68));
+      for (let k = 0; k <= moundCount; k++) {
+        if (i > 0 && k === 0) continue;
+        const t = k / moundCount;
+        const bx = pA[0] + dx * t;
+        const bz = pA[1] + dz * t;
+        const gy = getElevation(bx, bz);
+        const h = heightAtArc(acc + t * segLen);
+        const mr = 0.36 + cwRng() * 0.13;
+        const shade = 0.85 + cwRng() * 0.27;
+        moundSpecs.push({
+          x: bx,
+          y: gy + h + 0.08 + (cwRng() - 0.5) * 0.06,
+          z: bz,
+          sx: mr * 1.28,
+          sy: mr * 0.72,
+          sz: mr * 0.94,
+          rx: cwRng() * 0.35,
+          ry: caminoYaw + (cwRng() - 0.5) * 0.5,
+          rz: cwRng() * 0.25,
+          r: shade * 0.94,
+          g: shade * 1.05,
+          b: shade * 0.88,
+        });
+      }
+
+      // 2. Dense overhanging 3D greenery/ivy cards on both faces spaced ~0.72 m
+      const cardCount = Math.max(2, Math.round(segLen / 0.72));
+      for (let k = 0; k <= cardCount; k++) {
+        if (i > 0 && k === 0) continue;
+        const t = k / cardCount;
+        const bx = pA[0] + dx * t;
+        const bz = pA[1] + dz * t;
+        const gy = getElevation(bx, bz);
+        const h = heightAtArc(acc + t * segLen);
+
+        for (const [sideOff, yawBase] of [
+          [0.29, caminoYaw],
+          [-0.29, caminoYaw + Math.PI],
+        ]) {
+          for (const yFrac of [0.34, 0.72, 1.04]) {
+            const shade = 0.84 + cwRng() * 0.28;
+            ivyCardSpecs.push({
+              x: bx + nx * sideOff + (cwRng() - 0.5) * 0.08,
+              y: gy + h * yFrac + (cwRng() - 0.5) * 0.08,
+              z: bz + nz * sideOff + (cwRng() - 0.5) * 0.08,
+              w: 0.95 + cwRng() * 0.35,
+              h: 0.95 + cwRng() * 0.30,
+              rx: (cwRng() - 0.5) * 0.22,
+              ry: yawBase + (cwRng() - 0.5) * 0.28,
+              rz: (cwRng() - 0.5) * 0.16,
+              r: shade * 0.94,
+              g: shade * 1.04,
+              b: shade * 0.88,
+            });
+          }
+        }
+      }
+
+      // 3. Wild 3D grass tufts along both bases (~0.85 m spacing) and top crest (~1.1 m spacing)
+      const baseTuftCount = Math.max(2, Math.round(segLen / 0.85));
+      for (let k = 0; k < baseTuftCount; k++) {
+        for (const sideSign of [1, -1]) {
+          const t = (k + 0.25 + cwRng() * 0.5) / baseTuftCount;
+          const off = (0.34 + cwRng() * 0.12) * sideSign;
+          const wx = pA[0] + dx * t + nx * off;
+          const wz = pA[1] + dz * t + nz * off;
+          const w = 0.62 + cwRng() * 0.26;
+          const th = 0.34 + cwRng() * 0.18;
+          const wy = getElevation(wx, wz) + th * 0.44;
+          const rotBase = cwRng() * Math.PI;
+          for (const rOff of [0, Math.PI * 0.5]) {
+            const card = new THREE.Mesh(
+              new THREE.PlaneGeometry(w, th),
+              materials.sanVicenteGrassTuft
+            );
+            card.position.set(wx, wy, wz);
+            card.rotation.y = rotBase + rOff;
+            card.receiveShadow = true;
+            group.add(card);
+          }
+        }
+      }
+
+      const crestTuftCount = Math.max(2, Math.round(segLen / 1.1));
+      for (let k = 0; k < crestTuftCount; k++) {
+        const t = (k + 0.2 + cwRng() * 0.6) / crestTuftCount;
+        const off = (cwRng() - 0.5) * 0.26;
+        const wx = pA[0] + dx * t + nx * off;
+        const wz = pA[1] + dz * t + nz * off;
+        const gy = getElevation(wx, wz);
+        const wh = heightAtArc(acc + t * segLen);
+        const w = 0.55 + cwRng() * 0.23;
+        const th = 0.30 + cwRng() * 0.16;
+        const wy = gy + wh + 0.18;
+        const rotBase = cwRng() * Math.PI;
+        for (const rOff of [0, Math.PI * 0.5]) {
+          const card = new THREE.Mesh(
+            new THREE.PlaneGeometry(w, th),
+            materials.sanVicenteGrassTuft
+          );
+          card.position.set(wx, wy, wz);
+          card.rotation.y = rotBase + rOff;
+          card.receiveShadow = true;
+          group.add(card);
+        }
+      }
+
+      acc += segLen;
+    }
+
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+
+    const moundInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(1, 1),
+      materials.c27IvyGreen,
+      moundSpecs.length
+    );
+    moundInst.castShadow = true;
+    moundInst.receiveShadow = true;
+    moundSpecs.forEach((m, idx) => {
+      dummy.position.set(m.x, m.y, m.z);
+      dummy.rotation.set(m.rx, m.ry, m.rz);
+      dummy.scale.set(m.sx, m.sy, m.sz);
+      dummy.updateMatrix();
+      moundInst.setMatrixAt(idx, dummy.matrix);
+      tint.setRGB(m.r, m.g, m.b);
+      moundInst.setColorAt(idx, tint);
+    });
+    moundInst.instanceMatrix.needsUpdate = true;
+    if (moundInst.instanceColor) moundInst.instanceColor.needsUpdate = true;
+    group.add(moundInst);
+
+    const ivyCardInst = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1),
+      materials.c14GardenIvyCard,
+      ivyCardSpecs.length
+    );
+    ivyCardInst.castShadow = true;
+    ivyCardInst.receiveShadow = true;
+    ivyCardSpecs.forEach((c, idx) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(c.rx, c.ry, c.rz);
+      dummy.scale.set(c.w, c.h, 1);
+      dummy.updateMatrix();
+      ivyCardInst.setMatrixAt(idx, dummy.matrix);
+      tint.setRGB(c.r, c.g, c.b);
+      ivyCardInst.setColorAt(idx, tint);
+    });
+    ivyCardInst.instanceMatrix.needsUpdate = true;
+    if (ivyCardInst.instanceColor) ivyCardInst.instanceColor.needsUpdate = true;
+    group.add(ivyCardInst);
+  }
+
   // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, pole streetlamp, NO woodpile!) ---
   if (part3) {
     const ext = part3.exterior;
