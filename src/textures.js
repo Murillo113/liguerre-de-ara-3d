@@ -368,6 +368,7 @@ export function createMaterialLibrary() {
     ...createPlazaNorthMaterials(),
     ...createC26Materials(),
     ...createC27Materials(),
+    ...createC10Materials(),
   };
 }
 
@@ -4533,6 +4534,333 @@ function createC27Materials() {
       color: 0x6d5235,
       roughness: 0.92,
       metalness: 0.0,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-10 (C/ Única, nº 6, 1894):
+ * warm golden limestone, limewashed North gable masonry, weathered grey-ochre stone,
+ * blue-grey/ochre cobble annex masonry, aged terracotta barrel tiles, dark corrugated
+ * annex roofing, ribbed pale-grey metal garage gate, rolled shutter, wooden doors,
+ * bright-green ornamental terrace grass cards, brushed stainless flue, and loggia plaster.
+ */
+function createC10Materials() {
+  const rng = mulberry32(101894);
+  const sz = 512;
+
+  // 1. Warm golden-buff / pale limestone coursed Sobrarbe rubble (East & South facades)
+  const c10WarmLimestone = generateStonePair(
+    10181,
+    {
+      mortar: '#b8ae9c',
+      stones: [
+        [178, 166, 144],
+        [160, 148, 128],
+        [194, 182, 158],
+        [142, 132, 114],
+      ],
+    },
+    { rows: 22, gap: 2.3, ashlar: false }
+  );
+
+  // 2. Patchy pale cream-white limewash over exposed stone rubble (North gable of tall house)
+  const c10LimewashStone = generateStonePair(
+    10182,
+    {
+      mortar: '#c8c1b4',
+      stones: [
+        [168, 162, 148],
+        [186, 180, 166],
+        [148, 144, 134],
+        [202, 196, 184],
+      ],
+    },
+    { rows: 22, gap: 2.4, ashlar: false }
+  );
+  const lwCtx = c10LimewashStone.map.image.getContext('2d');
+  for (let i = 0; i < 28; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const rx = 38 + rng() * 96;
+    const ry = 28 + rng() * 78;
+    const g = lwCtx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(rx, ry));
+    g.addColorStop(0.0, `rgba(217,211,198,${0.48 + rng() * 0.34})`);
+    g.addColorStop(0.65, `rgba(217,211,198,${0.22 + rng() * 0.2})`);
+    g.addColorStop(1.0, 'rgba(217,211,198,0)');
+    lwCtx.fillStyle = g;
+    lwCtx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  }
+  c10LimewashStone.map.needsUpdate = true;
+
+  // 3. Aged grey-ochre Sobrarbe rubble stone (part2 terrace & part3 North wall)
+  const c10WeatheredStone = generateStonePair(
+    10183,
+    {
+      mortar: '#746e63',
+      stones: [
+        [126, 118, 104],
+        [148, 136, 116],
+        [102, 98, 90],
+        [162, 148, 122],
+      ],
+    },
+    { rows: 20, gap: 2.6, ashlar: false }
+  );
+
+  // 4. Rugged blue-grey & ochre river-cobble/slate stone masonry (part1 garage annex)
+  const c10AnnexStone = generateStonePair(
+    10184,
+    {
+      mortar: '#888984',
+      stones: [
+        [96, 104, 110],
+        [132, 126, 112],
+        [76, 82, 88],
+        [156, 142, 118],
+      ],
+    },
+    { rows: 16, gap: 3.0, ashlar: false }
+  );
+
+  // 5. Warm aged terracotta/tan Pyrenean barrel tiles (teja árabe)
+  const crc = makeCanvas(sz, sz);
+  const crb = makeCanvas(sz, sz);
+  const crctx = crc.getContext('2d');
+  const crbctx = crb.getContext('2d');
+  crctx.fillStyle = '#7c5338';
+  crctx.fillRect(0, 0, sz, sz);
+  crbctx.fillStyle = '#383838';
+  crbctx.fillRect(0, 0, sz, sz);
+  const tCols = 16;
+  const tRows = 12;
+  const tw = sz / tCols;
+  const th = sz / tRows;
+  const tPal = [
+    [164, 110, 75], // #a46e4b
+    [182, 132, 94], // #b6845e
+    [138, 91, 62],  // #8a5b3e
+    [172, 122, 86],
+    [148, 104, 72],
+  ];
+  for (let r = 0; r < tRows; r++) {
+    for (let c = 0; c < tCols; c++) {
+      const tx = c * tw;
+      const ty = r * th;
+      const b = tPal[Math.floor(rng() * tPal.length)];
+      const sh = 0.88 + rng() * 0.22;
+      const R = Math.round(b[0] * sh);
+      const G = Math.round(b[1] * sh);
+      const B = Math.round(b[2] * sh);
+      const g = crctx.createLinearGradient(tx, 0, tx + tw, 0);
+      g.addColorStop(0.0, `rgb(${Math.max(0, R - 28)},${Math.max(0, G - 24)},${Math.max(0, B - 20)})`);
+      g.addColorStop(0.35, `rgb(${Math.min(255, R + 20)},${Math.min(255, G + 16)},${Math.min(255, B + 12)})`);
+      g.addColorStop(0.7, `rgb(${R},${G},${B})`);
+      g.addColorStop(1.0, `rgb(${Math.max(0, R - 34)},${Math.max(0, G - 28)},${Math.max(0, B - 22)})`);
+      crctx.fillStyle = g;
+      crctx.fillRect(tx, ty, tw + 0.5, th - 2.5);
+      crctx.fillStyle = 'rgba(26,16,10,0.52)';
+      crctx.fillRect(tx, ty + th - 3.5, tw + 0.5, 3.5);
+      if (rng() > 0.8) {
+        crctx.fillStyle = `rgba(136,138,104,${0.12 + rng() * 0.14})`;
+        crctx.fillRect(tx + 4, ty + 4, tw * 0.45, th * 0.45);
+      }
+      const bg = crbctx.createLinearGradient(tx, 0, tx + tw, 0);
+      bg.addColorStop(0.0, '#222222');
+      bg.addColorStop(0.4, '#e6e6e6');
+      bg.addColorStop(1.0, '#222222');
+      crbctx.fillStyle = bg;
+      crbctx.fillRect(tx, ty, tw, th - 2);
+      crbctx.fillStyle = '#181818';
+      crbctx.fillRect(tx, ty + th - 2.5, tw, 2.5);
+    }
+  }
+  const c10ClayRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(crc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(crb), false),
+  };
+
+  // 6. Dark weathered charcoal corrugated/slate roofing (part1 garage annex)
+  const arc = makeCanvas(sz, sz);
+  const arb = makeCanvas(sz, sz);
+  const arctx = arc.getContext('2d');
+  const arbctx = arb.getContext('2d');
+  arctx.fillStyle = '#3f4144';
+  arctx.fillRect(0, 0, sz, sz);
+  arbctx.fillStyle = '#303030';
+  arbctx.fillRect(0, 0, sz, sz);
+  for (let x = 0; x < sz; x += 24) {
+    const g = arctx.createLinearGradient(x, 0, x + 24, 0);
+    g.addColorStop(0.0, '#282a2c');
+    g.addColorStop(0.32, '#5a5d60');
+    g.addColorStop(0.66, '#434648');
+    g.addColorStop(1.0, '#252729');
+    arctx.fillStyle = g;
+    arctx.fillRect(x, 0, 24, sz);
+    const bg = arbctx.createLinearGradient(x, 0, x + 24, 0);
+    bg.addColorStop(0.0, '#202020');
+    bg.addColorStop(0.4, '#d8d8d8');
+    bg.addColorStop(1.0, '#202020');
+    arbctx.fillStyle = bg;
+    arbctx.fillRect(x, 0, 24, sz);
+  }
+  for (let i = 0; i < 85; i++) {
+    arctx.fillStyle = `rgba(116,124,94,${0.08 + rng() * 0.14})`;
+    arctx.fillRect(rng() * sz, rng() * sz, 10 + rng() * 18, 6 + rng() * 14);
+  }
+  const c10DarkAnnexRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(arc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(arb), false),
+  };
+
+  // 7. Pale cool-grey vertically ribbed metal garage gate (part1)
+  const mgc = makeCanvas(256, 256);
+  const mgctx = mgc.getContext('2d');
+  mgctx.fillStyle = '#b8bcc0';
+  mgctx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 14) {
+    const g = mgctx.createLinearGradient(x, 0, x + 14, 0);
+    g.addColorStop(0.0, '#8d9196');
+    g.addColorStop(0.3, '#cfd3d7');
+    g.addColorStop(0.75, '#b2b6ba');
+    g.addColorStop(1.0, '#7c8085');
+    mgctx.fillStyle = g;
+    mgctx.fillRect(x, 0, 14, 256);
+  }
+  mgctx.strokeStyle = 'rgba(54,58,62,0.45)';
+  mgctx.lineWidth = 5;
+  mgctx.strokeRect(2, 2, 252, 252);
+  const c10MetalGateTex = new THREE.CanvasTexture(mgc);
+  c10MetalGateTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 8. Warm medium-brown horizontal-slat rolled shutter
+  const rsc = makeCanvas(128, 256);
+  const rsctx = rsc.getContext('2d');
+  rsctx.fillStyle = '#7d5034';
+  rsctx.fillRect(0, 0, 128, 256);
+  for (let y = 0; y < 256; y += 12) {
+    rsctx.fillStyle = '#8b5c3e';
+    rsctx.fillRect(0, y + 1, 128, 8.5);
+    rsctx.fillStyle = 'rgba(42,24,12,0.52)';
+    rsctx.fillRect(0, y + 10, 128, 2);
+  }
+  const c10RolledShutterTex = configureRepeat(new THREE.CanvasTexture(rsc), true);
+
+  // 9. Warm chestnut-brown main wooden entrance door with decorative upper X/diamond glass pane
+  const mdc = makeCanvas(256, 384);
+  const mdctx = mdc.getContext('2d');
+  mdctx.fillStyle = '#7a4b2d';
+  mdctx.fillRect(0, 0, 256, 384);
+  for (let i = 0; i < 8; i++) {
+    const t = 0.9 + rng() * 0.2;
+    mdctx.fillStyle = `rgb(${Math.round(122 * t)},${Math.round(75 * t)},${Math.round(45 * t)})`;
+    mdctx.fillRect(i * 32 + 1, 0, 30, 384);
+    mdctx.fillStyle = 'rgba(34,18,8,0.48)';
+    mdctx.fillRect(i * 32 + 30.5, 0, 1.5, 384);
+  }
+  // Recessed outer border
+  mdctx.strokeStyle = 'rgba(48,26,12,0.58)';
+  mdctx.lineWidth = 10;
+  mdctx.strokeRect(18, 20, 220, 344);
+  // Decorative diamond/X glass pane in upper center
+  mdctx.fillStyle = '#262d34';
+  mdctx.fillRect(68, 48, 120, 118);
+  mdctx.strokeStyle = '#6c3f24';
+  mdctx.lineWidth = 10;
+  mdctx.strokeRect(68, 48, 120, 118);
+  mdctx.beginPath();
+  mdctx.moveTo(68, 48);
+  mdctx.lineTo(188, 166);
+  mdctx.moveTo(188, 48);
+  mdctx.lineTo(68, 166);
+  mdctx.moveTo(128, 48);
+  mdctx.lineTo(188, 107);
+  mdctx.lineTo(128, 166);
+  mdctx.lineTo(68, 107);
+  mdctx.closePath();
+  mdctx.stroke();
+  const c10MainDoorTex = new THREE.CanvasTexture(mdc);
+  c10MainDoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 10. Rustic brown vertical-plank barn/garage door (part3 North wall)
+  const bdc = makeCanvas(256, 256);
+  const bdctx = bdc.getContext('2d');
+  bdctx.fillStyle = '#7a4c2e';
+  bdctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9; i++) {
+    const t = 0.88 + rng() * 0.24;
+    bdctx.fillStyle = `rgb(${Math.round(122 * t)},${Math.round(76 * t)},${Math.round(46 * t)})`;
+    bdctx.fillRect(i * (256 / 9) + 1, 0, 256 / 9 - 2.2, 256);
+    bdctx.fillStyle = 'rgba(32,18,10,0.48)';
+    bdctx.fillRect((i + 1) * (256 / 9) - 1.4, 0, 1.4, 256);
+  }
+  const c10BarnDoorTex = new THREE.CanvasTexture(bdc);
+  c10BarnDoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 11. Bright lush spring-green upright spiky ornamental grass/iris alpha-cutout card
+  const tgc = makeCanvas(256, 256);
+  const tgctx = tgc.getContext('2d');
+  tgctx.clearRect(0, 0, 256, 256);
+  const gColors = ['#72b82e', '#8cd13b', '#4d8c1e', '#64a828', '#96da46'];
+  for (let i = 0; i < 62; i++) {
+    const bx = 6 + rng() * 244;
+    const bw = 5 + rng() * 7;
+    const tipX = bx + (rng() - 0.5) * 46;
+    const tipY = 10 + rng() * 95;
+    tgctx.fillStyle = gColors[Math.floor(rng() * gColors.length)];
+    tgctx.beginPath();
+    tgctx.moveTo(bx - bw * 0.5, 256);
+    tgctx.quadraticCurveTo(bx + (tipX - bx) * 0.45, (256 + tipY) * 0.5, tipX, tipY);
+    tgctx.quadraticCurveTo(bx + (tipX - bx) * 0.55 + bw * 0.4, (256 + tipY) * 0.5, bx + bw * 0.5, 256);
+    tgctx.closePath();
+    tgctx.fill();
+  }
+  const c10TerraceGrassTex = new THREE.CanvasTexture(tgc);
+  c10TerraceGrassTex.colorSpace = THREE.SRGBColorSpace;
+
+  return {
+    c10WarmLimestone,
+    c10LimewashStone,
+    c10WeatheredStone,
+    c10AnnexStone,
+    c10ClayRoof,
+    c10DarkAnnexRoof,
+    c10MetalGate: new THREE.MeshStandardMaterial({
+      map: c10MetalGateTex,
+      roughness: 0.52,
+      metalness: 0.38,
+    }),
+    c10RolledShutter: new THREE.MeshStandardMaterial({
+      map: c10RolledShutterTex,
+      roughness: 0.78,
+      metalness: 0.04,
+    }),
+    c10MainDoor: new THREE.MeshStandardMaterial({
+      map: c10MainDoorTex,
+      roughness: 0.74,
+      metalness: 0.03,
+    }),
+    c10BarnDoor: new THREE.MeshStandardMaterial({
+      map: c10BarnDoorTex,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+    c10TerraceGrass: new THREE.MeshStandardMaterial({
+      map: c10TerraceGrassTex,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.86,
+      metalness: 0.0,
+    }),
+    c10StainlessFlue: new THREE.MeshStandardMaterial({
+      color: 0xd0d4d8,
+      roughness: 0.24,
+      metalness: 0.84,
+    }),
+    c10LoggiaPlaster: new THREE.MeshStandardMaterial({
+      color: 0xd9cdb8,
+      roughness: 0.9,
+      metalness: 0.01,
     }),
   };
 }
