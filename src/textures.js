@@ -4471,31 +4471,206 @@ function createC26Materials() {
   }
   const c26GateRoofTex = configureRepeat(new THREE.CanvasTexture(grc), true);
 
-  // 6. Carved honey-wood plaque "La Concellata"
-  const p1c = makeCanvas(256, 256);
+  // 6. Carved honey-wood plaque "La Concellata" (512x512, stepped notched slab with owl, diagonal lettering & rosette)
+  const p1c = makeCanvas(512, 512);
   const p1ctx = p1c.getContext('2d');
-  p1ctx.fillStyle = '#c99b59';
-  p1ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 6) {
-    p1ctx.fillStyle = rng() > 0.5 ? 'rgba(130,86,38,0.14)' : 'rgba(235,198,136,0.12)';
-    p1ctx.fillRect(0, y, 256, 4);
+  p1ctx.fillStyle = '#cca567';
+  p1ctx.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 5) {
+    p1ctx.fillStyle = rng() > 0.5 ? 'rgba(128,84,36,0.13)' : 'rgba(240,206,144,0.13)';
+    p1ctx.fillRect(0, y, 512, 3.2);
   }
-  p1ctx.strokeStyle = '#5c381c';
+  for (let i = 0; i < 42; i++) {
+    p1ctx.strokeStyle = rng() > 0.5 ? 'rgba(104,68,28,0.10)' : 'rgba(242,212,158,0.10)';
+    p1ctx.lineWidth = 1 + rng() * 1.5;
+    const gy = rng() * 512;
+    p1ctx.beginPath();
+    p1ctx.moveTo(0, gy);
+    p1ctx.bezierCurveTo(170, gy + (rng() - 0.5) * 20, 340, gy + (rng() - 0.5) * 20, 512, gy + (rng() - 0.5) * 14);
+    p1ctx.stroke();
+  }
+
+  // Stepped recessed gouged inner basin matching notched 3D slab silhouette
+  const drawConcellataBasin = (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(106, 56);
+    ctx.quadraticCurveTo(256, 30, 398, 56);
+    ctx.quadraticCurveTo(420, 62, 418, 96);
+    ctx.lineTo(418, 178);
+    ctx.quadraticCurveTo(418, 206, 444, 206);
+    ctx.lineTo(458, 206);
+    ctx.quadraticCurveTo(482, 208, 482, 236);
+    ctx.lineTo(482, 294);
+    ctx.quadraticCurveTo(482, 326, 452, 336);
+    ctx.quadraticCurveTo(444, 342, 444, 368);
+    ctx.lineTo(444, 434);
+    ctx.quadraticCurveTo(444, 464, 410, 464);
+    ctx.lineTo(108, 464);
+    ctx.quadraticCurveTo(76, 464, 76, 432);
+    ctx.lineTo(76, 344);
+    ctx.quadraticCurveTo(76, 312, 50, 306);
+    ctx.quadraticCurveTo(28, 300, 28, 270);
+    ctx.lineTo(28, 226);
+    ctx.quadraticCurveTo(28, 196, 58, 192);
+    ctx.quadraticCurveTo(102, 188, 102, 152);
+    ctx.lineTo(102, 84);
+    ctx.quadraticCurveTo(102, 62, 106, 56);
+    ctx.closePath();
+  };
+  p1ctx.save();
+  drawConcellataBasin(p1ctx);
+  p1ctx.fillStyle = '#b98f51';
+  p1ctx.fill();
+  p1ctx.clip();
+  // Subtle gouged chisel stipple inside recessed basin
+  for (let i = 0; i < 650; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 512;
+    p1ctx.fillStyle = rng() > 0.48 ? 'rgba(92,58,22,0.16)' : 'rgba(232,196,134,0.14)';
+    p1ctx.fillRect(gx, gy, 2 + rng() * 8, 1.5 + rng() * 2.5);
+  }
+  p1ctx.strokeStyle = 'rgba(240,208,148,0.45)';
+  p1ctx.lineWidth = 8;
+  p1ctx.translate(-3, -3);
+  drawConcellataBasin(p1ctx);
+  p1ctx.stroke();
+  p1ctx.translate(6, 6);
+  p1ctx.strokeStyle = 'rgba(62,36,14,0.52)';
   p1ctx.lineWidth = 10;
-  p1ctx.strokeRect(12, 12, 232, 232);
-  p1ctx.fillStyle = '#3d2410';
-  p1ctx.font = 'italic bold 40px Georgia, serif';
+  drawConcellataBasin(p1ctx);
+  p1ctx.stroke();
+  p1ctx.restore();
+
+  // Subtle carved perched owl near top-center (246, 134)
+  p1ctx.save();
+  p1ctx.translate(246, 134);
+  // Perched twig
+  p1ctx.strokeStyle = '#3b2412';
+  p1ctx.lineWidth = 7;
+  p1ctx.lineCap = 'round';
+  p1ctx.beginPath();
+  p1ctx.moveTo(-54, 40);
+  p1ctx.quadraticCurveTo(0, 50, 56, 36);
+  p1ctx.stroke();
+  // Small twig leaves
+  p1ctx.fillStyle = '#4c2f17';
+  p1ctx.beginPath();
+  p1ctx.ellipse(44, 28, 10, 4.5, -0.5, 0, Math.PI * 2);
+  p1ctx.ellipse(-42, 33, 9, 4, 0.45, 0, Math.PI * 2);
+  p1ctx.fill();
+  // Owl body & folded wings
+  p1ctx.fillStyle = '#3d2513';
+  p1ctx.beginPath();
+  p1ctx.ellipse(0, 10, 34, 40, 0, 0, Math.PI * 2);
+  p1ctx.fill();
+  // Ear tufts / flat crown
+  p1ctx.beginPath();
+  p1ctx.moveTo(-28, -16);
+  p1ctx.lineTo(-34, -40);
+  p1ctx.lineTo(-10, -34);
+  p1ctx.lineTo(10, -34);
+  p1ctx.lineTo(34, -40);
+  p1ctx.lineTo(28, -16);
+  p1ctx.closePath();
+  p1ctx.fill();
+  // Inner warm-brown breast & scalloped feathers
+  p1ctx.fillStyle = '#8b5e30';
+  p1ctx.beginPath();
+  p1ctx.ellipse(0, 14, 20, 27, 0, 0, Math.PI * 2);
+  p1ctx.fill();
+  p1ctx.strokeStyle = '#331e0e';
+  p1ctx.lineWidth = 2.6;
+  for (let row = 0; row < 4; row++) {
+    const ry = 2 + row * 9;
+    for (let col = -1; col <= 1; col++) {
+      if (row === 3 && Math.abs(col) === 1) continue;
+      p1ctx.beginPath();
+      p1ctx.arc(col * 9, ry, 5, 0.15, Math.PI - 0.15);
+      p1ctx.stroke();
+    }
+  }
+  // Eye discs, pupils & beak
+  for (const ex of [-13, 13]) {
+    p1ctx.fillStyle = '#cfa76b';
+    p1ctx.beginPath();
+    p1ctx.arc(ex, -14, 11, 0, Math.PI * 2);
+    p1ctx.fill();
+    p1ctx.strokeStyle = '#2d1a0c';
+    p1ctx.lineWidth = 2.5;
+    p1ctx.stroke();
+    p1ctx.fillStyle = '#231308';
+    p1ctx.beginPath();
+    p1ctx.arc(ex, -14, 5, 0, Math.PI * 2);
+    p1ctx.fill();
+  }
+  p1ctx.fillStyle = '#231308';
+  p1ctx.beginPath();
+  p1ctx.moveTo(0, -13);
+  p1ctx.lineTo(-6, -1);
+  p1ctx.lineTo(6, -1);
+  p1ctx.closePath();
+  p1ctx.fill();
+  p1ctx.restore();
+
+  // Diagonal upward-right carved lettering: "La" above "Concellata" (~-32 deg)
+  p1ctx.save();
+  p1ctx.translate(256, 294);
+  p1ctx.rotate(-0.56);
   p1ctx.textAlign = 'center';
   p1ctx.textBaseline = 'middle';
-  p1ctx.fillText('La', 128, 92);
-  p1ctx.font = 'italic bold 34px Georgia, serif';
-  p1ctx.fillText('Concellata', 128, 146, 204);
-  p1ctx.fillStyle = '#734420';
+  p1ctx.lineJoin = 'round';
+
+  p1ctx.font = 'bold 78px Georgia, serif';
+  p1ctx.fillStyle = 'rgba(240,206,144,0.38)';
+  p1ctx.fillText('La', -92, -62);
+  p1ctx.fillStyle = '#2b180a';
+  p1ctx.strokeStyle = '#1f1006';
+  p1ctx.lineWidth = 2.4;
+  p1ctx.fillText('La', -95, -65);
+  p1ctx.strokeText('La', -95, -65);
+
+  p1ctx.font = 'bold 68px Georgia, serif';
+  p1ctx.fillStyle = 'rgba(240,206,144,0.38)';
+  p1ctx.fillText('Concellata', 4, 21, 412);
+  p1ctx.fillStyle = '#2b180a';
+  p1ctx.strokeStyle = '#1f1006';
+  p1ctx.lineWidth = 2.2;
+  p1ctx.fillText('Concellata', 0, 18, 412);
+  p1ctx.strokeText('Concellata', 0, 18, 412);
+  p1ctx.restore();
+
+  // Carved Pyrenean rosette medallion at bottom-right (366, 396)
+  p1ctx.save();
+  p1ctx.translate(366, 396);
+  p1ctx.fillStyle = '#3c2411';
   p1ctx.beginPath();
-  p1ctx.arc(128, 198, 8, 0, Math.PI * 2);
+  p1ctx.arc(0, 0, 36, 0, Math.PI * 2);
   p1ctx.fill();
+  p1ctx.fillStyle = '#b98e52';
+  p1ctx.beginPath();
+  p1ctx.arc(0, 0, 29, 0, Math.PI * 2);
+  p1ctx.fill();
+  p1ctx.fillStyle = '#3c2411';
+  for (let i = 0; i < 10; i++) {
+    p1ctx.save();
+    p1ctx.rotate((i / 10) * Math.PI * 2);
+    p1ctx.beginPath();
+    p1ctx.ellipse(0, -16, 4.5, 11, 0, 0, Math.PI * 2);
+    p1ctx.fill();
+    p1ctx.restore();
+  }
+  p1ctx.fillStyle = '#cfa76b';
+  p1ctx.beginPath();
+  p1ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+  p1ctx.fill();
+  p1ctx.strokeStyle = '#2c190b';
+  p1ctx.lineWidth = 2;
+  p1ctx.stroke();
+  p1ctx.restore();
+
   const c26PlaqueCabaneraTex = new THREE.CanvasTexture(p1c);
   c26PlaqueCabaneraTex.colorSpace = THREE.SRGBColorSpace;
+  c26PlaqueCabaneraTex.anisotropy = 8;
 
   // 7. Wide horizontal carved wooden plaque (right side of upper wall)
   const p2c = makeCanvas(512, 256);
@@ -4521,25 +4696,280 @@ function createC26Materials() {
   const c26PlaqueWideTex = new THREE.CanvasTexture(p2c);
   c26PlaqueWideTex.colorSpace = THREE.SRGBColorSpace;
 
-  // 8. Small lower-left honey-wood motif plaque
-  const p3c = makeCanvas(256, 192);
+  // 8. Carved honey-wood eagle & sun plaque (512x384, lower-left below small flower window)
+  const p3c = makeCanvas(512, 384);
   const p3ctx = p3c.getContext('2d');
-  p3ctx.fillStyle = '#c49354';
-  p3ctx.fillRect(0, 0, 256, 192);
-  p3ctx.strokeStyle = '#59361a';
-  p3ctx.lineWidth = 9;
-  p3ctx.strokeRect(10, 10, 236, 172);
-  p3ctx.fillStyle = '#472a14';
+  p3ctx.fillStyle = '#c8a062';
+  p3ctx.fillRect(0, 0, 512, 384);
+  for (let y = 0; y < 384; y += 5) {
+    p3ctx.fillStyle = rng() > 0.5 ? 'rgba(124,80,34,0.13)' : 'rgba(238,204,142,0.13)';
+    p3ctx.fillRect(0, y, 512, 3.2);
+  }
+
+  // Organic wavy carved recessed basin framing wingtips and upper-right sun
+  const drawEagleBasin = (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(42, 68);
+    ctx.bezierCurveTo(108, 12, 186, 42, 232, 86);
+    ctx.bezierCurveTo(278, 126, 326, 40, 396, 42);
+    ctx.quadraticCurveTo(446, 44, 444, 108);
+    ctx.quadraticCurveTo(442, 152, 466, 166);
+    ctx.quadraticCurveTo(494, 184, 488, 236);
+    ctx.quadraticCurveTo(484, 294, 446, 320);
+    ctx.bezierCurveTo(382, 360, 146, 364, 62, 342);
+    ctx.quadraticCurveTo(32, 334, 34, 294);
+    ctx.quadraticCurveTo(36, 266, 56, 250);
+    ctx.quadraticCurveTo(72, 230, 58, 186);
+    ctx.quadraticCurveTo(16, 126, 42, 68);
+    ctx.closePath();
+  };
+  p3ctx.save();
+  drawEagleBasin(p3ctx);
+  p3ctx.fillStyle = '#b48a4e';
+  p3ctx.fill();
+  p3ctx.clip();
+  // Chisel gouge texture inside basin
+  for (let i = 0; i < 620; i++) {
+    const gx = rng() * 512;
+    const gy = rng() * 384;
+    p3ctx.fillStyle = rng() > 0.5 ? 'rgba(88,54,20,0.16)' : 'rgba(232,196,134,0.14)';
+    p3ctx.fillRect(gx, gy, 2 + rng() * 8, 1.5 + rng() * 2.5);
+  }
+  // Incised background foothills & meadow grass blades along bottom
+  p3ctx.strokeStyle = 'rgba(72,44,18,0.38)';
+  p3ctx.lineWidth = 3;
   p3ctx.beginPath();
-  p3ctx.moveTo(46, 134);
-  p3ctx.lineTo(128, 52);
-  p3ctx.lineTo(210, 134);
-  p3ctx.closePath();
+  p3ctx.moveTo(20, 296);
+  p3ctx.bezierCurveTo(140, 250, 280, 304, 478, 262);
   p3ctx.stroke();
-  p3ctx.fillStyle = 'rgba(64,38,16,0.72)';
-  p3ctx.fillRect(74, 136, 108, 12);
+  p3ctx.strokeStyle = 'rgba(82,52,22,0.42)';
+  p3ctx.lineWidth = 2.2;
+  for (let gx = 68; gx <= 430; gx += 12) {
+    const gh = 26 + rng() * 34;
+    const lean = (rng() - 0.5) * 14;
+    p3ctx.beginPath();
+    p3ctx.moveTo(gx, 354);
+    p3ctx.quadraticCurveTo(gx + lean * 0.5, 354 - gh * 0.55, gx + lean, 354 - gh);
+    p3ctx.stroke();
+  }
+  // Inner recessed bevel highlight & shadow
+  p3ctx.strokeStyle = 'rgba(240,208,148,0.42)';
+  p3ctx.lineWidth = 7;
+  p3ctx.translate(-3, -3);
+  drawEagleBasin(p3ctx);
+  p3ctx.stroke();
+  p3ctx.translate(6, 6);
+  p3ctx.strokeStyle = 'rgba(58,34,14,0.52)';
+  p3ctx.lineWidth = 10;
+  drawEagleBasin(p3ctx);
+  p3ctx.stroke();
+  p3ctx.restore();
+
+  // Matte stained carved amber-orange sun disc in upper-right (374, 96)
+  p3ctx.save();
+  p3ctx.fillStyle = 'rgba(58,30,10,0.36)';
+  p3ctx.beginPath();
+  p3ctx.arc(377, 100, 31, 0, Math.PI * 2);
+  p3ctx.fill();
+  const sunGrad = p3ctx.createRadialGradient(368, 89, 5, 374, 96, 31);
+  sunGrad.addColorStop(0, '#e3a64a');
+  sunGrad.addColorStop(0.62, '#c16a24');
+  sunGrad.addColorStop(1, '#7a3c12');
+  p3ctx.fillStyle = sunGrad;
+  p3ctx.beginPath();
+  p3ctx.arc(374, 96, 29, 0, Math.PI * 2);
+  p3ctx.fill();
+  p3ctx.strokeStyle = 'rgba(78,38,12,0.72)';
+  p3ctx.lineWidth = 2.4;
+  p3ctx.stroke();
+  p3ctx.restore();
+
+  // Soaring eagle / bird of prey with outstretched wings gliding toward upper-right sun (matching image_3.png)
+  const drawEagleSilhouette = (ctx) => {
+    ctx.beginPath();
+    // Tail base -> dark fanned tail sweeping back-left
+    ctx.moveTo(208, 240);
+    ctx.lineTo(150, 302);
+    ctx.quadraticCurveTo(178, 314, 218, 294);
+    ctx.lineTo(246, 248);
+    // Lower torso into right wing trailing edge
+    ctx.bezierCurveTo(286, 252, 326, 266, 366, 284);
+    // Right wing trailing edge & rounded splayed primary fingers
+    ctx.quadraticCurveTo(392, 296, 418, 292);
+    ctx.quadraticCurveTo(408, 281, 392, 274);
+    ctx.quadraticCurveTo(426, 282, 444, 274);
+    ctx.quadraticCurveTo(422, 262, 404, 258);
+    ctx.quadraticCurveTo(440, 262, 456, 254);
+    ctx.quadraticCurveTo(432, 242, 410, 240);
+    ctx.quadraticCurveTo(440, 238, 452, 226);
+    // Sweeping upper leading edge of right wing back toward strong eagle neck
+    ctx.bezierCurveTo(400, 198, 342, 180, 294, 200);
+    // Strong proud eagle head & hooked beak facing upper-right toward the sun
+    ctx.quadraticCurveTo(304, 186, 312, 178);
+    ctx.quadraticCurveTo(324, 173, 336, 184);
+    ctx.quadraticCurveTo(320, 185, 314, 182);
+    ctx.quadraticCurveTo(302, 168, 286, 169);
+    ctx.quadraticCurveTo(274, 170, 266, 182);
+    // Upper-left soaring wing leading edge
+    ctx.bezierCurveTo(244, 130, 198, 86, 136, 66);
+    // Left wing rounded splayed primary fingers
+    ctx.quadraticCurveTo(106, 56, 86, 60);
+    ctx.quadraticCurveTo(102, 72, 120, 78);
+    ctx.quadraticCurveTo(84, 72, 66, 80);
+    ctx.quadraticCurveTo(88, 92, 110, 96);
+    ctx.quadraticCurveTo(78, 96, 64, 108);
+    ctx.quadraticCurveTo(88, 118, 108, 118);
+    ctx.quadraticCurveTo(82, 124, 76, 138);
+    ctx.quadraticCurveTo(96, 146, 114, 144);
+    // Smooth trailing edge back into upper-left chest/tail base
+    ctx.bezierCurveTo(140, 184, 174, 216, 208, 240);
+    ctx.closePath();
+  };
+
+  p3ctx.save();
+  p3ctx.save();
+  p3ctx.translate(4, 5);
+  drawEagleSilhouette(p3ctx);
+  p3ctx.fillStyle = 'rgba(42,24,10,0.34)';
+  p3ctx.fill();
+  p3ctx.restore();
+
+  // Rich matte dark-brown carved base plumage
+  drawEagleSilhouette(p3ctx);
+  p3ctx.fillStyle = '#50341c';
+  p3ctx.fill();
+  p3ctx.clip();
+
+  // Dark espresso-umber primaries & tail feathers
+  p3ctx.fillStyle = '#2d1b0d';
+  p3ctx.beginPath();
+  p3ctx.moveTo(46, 46);
+  p3ctx.lineTo(160, 62);
+  p3ctx.lineTo(132, 172);
+  p3ctx.lineTo(48, 158);
+  p3ctx.closePath();
+  p3ctx.fill();
+  p3ctx.beginPath();
+  p3ctx.moveTo(372, 196);
+  p3ctx.lineTo(472, 216);
+  p3ctx.lineTo(466, 308);
+  p3ctx.lineTo(352, 294);
+  p3ctx.closePath();
+  p3ctx.fill();
+  p3ctx.beginPath();
+  p3ctx.moveTo(138, 320);
+  p3ctx.lineTo(246, 238);
+  p3ctx.lineTo(234, 320);
+  p3ctx.closePath();
+  p3ctx.fill();
+
+  // Soft feathered cream-ochre inner wing patches
+  p3ctx.fillStyle = '#cbb07f';
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const cx = 136 + t * 62;
+    const cy = 122 + t * 72;
+    p3ctx.save();
+    p3ctx.translate(cx, cy);
+    p3ctx.rotate(0.58 - t * 0.25);
+    p3ctx.beginPath();
+    p3ctx.ellipse(0, 0, 26 + Math.sin(t * Math.PI) * 14, 11, 0, 0, Math.PI * 2);
+    p3ctx.fill();
+    p3ctx.restore();
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const cx = 282 + t * 88;
+    const cy = 228 + t * 18;
+    p3ctx.save();
+    p3ctx.translate(cx, cy);
+    p3ctx.rotate(0.18 + t * 0.14);
+    p3ctx.beginPath();
+    p3ctx.ellipse(0, 0, 14, 22 + Math.sin(t * Math.PI) * 6, 0, 0, Math.PI * 2);
+    p3ctx.fill();
+    p3ctx.restore();
+  }
+
+  // Softly blended warm-ochre mid-body breast shading
+  const bodyGrad = p3ctx.createRadialGradient(238, 218, 6, 238, 220, 48);
+  bodyGrad.addColorStop(0.0, 'rgba(206,170,116,0.92)');
+  bodyGrad.addColorStop(0.58, 'rgba(154,114,66,0.68)');
+  bodyGrad.addColorStop(1.0, 'rgba(80,52,28,0)');
+  p3ctx.fillStyle = bodyGrad;
+  p3ctx.beginPath();
+  p3ctx.ellipse(242, 220, 50, 24, -0.30, 0, Math.PI * 2);
+  p3ctx.fill();
+
+  // Golden-brown feathered head & strong neck
+  const headGrad = p3ctx.createLinearGradient(268, 184, 332, 182);
+  headGrad.addColorStop(0, '#5a3a1e');
+  headGrad.addColorStop(0.55, '#9e723d');
+  headGrad.addColorStop(1, '#2b180b');
+  p3ctx.fillStyle = headGrad;
+  p3ctx.beginPath();
+  p3ctx.moveTo(256, 182);
+  p3ctx.quadraticCurveTo(286, 162, 314, 174);
+  p3ctx.lineTo(338, 186);
+  p3ctx.quadraticCurveTo(308, 198, 278, 206);
+  p3ctx.closePath();
+  p3ctx.fill();
+  p3ctx.fillStyle = '#241408';
+  p3ctx.beginPath();
+  p3ctx.moveTo(312, 174);
+  p3ctx.lineTo(338, 186);
+  p3ctx.lineTo(314, 184);
+  p3ctx.closePath();
+  p3ctx.fill();
+  p3ctx.fillStyle = '#180c04';
+  p3ctx.beginPath();
+  p3ctx.arc(301, 177, 2.4, 0, Math.PI * 2);
+  p3ctx.fill();
+
+  // Soft dark brown shoulder/leading edge covert bands
+  p3ctx.strokeStyle = 'rgba(48,29,13,0.88)';
+  p3ctx.lineWidth = 10;
+  p3ctx.lineCap = 'round';
+  p3ctx.beginPath();
+  p3ctx.moveTo(262, 188);
+  p3ctx.bezierCurveTo(234, 134, 188, 90, 132, 68);
+  p3ctx.moveTo(286, 202);
+  p3ctx.bezierCurveTo(338, 182, 392, 200, 434, 226);
+  p3ctx.stroke();
+
+  // Subtle warm-umber feather notch accents along outer left trailing edge
+  p3ctx.strokeStyle = 'rgba(54,32,14,0.34)';
+  p3ctx.lineWidth = 2.0;
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    p3ctx.beginPath();
+    p3ctx.moveTo(156 - t * 44, 170 - t * 52);
+    p3ctx.lineTo(140 - t * 48, 188 - t * 62);
+    p3ctx.stroke();
+  }
+
+  // Tail feather striations inside fanned tail
+  p3ctx.strokeStyle = 'rgba(20,11,5,0.58)';
+  p3ctx.lineWidth = 2.0;
+  for (let i = 0; i < 6; i++) {
+    const tx = 158 + i * 11.5;
+    p3ctx.beginPath();
+    p3ctx.moveTo(214, 250);
+    p3ctx.lineTo(tx, 300);
+    p3ctx.stroke();
+  }
+  p3ctx.restore();
+
+  // Crisp dark outer carved contour
+  p3ctx.save();
+  drawEagleSilhouette(p3ctx);
+  p3ctx.strokeStyle = 'rgba(42,24,10,0.65)';
+  p3ctx.lineWidth = 2.2;
+  p3ctx.stroke();
+  p3ctx.restore();
+
   const c26PlaqueSmallTex = new THREE.CanvasTexture(p3c);
   c26PlaqueSmallTex.colorSpace = THREE.SRGBColorSpace;
+  c26PlaqueSmallTex.anisotropy = 8;
 
   // 9. Warm medium-dark brown horizontal plank cabin wood (East shed)
   const swc = makeCanvas(256, 256);
@@ -4640,6 +5070,11 @@ function createC26Materials() {
     c26PlaqueSmall: new THREE.MeshStandardMaterial({
       map: c26PlaqueSmallTex,
       roughness: 0.76,
+      metalness: 0.02,
+    }),
+    c26PlaqueSide: new THREE.MeshStandardMaterial({
+      color: 0xa67d47,
+      roughness: 0.84,
       metalness: 0.02,
     }),
     c26ShedWood: new THREE.MeshStandardMaterial({

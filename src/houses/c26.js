@@ -282,6 +282,39 @@ function addYardTree(parent, x, z, getElevation, trunkH, trunkR, canopyR, foliag
   parent.add(tGrp);
 }
 
+function addNotchedPlaque(parent, w, h, depth, normPts, frontMat, sideMat) {
+  const shape = new THREE.Shape();
+  normPts.forEach(([nx, ny], idx) => {
+    const px = nx * w;
+    const py = ny * h;
+    if (idx === 0) shape.moveTo(px, py);
+    else shape.lineTo(px, py);
+  });
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.007,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+  });
+  const posAttr = geo.attributes.position;
+  const uvAttr = geo.attributes.uv;
+  for (let i = 0; i < posAttr.count; i++) {
+    const px = posAttr.getX(i);
+    const py = posAttr.getY(i);
+    uvAttr.setXY(i, (px + w * 0.5) / w, (py + h * 0.5) / h);
+  }
+  uvAttr.needsUpdate = true;
+
+  const mesh = new THREE.Mesh(geo, [frontMat, sideMat]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
 /**
  * Casa C-26 ("La Concellata", ref. 22152B00500182, año 2002):
  * mampostería gris-azulada del Sobrarbe, cubierta de teja mixta gris-parda con gran voladizo
@@ -553,14 +586,38 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
   addTimberLintelWindow(uWinL, 0.62, 0.96, materials.c26TimberLintel, materials.lintelStone, materials.darkGlass, true);
   frontDec.add(uWinL);
 
-  // Upper-left "La Concellata" honey-wood carved plaque
-  const pCab = placer.placeOnFacade(0.27, 7.82, 0.045);
-  addBox(pCab, 0.54, 0.58, 0.05, materials.c26PlaqueCabanera, 0, 0, 0, true);
+  // Upper-left "La Concellata" honey-wood carved plaque (stepped notched slab)
+  const pCab = placer.placeOnFacade(0.285, 7.78, 0.015);
+  addNotchedPlaque(
+    pCab,
+    0.60,
+    0.60,
+    0.045,
+    [
+      [-0.41, -0.50], [0.42, -0.50],
+      [0.42, -0.16],  [0.49, -0.16], [0.49, 0.14], [0.37, 0.14], [0.37, 0.50],
+      [-0.36, 0.50],  [-0.36, 0.15], [-0.50, 0.15], [-0.50, -0.14], [-0.41, -0.14],
+    ],
+    materials.c26PlaqueCabanera,
+    materials.c26PlaqueSide
+  );
   frontDec.add(pCab);
 
-  // Lower-left small motif wood plaque
-  const pSm = placer.placeOnFacade(0.115, 6.95, 0.04);
-  addBox(pSm, 0.48, 0.34, 0.045, materials.c26PlaqueSmall, 0, 0, 0, true);
+  // Lower-left eagle & sun carved wood plaque (notched rectangular slab)
+  const pSm = placer.placeOnFacade(0.125, 6.96, 0.015);
+  addNotchedPlaque(
+    pSm,
+    0.60,
+    0.46,
+    0.045,
+    [
+      [-0.48, -0.50], [0.43, -0.50],
+      [0.43, -0.22],  [0.50, -0.22], [0.50, 0.10], [0.43, 0.10], [0.43, 0.50],
+      [-0.50, 0.50],  [-0.50, 0.14], [-0.43, 0.14], [-0.43, -0.22], [-0.48, -0.22],
+    ],
+    materials.c26PlaqueSmall,
+    materials.c26PlaqueSide
+  );
   frontDec.add(pSm);
 
   // Center Juliet balcony / French double-door window with dark wrought-iron balustrade
