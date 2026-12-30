@@ -1232,19 +1232,69 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // 2A: Southern Village Street (South of C-10 -> Placeta C-13, stops strictly West of C-05/C-13 fence)
+  // 2A: Pradera de hierba continua entre C-18, C-15 (part4/part5), el murete escalonado
+  // Sur de C-10 y el borde Oeste de Calle Única (2D) / Placeta C-13
   group.add(
-    buildStoneStreetRibbon(
+    buildCoonsTerrainSheet(
+      [[-38.15, 37.52], [-31.50, 34.80], [-26.50, 36.50], [-22.30, 37.55], [-18.05, 37.65]],
+      [[-41.15, 51.03], [-37.95, 51.15], [-35.45, 51.45], [-29.20, 51.75], [-22.85, 52.10]],
+      [[-38.15, 37.52], [-40.30, 47.34], [-41.15, 51.03]],
       [
-        [-35.5, 39.2, 2.6, 2.6],
-        [-25.0, 38.8, 2.8, 2.8],
-        [-15.5, 36.8, 3.0, 3.0],
-        [-9.8, 34.8, 3.0, 3.0],
+        [-18.05, 37.65],
+        [-18.22, 39.36],
+        [-19.15, 40.94],
+        [-20.00, 42.62],
+        [-20.78, 44.35],
+        [-21.46, 46.11],
+        [-22.02, 47.90],
+        [-22.48, 49.69],
+        [-22.85, 52.10],
       ],
+      20,
+      20,
+      0.048,
       getElevation,
-      streetMat
+      materials.c18GardenLawnMat,
+      4.2
     )
   );
+  // NW grass pocket between C-15 (part5/part6) East wall and C-10 (part4) West wall
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-37.15, 27.20], [-30.10, 26.45]],
+      [[-38.15, 37.52], [-31.50, 34.80]],
+      [[-37.15, 27.20], [-37.05, 32.39], [-38.15, 37.52]],
+      [[-30.10, 26.45], [-31.50, 34.80]],
+      8,
+      10,
+      0.048,
+      getElevation,
+      materials.c18GardenLawnMat,
+      4.2
+    )
+  );
+  // Subtle non-blocking wild grass tufts hugging C-10 South retaining wall & C-15 part4 foot
+  {
+    const c15MeadowTufts = [
+      [-31.0, 35.15], [-29.0, 35.85], [-26.8, 36.75], [-24.5, 37.35], [-22.2, 37.90], [-19.4, 38.00],
+      [-38.1, 39.2], [-38.6, 41.6], [-39.2, 44.2], [-39.8, 46.9], [-40.4, 49.5],
+    ];
+    for (let i = 0; i < c15MeadowTufts.length; i++) {
+      const [tx, tz] = c15MeadowTufts[i];
+      const ty = getElevation(tx, tz) + 0.04;
+      for (let k = 0; k < 2; k++) {
+        const ang = k * (Math.PI * 0.5) + i * 0.7;
+        const card = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.52 + (i % 3) * 0.08, 0.34 + (i % 2) * 0.08),
+          materials.c17GrassTuftCard
+        );
+        card.position.set(tx, ty + 0.16, tz);
+        card.rotation.y = ang;
+        card.receiveShadow = true;
+        group.add(card);
+      }
+    }
+  }
 
   // 2A-Stub: short alley between C-15 & C-10 (stops cleanly before C-15 part6 at z=26.9)
   group.add(
