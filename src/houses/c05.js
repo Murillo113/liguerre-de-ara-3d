@@ -61,14 +61,14 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
   const part1 = b.parts.find((p) => p.id.endsWith('_part1')) || b.parts[0];
   const part2 = b.parts.find((p) => p.id.endsWith('_part2'));
 
-  // Weathered warm ochre-beige lime plaster + Sobrarbe stone
+  // Sobrarbe stone masonry for all walls of C-05
+  const wallStonePair = materials.stones[0];
   const plasterMat = new THREE.MeshStandardMaterial({
-    map: materials.c13SidePlaster.map,
-    bumpMap: materials.c13SidePlaster.bumpMap,
-    bumpScale: 0.06,
-    color: 0xd6c7a9,
-    roughness: 0.9,
-    metalness: 0.01,
+    map: wallStonePair.map,
+    bumpMap: wallStonePair.bumpMap,
+    bumpScale: 0.12,
+    roughness: 0.92,
+    metalness: 0.02,
   });
   const slateRoofMat = createRoofMaterial(materials.roofs[0], 1.0, 1.0);
 
@@ -208,7 +208,7 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
     addFlatWingRoofCap(group, part1.exterior, p1TopY, slateRoofMat, 3.2);
   }
 
-  // --- 3. WEST STREET FACADE (CALLE DE SAN RAMÓN: part1_e2) ---
+  // --- 3. WEST STREET FACADE (CALLE DE SAN RAMÓN: part1_e2, s=0 North/left .. s=1 South/right) ---
   const westEntry = part1 && wallsMap.get(`${part1.id}_e2`);
   if (westEntry) {
     const wp1 = part1.exterior[2]; // (-7.86, 22.97) South end (s=1)
@@ -216,8 +216,8 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
     const wLen = Math.hypot(wp2[0] - wp1[0], wp2[1] - wp1[1]);
     const wPlacer = createFacadePlacer(wp1, wp2, (wp2[1] - wp1[1]) / wLen, -(wp2[0] - wp1[0]) / wLen, getElevation);
 
-    // 1st floor: large window with green rolled shutter (persiana enrollable verde) + iron antepecho
-    const gShutH = wPlacer.placeOnFacade(0.68, p1TopY - 2.35, 0.03);
+    // Left (North, s=0.26): large window with green rolled shutter (persiana enrollable verde) + iron antepecho
+    const gShutH = wPlacer.placeOnFacade(0.26, p1TopY - 2.35, 0.03);
     addBox(gShutH, 1.48, 1.95, 0.07, materials.belfryDark, 0, 0, 0.02);
     addBox(gShutH, 1.38, 1.85, 0.05, materials.shutterColors[0], 0, 0, 0.045);
     addBox(gShutH, 1.48, 0.035, 0.035, materials.iron, 0, -0.35, 0.10);
@@ -226,43 +226,67 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
     }
     westEntry.decGroup.add(gShutH);
 
-    // Upper small stone-framed window
-    const smWH = wPlacer.placeOnFacade(0.70, p1TopY - 0.72, 0.03);
+    // Upper small stone-framed window above green shutter (s=0.26)
+    const smWH = wPlacer.placeOnFacade(0.26, p1TopY - 0.72, 0.03);
     addBox(smWH, 0.78, 0.68, 0.07, materials.lintelStone, 0, 0, 0.02);
     addBox(smWH, 0.58, 0.50, 0.05, materials.belfryDark, 0, 0, 0.045);
     westEntry.decGroup.add(smWH);
 
-    // Right 1st-floor recessed window + ground-floor doorway
-    const rWH = wPlacer.placeOnFacade(0.28, p1TopY - 2.25, 0.03);
-    addBox(rWH, 0.92, 1.32, 0.07, materials.c01CreamPlaster, 0, 0, 0.02);
+    // Right (South, s=0.60): 1st-floor recessed window + ground-floor wooden door
+    const rWH = wPlacer.placeOnFacade(0.60, p1TopY - 2.25, 0.03);
+    addBox(rWH, 0.92, 1.32, 0.07, materials.lintelStone, 0, 0, 0.02);
     addBox(rWH, 0.74, 1.14, 0.05, materials.darkGlass, 0, 0, 0.045);
     westEntry.decGroup.add(rWH);
 
-    const rDoorG = wPlacer.groundAtS(0.28);
-    const rDoorH = wPlacer.placeOnFacade(0.28, rDoorG + 1.0, 0.03);
-    addBox(rDoorH, 1.05, 1.98, 0.07, materials.lintelStone, 0, 0, 0.02);
-    addBox(rDoorH, 0.88, 1.88, 0.05, materials.c02DarkWood, 0, 0, 0.045);
+    const rDoorG = wPlacer.groundAtS(0.60);
+    const rDoorH = wPlacer.placeOnFacade(0.60, rDoorG + 1.0, 0.03);
+    addBox(rDoorH, 1.08, 2.02, 0.07, materials.lintelStone, 0, 0, 0.02);
+    addBox(rDoorH, 0.90, 1.90, 0.05, materials.c02DarkWood, 0, 0, 0.045);
     westEntry.decGroup.add(rDoorH);
 
-    // Vertical black downspout + white electrical box + vintage wall lantern near North corner
-    const nG = wPlacer.groundAtS(0.08);
-    const pipeH = wPlacer.placeOnFacade(0.08, (p1TopY + nG) * 0.5, 0.09);
-    pipeH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, p1TopY - nG, 8), materials.iron));
-    westEntry.decGroup.add(pipeH);
-
-    const eBoxH = wPlacer.placeOnFacade(0.14, nG + 3.2, 0.05);
-    addBox(eBoxH, 0.34, 0.45, 0.14, materials.c01CreamPlaster, 0, 0, 0.04, true);
-    westEntry.decGroup.add(eBoxH);
-
-    const lampH = wPlacer.placeOnFacade(0.05, nG + 4.15, 0.04);
+    // Vintage wall lantern (s=0.80) + vertical black downspout at seam with tower (s=0.96)
+    const lG = wPlacer.groundAtS(0.80);
+    const lampH = wPlacer.placeOnFacade(0.80, lG + 4.05, 0.04);
     lanternRefs.push(addC05WallLantern(lampH, 0.58, materials));
     westEntry.decGroup.add(lampH);
 
-    // Blue-and-white ceramic street sign "Calle de S. Ramón"
-    const signH = wPlacer.placeOnFacade(0.04, nG + 2.15, 0.03);
+    const sG = wPlacer.groundAtS(0.96);
+    const pipeH = wPlacer.placeOnFacade(0.96, (p1TopY + sG) * 0.5, 0.09);
+    pipeH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, p1TopY - sG, 8), materials.iron));
+    westEntry.decGroup.add(pipeH);
+  }
+
+  // --- 3B. TOWER WEST FACADE (part2_e1: s=0 North/left .. s=1 South/right) ---
+  const towerWestEntry = part2 && wallsMap.get(`${part2.id}_e1`);
+  if (towerWestEntry) {
+    const tp1 = part2.exterior[1]; // (-8.50, 25.46) South end (s=1)
+    const tp2 = part2.exterior[2]; // (-7.86, 22.97) North end (s=0)
+    const tLen = Math.hypot(tp2[0] - tp1[0], tp2[1] - tp1[1]);
+    const tPlacer = createFacadePlacer(tp1, tp2, (tp2[1] - tp1[1]) / tLen, -(tp2[0] - tp1[0]) / tLen, getElevation);
+
+    // Mid-level wooden-framed window on tower (s=0.36)
+    const tG = tPlacer.groundAtS(0.36);
+    const tMidWH = tPlacer.placeOnFacade(0.36, tG + 2.55, 0.03);
+    addBox(tMidWH, 0.96, 1.08, 0.07, materials.lintelStone, 0, 0, 0.02);
+    addBox(tMidWH, 0.78, 0.90, 0.05, materials.c02DarkWood, 0, 0, 0.045);
+    addBox(tMidWH, 0.62, 0.74, 0.04, materials.darkGlass, 0, 0, 0.062);
+    towerWestEntry.decGroup.add(tMidWH);
+
+    // Upper tower window (s=0.36)
+    const tTopWH = tPlacer.placeOnFacade(0.36, p2TopY - 1.35, 0.03);
+    addBox(tTopWH, 0.78, 0.96, 0.07, materials.lintelStone, 0, 0, 0.02);
+    addBox(tTopWH, 0.60, 0.78, 0.05, materials.belfryDark, 0, 0, 0.045);
+    towerWestEntry.decGroup.add(tTopWH);
+
+    // White electrical box + "Calle de S. Ramón" ceramic sign on tower corner
+    const eBoxH = tPlacer.placeOnFacade(0.68, tG + 3.45, 0.05);
+    addBox(eBoxH, 0.34, 0.45, 0.14, materials.c01CreamPlaster, 0, 0, 0.04, true);
+    towerWestEntry.decGroup.add(eBoxH);
+
+    const signH = tPlacer.placeOnFacade(0.86, tG + 2.15, 0.03);
     addBox(signH, 0.38, 0.28, 0.03, materials.c01BlueTrim, 0, 0, 0.02);
     addBox(signH, 0.32, 0.22, 0.035, materials.c01CreamPlaster, 0, 0, 0.025);
-    westEntry.decGroup.add(signH);
+    towerWestEntry.decGroup.add(signH);
   }
 
   // --- 4. FRONT GARDEN DRY-STONE WALL (South of C-05) ---
