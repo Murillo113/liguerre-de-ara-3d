@@ -806,15 +806,15 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // =========================================================================
   const plazaMat = materials.villageStonePlaza;
 
-  // Plaza Central (between C-02 SE, C-01 North, C-03 North, C-08 West & C-04 West)
+  // Plaza Central (wall-to-wall: C-02 SE, C-01 North, C-07 NW, C-04 West & C-08 West)
   group.add(
     buildCoonsTerrainSheet(
       [[-4.5, -2.5], [19.8, -3.6]],
-      [[-6.0, 9.8], [19.0, 10.6]],
-      [[-4.5, -2.5], [-6.0, 9.8]],
-      [[19.8, -3.6], [19.0, 10.6]],
+      [[-3.2, 9.6], [13.2, 13.1], [15.6, 13.4]],
+      [[-4.5, -2.5], [-4.0, 4.5], [-3.2, 9.6]],
+      [[19.8, -3.6], [19.0, 10.6], [15.6, 13.4]],
+      18,
       14,
-      10,
       0.054,
       getElevation,
       plazaMat,
@@ -831,7 +831,39 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
       [[14.2, -10.5], [15.0, -2.8]],
       10,
       8,
-      0.054,
+      0.052,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Entorno de C-03, fachada Oeste de C-01 y fachada Norte de C-10 (yOffset = 0.052)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-38.5, 17.2], [-29.0, 17.2], [-23.5, 16.5], [-18.5, 14.2], [-14.5, 10.6], [-9.0, 7.1], [-3.7, 4.5]],
+      [[-38.5, 20.1], [-29.3, 20.2], [-21.2, 20.9], [-17.4, 21.3], [-14.8, 22.2], [-10.0, 20.0], [-5.5, 16.0]],
+      [[-38.5, 17.2], [-38.5, 20.1]],
+      [[-3.7, 4.5], [-2.9, 9.6], [-4.0, 11.9], [-5.5, 16.0]],
+      28,
+      12,
+      0.052,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Calle de San Ramón (entre C-10 Este y C-05 Oeste / murete de jardín hasta Placeta C-13)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[-14.8, 21.95], [-10.0, 19.75], [-5.5, 15.75]],
+      [[-14.4, 28.75], [-7.8, 28.75]],
+      [[-14.8, 21.95], [-13.0, 23.0], [-14.4, 28.75]],
+      [[-5.5, 15.75], [-7.4, 23.0], [-8.1, 25.5], [-7.8, 28.75]],
+      10,
+      14,
+      0.050,
       getElevation,
       plazaMat,
       3.8
@@ -1067,14 +1099,15 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // 2B: Cross-alley between C-10 East & C-03/C-05 West
+  // 2B: Calle de San Ramón (East of C-03, between C-01/C-05 West & C-03/C-10 East -> Placeta C-13)
   group.add(
     buildStoneStreetRibbon(
       [
-        [-15.2, 12.0, 1.9, 1.9],
-        [-16.0, 17.8, 1.7, 1.7],
-        [-12.4, 25.0, 1.9, 1.9],
-        [-9.5, 32.5, 2.4, 2.4],
+        [-7.3, 8.8, 1.35, 1.35],
+        [-7.1, 14.8, 1.15, 1.15],
+        [-9.5, 20.8, 1.35, 1.35],
+        [-10.8, 26.2, 1.45, 1.45],
+        [-10.5, 32.5, 1.8, 1.8],
       ],
       getElevation,
       streetMat,
