@@ -154,7 +154,6 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
     [12, -14],
     [20, -34],
     [8, -76],
-    [-16, 40],
   ];
 
   const placedLamps = [];
