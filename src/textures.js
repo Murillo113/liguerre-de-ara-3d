@@ -3313,6 +3313,332 @@ function createPlazaNorthMaterials() {
     bumpMap: configureRepeat(new THREE.CanvasTexture(r17b), false),
   };
 
+  // --- C-17 NEW REMODELED MATERIALS ---
+  // Weathered dark grey-brown / warm ochre irregular Pyrenean rubble stone with visible mortar & lichen
+  const c17RubbleStone = generateStonePair(
+    1701,
+    {
+      mortar: '#989184',
+      stones: [
+        [128, 122, 110],
+        [114, 108, 98],
+        [146, 136, 116],
+        [160, 144, 118],
+        [102, 99, 93],
+        [138, 132, 119],
+      ],
+    },
+    { rows: 19, gap: 3.0, ashlar: false }
+  );
+  // Subtle olive moss/lichen flecks on weathered rubble stone
+  {
+    const rc = c17RubbleStone.map.image;
+    const rctx = rc.getContext('2d');
+    for (let i = 0; i < 160; i++) {
+      const lx = rng() * sz;
+      const ly = rng() * sz;
+      const lr = 3 + rng() * 10;
+      rctx.fillStyle =
+        rng() > 0.42
+          ? `rgba(126,132,96,${0.12 + rng() * 0.14})`
+          : `rgba(154,142,110,${0.08 + rng() * 0.1})`;
+      rctx.beginPath();
+      rctx.arc(lx, ly, lr, 0, Math.PI * 2);
+      rctx.fill();
+    }
+    c17RubbleStone.map.needsUpdate = true;
+  }
+
+  // Lighter weathered grey-tan coursed limestone rubble for C-17 lower plinth & street retaining wall
+  const c17LowerStone = generateStonePair(
+    1702,
+    {
+      mortar: '#9a9284',
+      stones: [
+        [152, 145, 132],
+        [138, 132, 120],
+        [164, 154, 136],
+        [126, 120, 110],
+        [148, 136, 116],
+      ],
+    },
+    { rows: 12, gap: 3.2, ashlar: true }
+  );
+
+  // Unplastered pale warm-grey hollow concrete blocks (8 rows x 4 cols running bond, ~40x20 cm at 1.6m tile)
+  const cbc = makeCanvas(sz, sz);
+  const cbb = makeCanvas(sz, sz);
+  const cbctx = cbc.getContext('2d');
+  const cbbctx = cbb.getContext('2d');
+  cbctx.fillStyle = '#74716a';
+  cbctx.fillRect(0, 0, sz, sz);
+  cbbctx.fillStyle = '#363636';
+  cbbctx.fillRect(0, 0, sz, sz);
+  const blkRows = 8;
+  const blkCols = 4;
+  const blkRH = sz / blkRows;
+  const blkCW = sz / blkCols;
+  const blkGap = 5;
+  for (let r = 0; r < blkRows; r++) {
+    const off = (r % 2) * (blkCW * 0.5);
+    for (let c = -1; c <= blkCols; c++) {
+      const bx = c * blkCW + off + blkGap * 0.5;
+      const by = r * blkRH + blkGap * 0.5;
+      const bw = blkCW - blkGap;
+      const bh = blkRH - blkGap;
+      const base = 166 + Math.floor(rng() * 20);
+      const warm = Math.floor(rng() * 8);
+      cbctx.fillStyle = `rgb(${base + warm},${base + warm - 3},${base - 6})`;
+      cbctx.fillRect(bx, by, bw, bh);
+      // Slight bevel shade
+      const g = cbctx.createLinearGradient(bx, by, bx, by + bh);
+      g.addColorStop(0, 'rgba(255,252,245,0.14)');
+      g.addColorStop(0.85, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(40,38,34,0.2)');
+      cbctx.fillStyle = g;
+      cbctx.fillRect(bx, by, bw, bh);
+      // Porous cement grain
+      for (let k = 0; k < 28; k++) {
+        const px = bx + rng() * bw;
+        const py = by + rng() * bh;
+        cbctx.fillStyle = rng() > 0.5 ? 'rgba(235,232,224,0.16)' : 'rgba(65,62,56,0.18)';
+        cbctx.fillRect(px, py, 2, 2);
+      }
+      const bv = Math.round(170 + rng() * 40);
+      cbbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      cbbctx.fillRect(bx, by, bw, bh);
+    }
+  }
+  const c17ConcreteBlock = {
+    map: configureRepeat(new THREE.CanvasTexture(cbc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(cbb), false),
+  };
+
+  // Bleached silver-grey / warm-tan rough-hewn horizontal timber beam
+  const wbc = makeCanvas(512, 128);
+  const wbb = makeCanvas(512, 128);
+  const wbctx = wbc.getContext('2d');
+  const wbbctx = wbb.getContext('2d');
+  wbctx.fillStyle = '#b4a48d';
+  wbctx.fillRect(0, 0, 512, 128);
+  wbbctx.fillStyle = '#808080';
+  wbbctx.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 48; i++) {
+    const gy = rng() * 128;
+    const gh = 1 + rng() * 3.5;
+    const tone = rng();
+    wbctx.fillStyle =
+      tone > 0.5
+        ? `rgba(196,188,174,${0.16 + rng() * 0.22})`
+        : `rgba(74,66,56,${0.18 + rng() * 0.24})`;
+    wbctx.fillRect(0, gy, 512, gh);
+    const bv = tone > 0.5 ? 168 : 88;
+    wbbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    wbbctx.fillRect(0, gy, 512, gh);
+  }
+  for (let i = 0; i < 12; i++) {
+    const cy = 10 + rng() * 108;
+    const cx = rng() * 340;
+    const cl = 40 + rng() * 140;
+    wbctx.fillStyle = 'rgba(42,36,30,0.42)';
+    wbctx.fillRect(cx, cy, cl, 1.5);
+    wbbctx.fillStyle = '#2a2a2a';
+    wbbctx.fillRect(cx, cy, cl, 1.5);
+  }
+  const c17WeatheredBeamMap = configureRepeat(new THREE.CanvasTexture(wbc), true);
+  const c17WeatheredBeamBump = configureRepeat(new THREE.CanvasTexture(wbb), false);
+
+  // Weathered grey-brown corrugated fibrocemento / metal roof sheet (~18 sinusoidal ribs)
+  const crc = makeCanvas(sz, sz);
+  const crb = makeCanvas(sz, sz);
+  const crctx = crc.getContext('2d');
+  const crbctx = crb.getContext('2d');
+  const imgD = crctx.createImageData(sz, sz);
+  const imgB = crbctx.createImageData(sz, sz);
+  const numWaves = 18;
+  for (let y = 0; y < sz; y++) {
+    for (let x = 0; x < sz; x++) {
+      const wave = 0.5 + 0.5 * Math.sin((x / sz) * Math.PI * 2 * numWaves);
+      const grime = 0.88 + 0.12 * Math.sin(y * 0.045 + x * 0.02);
+      const baseR = (84 + wave * 34) * grime;
+      const baseG = (79 + wave * 30) * grime;
+      const baseB = (72 + wave * 26) * grime;
+      const idx = (y * sz + x) * 4;
+      imgD.data[idx] = Math.min(255, Math.round(baseR));
+      imgD.data[idx + 1] = Math.min(255, Math.round(baseG));
+      imgD.data[idx + 2] = Math.min(255, Math.round(baseB));
+      imgD.data[idx + 3] = 255;
+      const bv = Math.round(40 + wave * 195);
+      imgB.data[idx] = bv;
+      imgB.data[idx + 1] = bv;
+      imgB.data[idx + 2] = bv;
+      imgB.data[idx + 3] = 255;
+    }
+  }
+  crctx.putImageData(imgD, 0, 0);
+  crbctx.putImageData(imgB, 0, 0);
+  // Subtle rust, lichen, and horizontal overlap seams
+  for (const sy of [170, 340]) {
+    crctx.fillStyle = 'rgba(28,24,20,0.45)';
+    crctx.fillRect(0, sy, sz, 4);
+  }
+  for (let i = 0; i < 65; i++) {
+    const rx = rng() * sz;
+    const ry = rng() * sz;
+    const rr = 12 + rng() * 34;
+    const g = crctx.createRadialGradient(rx, ry, 2, rx, ry, rr);
+    g.addColorStop(
+      0,
+      rng() > 0.45 ? 'rgba(116,80,52,0.18)' : 'rgba(104,114,76,0.16)'
+    );
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    crctx.fillStyle = g;
+    crctx.fillRect(rx - rr, ry - rr, rr * 2, rr * 2);
+  }
+  const c17CorrugatedRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(crc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(crb), false),
+  };
+
+  // Warm earthy brownish-terracotta rough masonry / clay-block cheek wall for carport East side
+  const csw = generateStonePair(
+    1703,
+    {
+      mortar: '#846b56',
+      stones: [
+        [138, 102, 78],
+        [124, 92, 70],
+        [152, 112, 84],
+        [114, 86, 68],
+      ],
+    },
+    { rows: 14, gap: 3.0, ashlar: false }
+  );
+
+  // Spring Pyrenean meadow grass with tiny yellow dandelion flecks
+  const mgc = makeCanvas(sz, sz);
+  const mgctx = mgc.getContext('2d');
+  mgctx.fillStyle = '#537b2c';
+  mgctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 55; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const gr = 28 + rng() * 72;
+    const g = mgctx.createRadialGradient(gx, gy, 4, gx, gy, gr);
+    g.addColorStop(
+      0,
+      rng() > 0.48 ? 'rgba(108,148,50,0.28)' : 'rgba(52,82,24,0.24)'
+    );
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    mgctx.fillStyle = g;
+    mgctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  }
+  for (let i = 0; i < 4200; i++) {
+    const bx = rng() * sz;
+    const by = rng() * sz;
+    const t = rng();
+    mgctx.fillStyle =
+      t > 0.55
+        ? 'rgba(134,174,60,0.42)'
+        : t > 0.15
+        ? 'rgba(66,104,34,0.42)'
+        : 'rgba(162,148,74,0.3)';
+    mgctx.fillRect(bx, by, 1.8, 5 + rng() * 6);
+  }
+  for (let i = 0; i < 48; i++) {
+    mgctx.fillStyle = rng() > 0.2 ? '#e6c940' : '#f2ede0';
+    mgctx.beginPath();
+    mgctx.arc(rng() * sz, rng() * sz, 1.8 + rng() * 1.4, 0, Math.PI * 2);
+    mgctx.fill();
+  }
+  const c17MeadowGrassMap = configureRepeat(new THREE.CanvasTexture(mgc), true);
+
+  // Alpha-cutout volumetric spring grass tuft card with occasional tiny yellow flower tips
+  const gtc = makeCanvas(256, 256);
+  const gtctx = gtc.getContext('2d');
+  gtctx.clearRect(0, 0, 256, 256);
+  for (let i = 0; i < 68; i++) {
+    const bx = 22 + rng() * 212;
+    const h = 85 + rng() * 155;
+    const lean = (rng() - 0.5) * 68;
+    const w = 6 + rng() * 9;
+    const r = Math.round(74 + rng() * 48);
+    const g = Math.round(118 + rng() * 60);
+    const b = Math.round(32 + rng() * 24);
+    gtctx.fillStyle = `rgb(${r},${g},${b})`;
+    gtctx.beginPath();
+    gtctx.moveTo(bx - w * 0.5, 256);
+    gtctx.quadraticCurveTo(bx + lean * 0.45, 256 - h * 0.55, bx + lean, 256 - h);
+    gtctx.quadraticCurveTo(bx + lean * 0.45 + w * 0.4, 256 - h * 0.55, bx + w * 0.5, 256);
+    gtctx.closePath();
+    gtctx.fill();
+    if (rng() > 0.92 && h > 135) {
+      gtctx.fillStyle = rng() > 0.25 ? '#ecd03e' : '#f4f0e4';
+      gtctx.beginPath();
+      gtctx.arc(bx + lean, 256 - h, 5 + rng() * 3, 0, Math.PI * 2);
+      gtctx.fill();
+    }
+  }
+  const c17GrassTuftMap = new THREE.CanvasTexture(gtc);
+  c17GrassTuftMap.colorSpace = THREE.SRGBColorSpace;
+  c17GrassTuftMap.anisotropy = 4;
+
+  // --- C-20 NEW REMODELED MATERIALS ---
+  // Warm sandy-beige / cream-ochre weathered cement plaster for C-20 part1 terrace base
+  const tbc = makeCanvas(sz, sz);
+  const tbb = makeCanvas(sz, sz);
+  const tbctx = tbc.getContext('2d');
+  const tbbctx = tbb.getContext('2d');
+  tbctx.fillStyle = '#d4c5ae';
+  tbctx.fillRect(0, 0, sz, sz);
+  tbbctx.fillStyle = '#808080';
+  tbbctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 45; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const r = 40 + rng() * 82;
+    const g = tbctx.createRadialGradient(cx, cy, 6, cx, cy, r);
+    g.addColorStop(
+      0,
+      rng() > 0.45 ? 'rgba(226,214,192,0.14)' : 'rgba(154,138,112,0.15)'
+    );
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    tbctx.fillStyle = g;
+    tbctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 3600; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    tbctx.fillStyle =
+      rng() > 0.5 ? 'rgba(244,236,220,0.06)' : 'rgba(98,86,68,0.07)';
+    tbctx.fillRect(gx, gy, 2, 2);
+    const bv = Math.round(108 + rng() * 42);
+    tbbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    tbbctx.fillRect(gx, gy, 2, 2);
+  }
+  const c20TerraceBase = {
+    map: configureRepeat(new THREE.CanvasTexture(tbc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(tbb), false),
+  };
+
+  // Pale beige-ochre horizontal-slat roller shutter blind for C-20 West gable wRight
+  const bbc = makeCanvas(256, 256);
+  const bbctx = bbc.getContext('2d');
+  bbctx.fillStyle = '#cbb585';
+  bbctx.fillRect(0, 0, 256, 256);
+  const bSlats = 24;
+  const bSH = 256 / bSlats;
+  for (let i = 0; i < bSlats; i++) {
+    const y = i * bSH;
+    const sh = 0.94 + rng() * 0.12;
+    bbctx.fillStyle = `rgb(${Math.round(203 * sh)},${Math.round(181 * sh)},${Math.round(133 * sh)})`;
+    bbctx.fillRect(0, y + 0.8, 256, bSH - 2.0);
+    bbctx.fillStyle = 'rgba(116,96,62,0.42)';
+    bbctx.fillRect(0, y + bSH - 1.6, 256, 1.6);
+  }
+  const c20BeigeBlindTex = new THREE.CanvasTexture(bbc);
+  c20BeigeBlindTex.colorSpace = THREE.SRGBColorSpace;
+
   return {
     c24RubbleStone,
     c24RoofSlate,
@@ -3333,6 +3659,12 @@ function createPlazaNorthMaterials() {
     }),
     c20CreamStucco,
     c20GreyPlinth,
+    c20TerraceBase,
+    c20BeigeBlind: new THREE.MeshStandardMaterial({
+      map: c20BeigeBlindTex,
+      roughness: 0.72,
+      metalness: 0.02,
+    }),
     c20HoneyWood: new THREE.MeshStandardMaterial({
       color: 0xb8763a,
       roughness: 0.72,
@@ -3367,6 +3699,39 @@ function createPlazaNorthMaterials() {
     }),
     c17DarkSlateStone,
     c17DarkRoofSlate,
+    c17RubbleStone,
+    c17LowerStone,
+    c17ConcreteBlock,
+    c17WeatheredBeam: new THREE.MeshStandardMaterial({
+      map: c17WeatheredBeamMap,
+      bumpMap: c17WeatheredBeamBump,
+      bumpScale: 0.08,
+      roughness: 0.92,
+      metalness: 0.01,
+    }),
+    c17CorrugatedRoof,
+    c17CarportSideWall: new THREE.MeshStandardMaterial({
+      map: csw.map,
+      bumpMap: csw.bumpMap,
+      bumpScale: 0.12,
+      roughness: 0.94,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    c17MeadowGrass: new THREE.MeshStandardMaterial({
+      map: c17MeadowGrassMap,
+      roughness: 0.95,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c17GrassTuftCard: new THREE.MeshStandardMaterial({
+      map: c17GrassTuftMap,
+      transparent: false,
+      alphaTest: 0.35,
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
     c17BarnWood: new THREE.MeshStandardMaterial({
       color: 0x5c4a3a,
       roughness: 0.9,
