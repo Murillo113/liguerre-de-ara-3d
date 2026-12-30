@@ -1708,10 +1708,8 @@ function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collis
   const solidSkip = [
     [23.00, -89.30, 1.55], // 2-tier mausoleum
     [20.30, -89.70, 1.05], // medium niche
-    [18.55, -89.95, 0.78], // small niche W
     [27.60, -88.40, 0.85], // small niche E
     [18.65, -92.15, 0.95], // crypt W
-    [25.55, -91.85, 0.90], // crypt E
   ];
   const tuftP1 = new THREE.PlaneGeometry(1, 1);
   const tuftP2 = new THREE.PlaneGeometry(1, 1);
@@ -1948,38 +1946,7 @@ function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collis
     registerOrientedBoxCollision(collisionPolys, buildingId, nx, nz, 1.56, 1.22, nYaw);
   }
 
-  // 4D. Two Small Low Pitched-Roof Niche Boxes
-  // West low niche (18.55, -89.95)
-  {
-    const sx = 18.55;
-    const sz = -89.95;
-    const sy = getElevation(sx, sz);
-    const sYaw = Math.PI - 0.14;
-    const sw = 1.04;
-    const sd = 0.94;
-    const sh = 1.06;
-    const sg = new THREE.Group();
-    sg.position.set(sx, sy, sz);
-    sg.rotation.y = sYaw;
-    cemGroup.add(sg);
-
-    const body = new THREE.Mesh(createBoxGeoUV(sw, sh + 0.46, sd, 2.0), materials.c27TombPlaster);
-    body.position.set(0, (sh - 0.46) * 0.5, 0);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    sg.add(body);
-
-    const niche = addArchedNicheAssembly(sg, 0.52, 0.34, materials, materials.belfryDark, true);
-    niche.position.set(0, 0.16, sd * 0.5 + 0.01);
-    addFlowerBouquet(sg, -0.10, 0.16, sd * 0.5 + 0.10, 2761, materials, 0.78, false);
-
-    addTombGableTri(sg, sd, sh, 0.26, -sw * 0.5 + 0.04, materials.c27TombPlaster);
-    addTombGableTri(sg, sd, sh, 0.26, sw * 0.5 - 0.04, materials.c27TombPlaster);
-    addPitchedTombRoof(sg, sw, sd, sh, 0.26, 0.13, 0.14, materials.c27TombTileRoof, darkRidgeMat, 1.2, 0.9);
-    registerOrientedBoxCollision(collisionPolys, buildingId, sx, sz, 1.08, 0.98, sYaw);
-  }
-
-  // East ogee-gabled deep niche (27.60, -88.40) matching foreground-left shrine of image_3.png
+  // 4D. East ogee-gabled deep niche (27.60, -88.40) matching foreground-left shrine of image_3.png
   {
     const sx = 27.60;
     const sz = -88.40;
@@ -2022,7 +1989,7 @@ function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collis
     registerOrientedBoxCollision(collisionPolys, buildingId, sx, sz, 1.20, 1.08, sYaw);
   }
 
-  // 4E. Two Low Gabled Ground Crypts (corrugated grey tile lid a dos aguas)
+  // 4E. Low Gabled Ground Crypt (corrugated grey tile lid a dos aguas)
   const addGroundCrypt = (cx, cz, yaw, len, wid, baseH, ridgeH) => {
     const cy = getElevation(cx, cz);
     const cg = new THREE.Group();
@@ -2043,9 +2010,8 @@ function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collis
     registerOrientedBoxCollision(collisionPolys, buildingId, cx, cz, len + 0.03, wid + 0.03, yaw);
   };
   addGroundCrypt(18.65, -92.15, 1.22, 1.75, 0.96, 0.54, 0.40);
-  addGroundCrypt(25.55, -91.85, -1.04, 1.62, 0.92, 0.50, 0.36);
 
-  // 4F. Three Tall Pale-White Stone Cross Monuments (incl. paired twin cross of image_3/image_4)
+  // 4F. Two Pale-White Stone Cross Monuments (incl. paired twin cross of image_3/image_4)
   const addWhiteStoneCross = (cx, cz, yaw, { paired = false, withSlab = false, flowerSeed = 2770 }) => {
     const cy = getElevation(cx, cz);
     const cg = new THREE.Group();
@@ -2107,9 +2073,8 @@ function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collis
   };
   addWhiteStoneCross(20.55, -93.85, Math.PI + 0.30, { paired: true, withSlab: true, flowerSeed: 2771 });
   addWhiteStoneCross(25.05, -89.45, Math.PI - 0.14, { paired: false, withSlab: false, flowerSeed: 2772 });
-  addWhiteStoneCross(23.80, -94.30, -1.04, { paired: false, withSlab: true, flowerSeed: 2773 });
 
-  // 4G. Three Rounded-Top Grey Stone Headstones (Lápidas con Medallón)
+  // 4G. Rounded-Top Grey Stone Headstone (Lápida con Medallón)
   const addRoundedHeadstone = (hx, hz, yaw, flowerSeed) => {
     const hy = getElevation(hx, hz);
     const hg = new THREE.Group();
@@ -2166,28 +2131,4 @@ function buildChurchCemetery(group, getElevation, materials, losaRoofMat, collis
     addFlowerBouquet(hg, 0.0, 0.94, 0.06, flowerSeed, materials, 0.88, false);
   };
   addRoundedHeadstone(26.10, -89.30, Math.PI - 0.16, 2781);
-  addRoundedHeadstone(22.55, -95.95, Math.PI + 0.22, 2782);
-  addRoundedHeadstone(20.40, -96.45, 1.22, 2783);
-
-  // 4H. Two Weathered Flush Ground Grave Slabs
-  const addFlatSlab = (sx, sz, yaw, w, d, flowerSeed) => {
-    const sy = getElevation(sx, sz);
-    const sg = new THREE.Group();
-    sg.position.set(sx, sy, sz);
-    sg.rotation.y = yaw;
-    cemGroup.add(sg);
-
-    const slab = new THREE.Mesh(createBoxGeoUV(w, 0.30, d, 1.8), materials.c27TombGreyStone);
-    slab.position.set(0, -0.07, 0); // -0.22..+0.08
-    slab.receiveShadow = true;
-    sg.add(slab);
-
-    const rim = new THREE.Mesh(createBoxGeoUV(w + 0.06, 0.04, d + 0.06, 1.8), materials.c27TombWhiteStone);
-    rim.position.set(0, 0.075, 0);
-    sg.add(rim);
-
-    addFlowerBouquet(sg, 0, 0.09, -d * 0.36, flowerSeed, materials, 0.82, true);
-  };
-  addFlatSlab(22.90, -93.10, Math.PI - 0.12, 0.74, 1.58, 2791);
-  addFlatSlab(21.45, -98.15, Math.PI + 0.20, 0.70, 1.46, 2792);
 }
