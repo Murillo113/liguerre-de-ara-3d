@@ -233,9 +233,17 @@ export function buildHouseC01(group, b, getElevation, materials, clickableMeshes
     roughness: 0.94,
     metalness: 0.01,
   });
+  const stonePair = materials.stones[0];
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: stonePair.map,
+    bumpMap: stonePair.bumpMap,
+    bumpScale: 0.1,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
   const clayRoofMat = createRoofMaterial(materials.roofs[1], 1.0, 1.0);
 
-  // Build walls for all 4 Catastro parts with unified C-01 stucco
+  // Build walls for all 4 Catastro parts with unified C-01 stucco (stone on West lateral wall)
   for (const part of b.parts) {
     const ext = part.exterior;
     if (!ext || ext.length < 3) continue;
@@ -272,8 +280,9 @@ export function buildHouseC01(group, b, getElevation, materials, clickableMeshes
       const midZ = (p1[1] + p2[1]) * 0.5;
       const midGroundY = getElevation(midX, midZ);
 
-      const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, 3.2, false);
-      const mesh = new THREE.Mesh(wGeo, stuccoMat);
+      const isWestStone = !isFrontFacade && nx < -0.7;
+      const wGeo = buildWallQuad(p1, p2, baseY, wallTopY, isWestStone ? 3.5 : 3.2, false);
+      const mesh = new THREE.Mesh(wGeo, isWestStone ? stoneMat : stuccoMat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData = { buildingId: b.id, wallKey, isMainFacade: isFrontFacade };
@@ -506,7 +515,7 @@ export function buildHouseC01(group, b, getElevation, materials, clickableMeshes
     lenV: maxV - minV,
   };
   // Front facade is at v = minV -> frontSignV = -1
-  addUnifiedGableRoof(group, mainOBB, unifiedEaveY, 0.42, clayRoofMat, stuccoMat, materials, -1, true);
+  addUnifiedGableRoof(group, mainOBB, unifiedEaveY, 0.42, clayRoofMat, stoneMat, materials, -1, true);
 
   // Secondary rear wings (part1 & part3) get neat clay-tile roof caps below main roof
   for (const part of b.parts) {
