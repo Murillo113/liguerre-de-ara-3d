@@ -907,13 +907,22 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
     },
     isBlocked(px, pz, radius = 0.65, options = null) {
       const ignoreJumpable = Boolean(options && options.ignoreJumpable);
+      const refGroundY = options && options.refGroundY !== undefined ? options.refGroundY : null;
       for (const poly of collisionPolys) {
         if (ignoreJumpable && poly.jumpable) continue;
+        if (refGroundY !== null && poly.maxY !== undefined) {
+          const limY = typeof poly.maxY === 'function' ? poly.maxY(px, pz) : poly.maxY;
+          if (refGroundY >= limY) continue;
+        }
+        const effR =
+          refGroundY !== null && poly.maxRadius !== undefined
+            ? Math.min(radius, poly.maxRadius)
+            : radius;
         if (
-          px < poly.minX - radius ||
-          px > poly.maxX + radius ||
-          pz < poly.minZ - radius ||
-          pz > poly.maxZ + radius
+          px < poly.minX - effR ||
+          px > poly.maxX + effR ||
+          pz < poly.minZ - effR ||
+          pz > poly.maxZ + effR
         ) {
           continue;
         }
@@ -930,7 +939,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
         for (let i = 0; i < poly.exterior.length; i++) {
           const a = poly.exterior[i];
           const b = poly.exterior[(i + 1) % poly.exterior.length];
-          if (distToSegment(px, pz, a[0], a[1], b[0], b[1]) < radius) {
+          if (distToSegment(px, pz, a[0], a[1], b[0], b[1]) < effR) {
             return true;
           }
         }

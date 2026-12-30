@@ -8,6 +8,17 @@ import {
   createFacadePlacer,
 } from './helpers.js';
 
+function makeWalkQuad(ring, heightAt) {
+  return {
+    ring,
+    heightAt,
+    minX: Math.min(...ring.map((p) => p[0])),
+    maxX: Math.max(...ring.map((p) => p[0])),
+    minZ: Math.min(...ring.map((p) => p[1])),
+    maxZ: Math.max(...ring.map((p) => p[1])),
+  };
+}
+
 /**
  * Adds a simple stone-framed recessed window on secondary C-13 stone walls.
  */
@@ -348,6 +359,7 @@ export function buildHouseC13(group, b, getElevation, materials, clickableMeshes
   const wallsMap = new Map();
   let mainFacadeInfo = null;
   const lanternRefs = [];
+  const walkSurfaces = [];
   let buildingMaxY = -Infinity;
 
   const part1 = b.parts.find((p) => p.id.endsWith('_part1'));
@@ -379,6 +391,11 @@ export function buildHouseC13(group, b, getElevation, materials, clickableMeshes
   const ux = fdx / flen; // +0.882
   const uz = fdz / flen; // +0.472
   const toWorld = (u, n, y) => [ox + u * ux + n * fnx, y, oz + u * uz + n * fnz];
+  const toWorld2D = (u, n) => [ox + u * ux + n * fnx, oz + u * uz + n * fnz];
+  const toLocalUN = (wx, wz) => [
+    (wx - ox) * ux + (wz - oz) * uz,
+    (wx - ox) * fnx + (wz - oz) * fnz,
+  ];
 
   const rightGroundY = getElevation(fp1[0], fp1[1]); // ~15.32 m
   const leftGroundY = getElevation(fp2[0], fp2[1]);  // ~15.62 m
@@ -713,6 +730,47 @@ export function buildHouseC13(group, b, getElevation, materials, clickableMeshes
   const stHolder = frontPlacer.placeOnFacade(0.5, 0, 0.0);
   stHolder.add(stGroup);
   frontDec.add(stHolder);
+
+  // Walkable surface & height-aware solid parapet collision for double-flight entrance staircase
+  const uR = flen * 0.5 - xR;
+  const uMR = flen * 0.5 - xMR;
+  const uML = flen * 0.5 - xML;
+  const uL = flen * 0.5 - xL;
+  const landingTopY = landingY + 0.025;
+  const frontStairYAtU = (u) => {
+    if (u <= uMR) {
+      const t = Math.max(0, Math.min(1, (u - uR) / (uMR - uR)));
+      return rightGroundY + t * (landingTopY - rightGroundY);
+    }
+    if (u <= uML) return landingTopY;
+    const t = Math.max(0, Math.min(1, (uL - u) / (uL - uML)));
+    return leftGroundY + t * (landingTopY - leftGroundY);
+  };
+  walkSurfaces.push(
+    makeWalkQuad(
+      [
+        toWorld2D(uR - 0.30, -0.05),
+        toWorld2D(uL + 0.30, -0.05),
+        toWorld2D(uL + 0.30, 1.14),
+        toWorld2D(uR - 0.30, 1.14),
+      ],
+      (wx, wz) => frontStairYAtU(toLocalUN(wx, wz)[0])
+    )
+  );
+  registerCollisionPoly(collisionPolys, b.id, {
+    exterior: [
+      toWorld2D(3.15, 1.10),
+      toWorld2D(7.90, 1.10),
+      toWorld2D(7.90, stDepth),
+      toWorld2D(3.15, stDepth),
+    ],
+    holes: [],
+    maxY: (px, pz) => {
+      const u = Math.max(3.15, Math.min(7.90, toLocalUN(px, pz)[0]));
+      return frontStairYAtU(u) - 0.52;
+    },
+    maxRadius: 0.42,
+  });
 
   // --- 5. MAIN 4-SLOPE HIPPED ROOF + TERRACOTTA DORMER (BUHARDILLA) ---
   // Depth axis (+U) goes SSW into house (-fnx, -fnz); width axis (+V) goes ESE->WNW (-ux, -uz)
@@ -1051,6 +1109,49 @@ export function buildHouseC13(group, b, getElevation, materials, clickableMeshes
     }
 
     group.add(bsHolder);
+
+    // Walkable surface, height-aware masonry core & full-height outer iron railing collision
+    const bsTopSurfY = bsTopY + 0.035;
+    const barnStairYAtU = (u) => {
+      if (u >= bsLandU) return bsTopSurfY;
+      const t = Math.max(0, Math.min(1, (u - bsBotU) / (bsLandU - bsBotU)));
+      return bsBotGround + 0.035 + t * (bsTopSurfY - (bsBotGround + 0.035));
+    };
+    walkSurfaces.push(
+      makeWalkQuad(
+        [
+          toWorld2D(bsBotU - 0.35, bsN - bsW - 0.04),
+          toWorld2D(bsTopU + 0.05, bsN - bsW - 0.04),
+          toWorld2D(bsTopU + 0.05, bsN + 0.04),
+          toWorld2D(bsBotU - 0.35, bsN + 0.04),
+        ],
+        (wx, wz) => barnStairYAtU(toLocalUN(wx, wz)[0])
+      )
+    );
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        toWorld2D(6.25, bsN - bsW),
+        toWorld2D(bsTopU, bsN - bsW),
+        toWorld2D(bsTopU, bsN),
+        toWorld2D(6.25, bsN),
+      ],
+      holes: [],
+      maxY: (px, pz) => {
+        const u = Math.max(6.25, Math.min(bsTopU, toLocalUN(px, pz)[0]));
+        return barnStairYAtU(u) - 0.52;
+      },
+      maxRadius: 0.42,
+    });
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [
+        toWorld2D(bsBotU - 0.14, bsN - 0.08),
+        toWorld2D(bsTopU, bsN - 0.08),
+        toWorld2D(bsTopU, bsN + 0.02),
+        toWorld2D(bsBotU - 0.14, bsN + 0.02),
+      ],
+      holes: [],
+      maxRadius: 0.34,
+    });
   }
 
   return {
@@ -1058,6 +1159,7 @@ export function buildHouseC13(group, b, getElevation, materials, clickableMeshes
     mainFacade: mainFacadeInfo,
     buildingMaxY,
     lanternRefs,
+    walkSurfaces,
     customFocus: {
       x: -11.4,
       z: 28.6,

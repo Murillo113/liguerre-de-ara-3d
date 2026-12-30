@@ -393,21 +393,26 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
   const P1 = [-6.68, 30.85]; // Wall-to-fence junction
   const P2 = [-4.86, 36.24]; // C-13 exterior barn staircase stone newel post
 
-  const registerThinWallCol = (a, c, halfW) => {
+  const registerThinWallCol = (a, c, halfW, extra = null) => {
     const dx = c[0] - a[0];
     const dz = c[1] - a[1];
     const l = Math.hypot(dx, dz) || 1;
     const nx = (-dz / l) * halfW;
     const nz = (dx / l) * halfW;
-    registerCollisionPoly(collisionPolys, b.id, {
-      exterior: [
-        [a[0] + nx, a[1] + nz],
-        [c[0] + nx, c[1] + nz],
-        [c[0] - nx, c[1] - nz],
-        [a[0] - nx, a[1] - nz],
-      ],
-      holes: [],
-    }, { jumpable: true });
+    registerCollisionPoly(
+      collisionPolys,
+      b.id,
+      {
+        exterior: [
+          [a[0] + nx, a[1] + nz],
+          [c[0] + nx, c[1] + nz],
+          [c[0] - nx, c[1] - nz],
+          [a[0] - nx, a[1] - nz],
+        ],
+        holes: [],
+      },
+      { jumpable: true, ...(extra || {}) }
+    );
   };
 
   // 4A. Straight terrain-following dry-stone garden wall (P0 -> P1, 5.69 m) with coping cap & end faces
@@ -565,7 +570,7 @@ export function buildHouseC05(group, b, getElevation, materials, clickableMeshes
   const fenceMesh = new THREE.Mesh(meshGeo, materials.c05WireMeshMat);
   fenceMesh.castShadow = true;
   group.add(fenceMesh);
-  registerThinWallCol(P1, P2, 0.10);
+  registerThinWallCol(P1, P2, 0.06, { maxRadius: 0.34 });
 
   return {
     walls: wallsMap,

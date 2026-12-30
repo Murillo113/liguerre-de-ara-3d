@@ -61,7 +61,7 @@ export function getCardinalLabel(nx, nz, edgeLen) {
  */
 export function registerCollisionPoly(collisionPolys, buildingId, part, options = {}) {
   const ext = part.exterior;
-  collisionPolys.push({
+  const poly = {
     buildingId,
     exterior: ext,
     holes: part.holes || [],
@@ -70,7 +70,12 @@ export function registerCollisionPoly(collisionPolys, buildingId, part, options 
     minZ: Math.min(...ext.map((p) => p[1])),
     maxZ: Math.max(...ext.map((p) => p[1])),
     jumpable: Boolean(options.jumpable !== undefined ? options.jumpable : part.jumpable),
-  });
+  };
+  const maxY = options.maxY !== undefined ? options.maxY : part.maxY;
+  const maxRadius = options.maxRadius !== undefined ? options.maxRadius : part.maxRadius;
+  if (maxY !== undefined) poly.maxY = maxY;
+  if (maxRadius !== undefined) poly.maxRadius = maxRadius;
+  collisionPolys.push(poly);
 }
 
 /**

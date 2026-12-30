@@ -112,7 +112,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       const sx = pivotX - look.x * dist;
       const sy = pivotY - look.y * dist;
       const sz = pivotZ - look.z * dist;
-      if (isBlocked(sx, sz, CAM_COLLISION_RADIUS, { ignoreJumpable: true }) || sy < getElevation(sx, sz, null) + CAM_COLLISION_RADIUS) {
+      if (isBlocked(sx, sz, CAM_COLLISION_RADIUS, { ignoreJumpable: true, refGroundY: sy }) || sy < getElevation(sx, sz, null) + CAM_COLLISION_RADIUS) {
         return Math.max(CAM_MIN_SAFE_DIST, prevDist || CAM_MIN_SAFE_DIST);
       }
       prevDist = dist;
@@ -559,15 +559,18 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       if (isGroundMode) {
         const nextX = Math.max(-465, Math.min(465, state.pos.x + mx));
         const nextZ = Math.max(-465, Math.min(465, state.pos.z + mz));
+        const walkRefY = Math.max(state.currentGroundY, state.footY);
         const isOverlappingJumpableWall =
-          !isBlocked(state.pos.x, state.pos.z, 0.7, { ignoreJumpable: true }) &&
-          isBlocked(state.pos.x, state.pos.z, 0.7);
+          !isBlocked(state.pos.x, state.pos.z, 0.7, { ignoreJumpable: true, refGroundY: walkRefY }) &&
+          isBlocked(state.pos.x, state.pos.z, 0.7, { refGroundY: walkRefY });
         const allowWallVault =
           !state.isGrounded ||
           state.jumpBuffer > 0 ||
           state.jumpOffset > 0.05 ||
           isOverlappingJumpableWall;
-        const moveBlockOpts = allowWallVault ? { ignoreJumpable: true } : null;
+        const moveBlockOpts = allowWallVault
+          ? { ignoreJumpable: true, refGroundY: walkRefY }
+          : { refGroundY: walkRefY };
         if (!isBlocked(nextX, nextZ, 0.7, moveBlockOpts)) {
           state.pos.x = nextX;
           state.pos.z = nextZ;
