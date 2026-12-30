@@ -99,16 +99,31 @@ export async function createTerrain(scene, materials) {
 
   function getElevation(x, z) {
     const d = Math.max(Math.abs(x), Math.abs(z));
+    let rawY;
     if (d <= blendStart) {
-      return innerGrid.sample(x, z);
+      rawY = innerGrid.sample(x, z);
+    } else if (d >= blendEnd) {
+      rawY = outerGrid.sample(x, z);
+    } else {
+      const t = smoothstep(blendStart, blendEnd, d);
+      const yi = innerGrid.sample(x, z);
+      const yo = outerGrid.sample(x, z);
+      rawY = yi + (yo - yi) * t;
     }
-    if (d >= blendEnd) {
-      return outerGrid.sample(x, z);
+
+    // Local cut-and-fill flat terrace pad for Casa C-33 (Borda Afueras nº 1)
+    const c33Dx = x + 62.27;
+    const c33Dz = z - 110.705;
+    const c33Df = c33Dx * 0.8832 + c33Dz * 0.4690;
+    const c33Dr = c33Dx * 0.4690 - c33Dz * 0.8832;
+    const c33Ox = Math.max(0, -16.0 - c33Df, c33Df - 10.5);
+    const c33Oy = Math.max(0, -11.0 - c33Dr, c33Dr - 11.5);
+    const c33Dist = Math.hypot(c33Ox, c33Oy);
+    if (c33Dist < 9.0) {
+      const w = 1.0 - smoothstep(0.0, 9.0, c33Dist);
+      return rawY + (31.85 - rawY) * w;
     }
-    const t = smoothstep(blendStart, blendEnd, d);
-    const yi = innerGrid.sample(x, z);
-    const yo = outerGrid.sample(x, z);
-    return yi + (yo - yi) * t;
+    return rawY;
   }
 
   // 1. Inner high-resolution mesh (1km x 1km)

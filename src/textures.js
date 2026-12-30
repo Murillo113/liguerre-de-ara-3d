@@ -375,6 +375,7 @@ export function createMaterialLibrary() {
     ...createC16Materials(),
     ...createC32Materials(),
     ...createC25Materials(),
+    ...createC33Materials(),
   };
 }
 
@@ -7544,8 +7545,232 @@ function createC25Materials() {
 }
 
 /**
- * Builds an aspect-preserving facade material from a user-selected Image element.
+ * Procedural PBR materials for Casa C-33 (Borda / Afueras, nº 1):
+ * warm honey-grey Pyrenean limestone, signature pale cream-sand barrel-tile roof,
+ * crushed grey gravel forecourt, pale limestone patio flagstones, mowed lawn,
+ * reddish-brown entry door, frosted glass sidelight, barrel planters, wicker, and walnut tree.
  */
+function createC33Materials() {
+  const rng = mulberry32(33041);
+
+  // 1. Warm honey-grey / beige-taupe coursed limestone with visible pale cream mortar
+  const c33Limestone = generateStonePair(
+    33011,
+    {
+      mortar: '#cfc6b6',
+      stones: [
+        [154, 144, 128], // #9a9080
+        [130, 120, 106], // #82786a
+        [178, 166, 146], // #b2a692
+        [110, 102, 92],  // #6e665c
+      ],
+    },
+    { rows: 15, gap: 3.6 }
+  );
+
+  // 2. Signature bright pale cream-sand / light terracotta-beige barrel-tile roof
+  const rc = makeCanvas(512, 512);
+  const rb = makeCanvas(512, 512);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#cbb18d';
+  rctx.fillRect(0, 0, 512, 512);
+  rbctx.fillStyle = '#808080';
+  rbctx.fillRect(0, 0, 512, 512);
+  const tileCols = 16;
+  const tileRows = 11;
+  const cw = 512 / tileCols;
+  const rh = 512 / tileRows;
+  const tilePalette = ['#d8c2a0', '#cbb18d', '#bfa078', '#e0cca9', '#c7aa82'];
+  for (let row = 0; row < tileRows; row++) {
+    const y0 = row * rh;
+    for (let col = 0; col < tileCols; col++) {
+      const x0 = col * cw;
+      const base = tilePalette[Math.floor(rng() * tilePalette.length)];
+      const grad = rctx.createLinearGradient(x0, 0, x0 + cw, 0);
+      grad.addColorStop(0.0, 'rgba(92,70,48,0.45)');
+      grad.addColorStop(0.28, base);
+      grad.addColorStop(0.68, base);
+      grad.addColorStop(1.0, 'rgba(84,64,42,0.52)');
+      rctx.fillStyle = grad;
+      rctx.fillRect(x0, y0, cw, rh - 1);
+      // Tile course overlap shadow
+      rctx.fillStyle = 'rgba(72,54,36,0.42)';
+      rctx.fillRect(x0, y0 + rh - 4.5, cw, 4.5);
+      // Subtle highlight ridge
+      const bgrad = rbctx.createLinearGradient(x0, 0, x0 + cw, 0);
+      bgrad.addColorStop(0, '#383838');
+      bgrad.addColorStop(0.5, '#eaeaea');
+      bgrad.addColorStop(1, '#383838');
+      rbctx.fillStyle = bgrad;
+      rbctx.fillRect(x0, y0, cw, rh - 2);
+      rbctx.fillStyle = '#252525';
+      rbctx.fillRect(x0, y0 + rh - 3, cw, 3);
+    }
+  }
+  const c33PaleTileRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(rc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(rb), false),
+  };
+
+  // 3. Speckled pale cool-grey crushed limestone gravel forecourt
+  const gc = makeCanvas(256, 256);
+  const gb = makeCanvas(256, 256);
+  const gctx = gc.getContext('2d');
+  const gbctx = gb.getContext('2d');
+  gctx.fillStyle = '#a8adb3';
+  gctx.fillRect(0, 0, 256, 256);
+  gbctx.fillStyle = '#787878';
+  gbctx.fillRect(0, 0, 256, 256);
+  const gravelPalette = ['#b5b9be', '#9a9fa6', '#ced1d5', '#7d8289', '#c2c5ca'];
+  for (let i = 0; i < 4800; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    const gr = 1.0 + rng() * 2.6;
+    gctx.fillStyle = gravelPalette[Math.floor(rng() * gravelPalette.length)];
+    gctx.fillRect(gx, gy, gr, gr * (0.7 + rng() * 0.6));
+    const bv = Math.round(70 + rng() * 165);
+    gbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    gbctx.fillRect(gx, gy, gr, gr);
+  }
+  const c33GravelMap = configureRepeat(new THREE.CanvasTexture(gc), true);
+  const c33GravelBump = configureRepeat(new THREE.CanvasTexture(gb), false);
+
+  // 4. Warm pale cream-beige irregular limestone patio paving flagstones
+  const fc = makeCanvas(512, 512);
+  const fb = makeCanvas(512, 512);
+  const fctx = fc.getContext('2d');
+  const fbctx = fb.getContext('2d');
+  fctx.fillStyle = '#b0a694';
+  fctx.fillRect(0, 0, 512, 512);
+  fbctx.fillStyle = '#383838';
+  fbctx.fillRect(0, 0, 512, 512);
+  const flagPalette = ['#ded6c5', '#cec5b2', '#ebe4d6', '#b8ae99', '#e3dbcb'];
+  const fRows = 7;
+  const fRowH = 512 / fRows;
+  for (let r = 0; r < fRows; r++) {
+    let x = -rng() * 30;
+    const y0 = r * fRowH;
+    while (x < 540) {
+      const fw = 54 + rng() * 68;
+      fctx.fillStyle = flagPalette[Math.floor(rng() * flagPalette.length)];
+      fctx.fillRect(x + 3, y0 + 3, fw - 6, fRowH - 6);
+      fbctx.fillStyle = '#c8c8c8';
+      fbctx.fillRect(x + 3, y0 + 3, fw - 6, fRowH - 6);
+      // Subtle mineral speckle
+      for (let k = 0; k < 14; k++) {
+        fctx.fillStyle = rng() > 0.5 ? 'rgba(255,250,240,0.22)' : 'rgba(120,108,90,0.16)';
+        fctx.fillRect(x + 5 + rng() * Math.max(4, fw - 12), y0 + 5 + rng() * (fRowH - 12), 4 + rng() * 10, 3 + rng() * 7);
+      }
+      x += fw;
+    }
+  }
+  const c33FlagMap = configureRepeat(new THREE.CanvasTexture(fc), true);
+  const c33FlagBump = configureRepeat(new THREE.CanvasTexture(fb), false);
+
+  // 5. Lush mowed green mountain lawn texture
+  const lc = makeCanvas(256, 256);
+  const lctx = lc.getContext('2d');
+  lctx.fillStyle = '#538732';
+  lctx.fillRect(0, 0, 256, 256);
+  const lawnTones = ['#62993c', '#467629', '#5a8f35', '#6aa343'];
+  for (let i = 0; i < 650; i++) {
+    lctx.fillStyle = lawnTones[Math.floor(rng() * lawnTones.length)];
+    lctx.globalAlpha = 0.25 + rng() * 0.25;
+    lctx.beginPath();
+    lctx.ellipse(rng() * 256, rng() * 256, 4 + rng() * 14, 3 + rng() * 10, rng() * Math.PI, 0, Math.PI * 2);
+    lctx.fill();
+  }
+  lctx.globalAlpha = 1.0;
+  const c33LawnMap = configureRepeat(new THREE.CanvasTexture(lc), true);
+
+  // 6. Warm medium reddish-brown vertical wooden entry door
+  const dc = makeCanvas(256, 256);
+  const dctx = dc.getContext('2d');
+  dctx.fillStyle = '#77462b';
+  dctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 7; i++) {
+    const t = 0.9 + rng() * 0.2;
+    dctx.fillStyle = `rgb(${Math.round(119 * t)},${Math.round(70 * t)},${Math.round(43 * t)})`;
+    dctx.fillRect(i * (256 / 7) + 1, 0, 256 / 7 - 2, 256);
+    dctx.fillStyle = 'rgba(34,18,10,0.45)';
+    dctx.fillRect((i + 1) * (256 / 7) - 1.2, 0, 1.2, 256);
+  }
+  const c33EntryDoorTex = new THREE.CanvasTexture(dc);
+  c33EntryDoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 7. Dark weathered wooden half-barrel staves with 2 charcoal-iron hoops
+  const bc = makeCanvas(256, 128);
+  const bctx = bc.getContext('2d');
+  bctx.fillStyle = '#543b28';
+  bctx.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 16; i++) {
+    const t = 0.85 + rng() * 0.3;
+    bctx.fillStyle = `rgb(${Math.round(84 * t)},${Math.round(59 * t)},${Math.round(40 * t)})`;
+    bctx.fillRect(i * 16 + 1, 0, 14, 128);
+    bctx.fillStyle = 'rgba(24,14,8,0.6)';
+    bctx.fillRect(i * 16, 0, 1.5, 128);
+  }
+  bctx.fillStyle = '#2b2d30';
+  bctx.fillRect(0, 20, 256, 11);
+  bctx.fillRect(0, 88, 256, 11);
+  const c33BarrelTex = new THREE.CanvasTexture(bc);
+  c33BarrelTex.colorSpace = THREE.SRGBColorSpace;
+  c33BarrelTex.wrapS = THREE.RepeatWrapping;
+
+  return {
+    c33Limestone,
+    c33PaleTileRoof,
+    c33Gravel: new THREE.MeshStandardMaterial({
+      map: c33GravelMap,
+      bumpMap: c33GravelBump,
+      bumpScale: 0.08,
+      roughness: 0.96,
+      metalness: 0.01,
+    }),
+    c33Flagstone: new THREE.MeshStandardMaterial({
+      map: c33FlagMap,
+      bumpMap: c33FlagBump,
+      bumpScale: 0.09,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c33Lawn: new THREE.MeshStandardMaterial({
+      map: c33LawnMap,
+      roughness: 0.95,
+      metalness: 0.0,
+    }),
+    c33EntryDoor: new THREE.MeshStandardMaterial({
+      map: c33EntryDoorTex,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    c33FrostedGlass: new THREE.MeshStandardMaterial({
+      color: 0xc8d8de,
+      roughness: 0.32,
+      metalness: 0.08,
+    }),
+    c33BarrelWood: new THREE.MeshStandardMaterial({
+      map: c33BarrelTex,
+      roughness: 0.9,
+      metalness: 0.06,
+    }),
+    c33Wicker: new THREE.MeshStandardMaterial({
+      color: 0xb68b57,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c33Bark: new THREE.MeshStandardMaterial({
+      color: 0x4f3d2d,
+      roughness: 0.96,
+    }),
+    c33WalnutLeaf: new THREE.MeshStandardMaterial({
+      color: 0x3b6c26,
+      roughness: 0.9,
+    }),
+  };
+}
+
 export function createPhotoFacadeMaterial(img, wallWidth, wallHeight) {
   const cw = 1024;
   const ch = Math.max(256, Math.min(1024, Math.round((wallHeight / Math.max(wallWidth, 1)) * 1024)));
