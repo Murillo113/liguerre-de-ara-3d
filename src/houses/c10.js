@@ -587,7 +587,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   southDecA.add(sAtt);
 
   // 2nd-floor LEFT RECESSED LOGGIA BALCONY (+0.50 m lower projection + ~30 cm upper wooden overhang)
-  const logH = sPlacerA.placeOnFacade(0.27, 20.65, 0.02);
+  const logH = sPlacerA.placeOnFacade(0.285, 20.65, 0.02);
   addBox(logH, 2.45, 2.15, 0.08, materials.c10LoggiaPlaster, 0, 0, 0.01);
   // Projecting stone side cheeks + extended 0.94 m stone floor slab + 2 stone/timber support corbels
   addBox(logH, 0.2, 2.25, 0.32, warmStoneMat, -1.28, 0, 0.14, true);
@@ -701,21 +701,37 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   // =========================================================================
   // VOLUME C: CENTRAL-WEST 2-STORY WING (part3 + part4)
   // =========================================================================
-  // Rotated coordinate aligned to part4's diagonal South wall e0..e2: (-31.67,33.94)->(-23.66,36.30)
-  const snx = -0.2826;
-  const snz = 0.9593;
-  const sCoord = (x, z) => (x + 27.0) * snx + (z - 27.6) * snz;
-  const wingRidgeY = 22.15;
+  // Exact frame aligned to Volume A's South balcony wall (SE -> SW) so part4's East
+  // lateral wall runs strictly perpendicular right against the left edge of the balcony.
+  const sDxA = SW[0] - SE[0];
+  const sDzA = SW[1] - SE[1];
+  const sLenC = Math.hypot(sDxA, sDzA);
+  const bex = -sDxA / sLenC; // East along SW -> SE (+0.9517)
+  const bez = -sDzA / sLenC; // (+0.3071)
+  const snx = sDzA / sLenC;  // Outward South normal (-0.3071)
+  const snz = -sDxA / sLenC; // (+0.9517)
+  const pCorner = [SW[0] + 2.71 * snx, SW[1] + 2.71 * snz]; // [-22.20, 37.00]
+
+  const sCoord = (x, z) => (x - SW[0]) * snx + (z - SW[1]) * snz + 3.2;
+  const wingRidgeY = 23.05;
   const wingRoofY = (s) =>
     s <= 0
-      ? wingRidgeY - (Math.abs(s) / 7.5) * (wingRidgeY - 19.75)
-      : wingRidgeY - (s / 7.4) * (wingRidgeY - 18.85);
+      ? wingRidgeY - (Math.abs(s) / 9.2) * (wingRidgeY - 19.75)
+      : wingRidgeY - (s / 5.91) * (wingRidgeY - 19.1);
+
+  const part4Ext = part4
+    ? [pCorner, part4.exterior[3], ...part4.exterior.slice(4, 14)]
+    : null;
 
   const p3NorthWalls = [];
-  for (const [part, mat] of [[part3, weatheredStoneMat], [part4, warmStoneMat]]) {
-    if (!part) continue;
-    registerCollisionPoly(collisionPolys, b.id, part);
-    const ext = part.exterior;
+  let p4SouthWall = null;
+  let p4EastLatWall = null;
+  for (const [part, mat, ext] of [
+    [part3, weatheredStoneMat, part3?.exterior],
+    [part4, warmStoneMat, part4Ext],
+  ]) {
+    if (!part || !ext) continue;
+    registerCollisionPoly(collisionPolys, b.id, { exterior: ext, holes: part.holes || [] });
     for (let i = 0; i < ext.length; i++) {
       const p1 = ext[i];
       const p2 = ext[(i + 1) % ext.length];
@@ -723,65 +739,69 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
       const pGeo = buildRoofFittedWall(p1, p2, 13.5, sCoord(p1[0], p1[1]), sCoord(p2[0], p2[1]), 0, wingRoofY, 3.2, true);
       const info = registerWall(part.id, i, p1, p2, wGeo, pGeo, mat, false);
       if (part === part3 && i === 9) p3NorthWalls.push(info);
+      if (part === part4 && i === 0) p4SouthWall = info;
+      if (part === part4 && i === ext.length - 1) p4EastLatWall = info;
     }
   }
 
-  // Exact 3-strip planar terracotta gable roof: North slope (part3), South main slope (part4 e0..e2),
-  // and recessed East barn-door bay slope (over e13) stopping cleanly at Volume A SW corner.
+  // Seamless 2-slope planar terracotta roof: ONE continuous South slope right up to
+  // the balcony (zero flat wall step-back) + North slope covering part3 and part4's back pocket.
   const ptWing = (x, z, dy = 0.05) => [x, wingRoofY(sCoord(x, z)) + dy, z];
-  const rW = ptWing(-31.8, 26.19);
-  const rM = ptWing(-21.95, 29.09);
-  const rE = ptWing(-19.98, 29.67);
+  const rW = ptWing(SW[0] - 3.2 * snx - 11.45 * bex, SW[1] - 3.2 * snz - 11.45 * bez);
+  const rMid = ptWing(SW[0] - 3.2 * snx - 1.95 * bex, SW[1] - 3.2 * snz - 1.95 * bez);
+  const rE = ptWing(SW[0] - 3.2 * snx + 0.06 * bex, SW[1] - 3.2 * snz + 0.06 * bez);
+  const sW = ptWing(SW[0] + 3.13 * snx - 10.4 * bex, SW[1] + 3.13 * snz - 10.4 * bez);
+  const sE = ptWing(SW[0] + 3.13 * snx + 0.06 * bex, SW[1] + 3.13 * snz + 0.06 * bez);
   const nW = ptWing(-29.75, 19.25);
   const nE = ptWing(-20.85, 20.1);
-  const sW = ptWing(-32.05, 34.3);
-  const sM = ptWing(-23.45, 36.84);
-  const sB0 = ptWing(-23.2, 34.15);
-  const sB1 = ptWing(-21.32, 34.72);
+  const pNW2 = ptWing(-20.35, 24.05);
+  const pNE2 = ptWing(-18.55, 24.3);
 
+  const roofTris = [
+    // Main North slope (part3)
+    rW, nE, nW,
+    rW, rMid, nE,
+    // Back pocket North slope (part4 behind part2 terrace)
+    rMid, pNW2, nE,
+    rMid, pNE2, pNW2,
+    rMid, rE, pNE2,
+    // Continuous South slope flush against left edge of Volume A balcony
+    rW, sW, sE,
+    rW, sE, rE,
+  ];
   const rCGeo = new THREE.BufferGeometry();
   rCGeo.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute(
-      [
-        // North slope (part3)
-        ...rW, ...nE, ...nW,
-        ...rW, ...rE, ...nE,
-        // South main slope (part4 e0..e2)
-        ...rW, ...sW, ...sM,
-        ...rW, ...sM, ...rM,
-        // South East recessed barn-door bay slope (over e13)
-        ...rM, ...sB0, ...sB1,
-        ...rM, ...sB1, ...rE,
-      ],
-      3
-    )
+    new THREE.Float32BufferAttribute(roofTris.flat(), 3)
   );
-  const uN = 12.2 / 2.6;
-  const vN = 8.1 / 2.2;
-  const uS = 10.2 / 2.6;
-  const vS = 8.2 / 2.2;
-  const uB = 2.05 / 2.6;
-  const vB = 5.5 / 2.2;
+  const roofUV = (p) => [
+    ((p[0] - SW[0]) * bex + (p[2] - SW[1]) * bez) / 2.6,
+    sCoord(p[0], p[2]) / 2.2,
+  ];
   rCGeo.setAttribute(
     'uv',
-    new THREE.Float32BufferAttribute(
-      [
-        0, 0, uN, vN, 0, vN,
-        0, 0, uN, 0, uN, vN,
-        0, 0, 0, vS, uS, vS,
-        0, 0, uS, vS, uS, 0,
-        0, 0, 0, vB, uB, vB,
-        0, 0, uB, vB, uB, 0,
-      ],
-      2
-    )
+    new THREE.Float32BufferAttribute(roofTris.flatMap(roofUV), 2)
   );
   rCGeo.computeVertexNormals();
   const rCMesh = new THREE.Mesh(rCGeo, clayRoofMat);
   rCMesh.castShadow = true;
   rCMesh.receiveShadow = true;
   group.add(rCMesh);
+
+  // Sloped terracotta gable verge trim (remate de teja) along the East rake SW -> sE
+  const vTop = ptWing(SW[0] + 0.04 * bex, SW[1] + 0.04 * bez, 0.09);
+  const vBot = ptWing(sE[0] - 0.02 * bex, sE[2] - 0.02 * bez, 0.09);
+  const vLen = Math.hypot(vBot[0] - vTop[0], vBot[1] - vTop[1], vBot[2] - vTop[2]);
+  const vergeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, vLen), clayRoofMat);
+  vergeTrim.position.set(
+    (vTop[0] + vBot[0]) * 0.5,
+    (vTop[1] + vBot[1]) * 0.5,
+    (vTop[2] + vBot[2]) * 0.5
+  );
+  vergeTrim.lookAt(vBot[0], vBot[1], vBot[2]);
+  vergeTrim.castShadow = true;
+  vergeTrim.receiveShadow = true;
+  group.add(vergeTrim);
 
   const ridgeLenC = Math.hypot(rE[0] - rW[0], rE[2] - rW[2]);
   const ridgeC = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, ridgeLenC + 0.12, 8), timberMat);
@@ -792,7 +812,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
 
   // Gleaming stainless-steel stove flue pipe on part4 South roof slope
   const flueGrp = new THREE.Group();
-  flueGrp.position.set(-28.4, wingRoofY(sCoord(-28.4, 32.0)) - 0.1, 32.0);
+  flueGrp.position.set(-25.0, wingRoofY(sCoord(-25.0, 34.6)) - 0.1, 34.6);
   const fluePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.35, 12), materials.c10StainlessFlue);
   fluePipe.position.y = 1.15;
   fluePipe.castShadow = true;
@@ -861,64 +881,85 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
     nDec3.add(b3H);
   }
 
-  // --- part4 South Wing Details (e13 double/Dutch wooden barn gate, downspout, e2 window/vent, stepped wall) ---
+  // --- part4 South Wing Details (perpendicular East barn gate, downspout, South window/vent, stepped wall) ---
   if (part4) {
-    const ext4 = part4.exterior;
-    // Wooden double barn gate (portón de madera) flush on e13: (-21.37, 34.42) -> (-23.29, 33.80)
-    const d13A = ext4[13];
-    const d13B = ext4[14];
-    const d13Len = Math.hypot(d13B[0] - d13A[0], d13B[1] - d13A[1]);
-    const p13 = createFacadePlacer(d13A, d13B, (d13B[1] - d13A[1]) / d13Len, -(d13B[0] - d13A[0]) / d13Len, getElevation);
-    const d13G = p13.groundAtS(0.5);
-    const gateH = p13.placeOnFacade(0.5, d13G, 0.02);
+    // Wooden double barn gate (portón de madera) flush on perpendicular East lateral wall SW -> pCorner
+    // s=0 is pCorner (viewer LEFT near downspout), s=1 is SW (viewer RIGHT inside corner next to balcony)
+    const latLen = Math.hypot(pCorner[0] - SW[0], pCorner[1] - SW[1]);
+    const latPlacer = createFacadePlacer(
+      SW,
+      pCorner,
+      (pCorner[1] - SW[1]) / latLen,
+      -(pCorner[0] - SW[0]) / latLen,
+      getElevation
+    );
+    const gateG = latPlacer.groundAtS(0.6);
+    const gateH = latPlacer.placeOnFacade(0.6, gateG, 0.02);
     // Dark recessed interior backing
-    addBox(gateH, 1.86, 2.28, 0.06, materials.belfryDark, 0, 1.14, 0.02);
-    // Left full-height vertical brown plank door leaf
-    addBox(gateH, 0.91, 2.26, 0.08, materials.c10BarnDoor, -0.46, 1.13, 0.055, true);
-    // Right Dutch/stable door leaf (closed bottom half, open dark upper half)
-    addBox(gateH, 0.91, 1.14, 0.08, materials.c10BarnDoor, 0.46, 0.57, 0.055, true);
-    addBox(gateH, 0.92, 0.06, 0.09, timberMat, 0.46, 1.14, 0.06);
+    addBox(gateH, 1.88, 2.52, 0.06, materials.belfryDark, 0, 1.26, 0.02);
+    // Left leaf (near pCorner, viewer LEFT): full-height vertical brown plank door
+    addBox(gateH, 0.92, 2.5, 0.08, materials.c10BarnDoor, -0.47, 1.25, 0.055, true);
+    // Right leaf (near SW/balcony, viewer RIGHT): Dutch/stable half-door (closed bottom, open dark top)
+    addBox(gateH, 0.92, 1.34, 0.08, materials.c10BarnDoor, 0.47, 0.67, 0.055, true);
+    addBox(gateH, 0.93, 0.07, 0.09, timberMat, 0.47, 1.35, 0.06);
     // Heavy dark-timber lintel beam + side jambs
-    addBox(gateH, 2.02, 0.18, 0.2, timberMat, 0, 2.34, 0.08, true);
-    addBox(gateH, 0.09, 2.28, 0.14, timberMat, -0.94, 1.14, 0.06);
-    addBox(gateH, 0.09, 2.28, 0.14, timberMat, 0.94, 1.14, 0.06);
-    group.add(gateH);
+    addBox(gateH, 2.06, 0.18, 0.2, timberMat, 0, 2.6, 0.08, true);
+    addBox(gateH, 0.09, 2.52, 0.14, timberMat, -0.95, 1.26, 0.06);
+    addBox(gateH, 0.09, 2.52, 0.14, timberMat, 0.95, 1.26, 0.06);
+    (p4EastLatWall ? p4EastLatWall.decGroup : group).add(gateH);
 
-    // Vertical weathered corner rain downspout hugging part4 SE corner (-23.66, 36.30)
-    const ds4G = getElevation(-23.66, 36.3);
-    const ds4Top = wingRoofY(sCoord(-23.66, 36.3)) - 0.1;
-    const ds4H = Math.max(0.5, ds4Top - (ds4G + 0.9));
+    // Vertical weathered corner rain downspout hugging pCorner + angled run along stepped stone wall
+    const ds4X = pCorner[0] + 0.06 * bex + 0.08 * snx;
+    const ds4Z = pCorner[1] + 0.06 * bez + 0.08 * snz;
+    const ds4G = getElevation(pCorner[0], pCorner[1]);
+    const ds4Top = wingRoofY(sCoord(ds4X, ds4Z)) - 0.12;
+    const ds4Bot = ds4G + 0.95;
+    const ds4H = Math.max(0.5, ds4Top - ds4Bot);
     const ds4 = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, ds4H, 8), timberMat);
-    ds4.position.set(-23.62, ds4G + 0.9 + ds4H * 0.5, 36.36);
+    ds4.position.set(ds4X, ds4Bot + ds4H * 0.5, ds4Z);
     group.add(ds4);
 
-    // Small green potted bush near caseta corner (-23.3, 35.2)
-    const pot4G = getElevation(-23.3, 35.2);
-    const p4Bush = new THREE.Mesh(new THREE.SphereGeometry(0.32, 7, 6), new THREE.MeshStandardMaterial({ color: 0x3b6e2f, roughness: 0.9 }));
-    p4Bush.position.set(-23.3, pot4G + 0.45, 35.2);
+    const elTop = [ds4X, ds4Bot, ds4Z];
+    const elBot = [-19.2, ds4G - 0.1, 37.6];
+    const elLen = Math.hypot(elBot[0] - elTop[0], elBot[1] - elTop[1], elBot[2] - elTop[2]);
+    const elGeo = new THREE.CylinderGeometry(0.044, 0.044, elLen, 8);
+    elGeo.rotateX(Math.PI / 2);
+    const elPipe = new THREE.Mesh(elGeo, timberMat);
+    elPipe.position.set(
+      (elTop[0] + elBot[0]) * 0.5,
+      (elTop[1] + elBot[1]) * 0.5,
+      (elTop[2] + elBot[2]) * 0.5
+    );
+    elPipe.lookAt(elBot[0], elBot[1], elBot[2]);
+    group.add(elPipe);
+
+    // Small green potted bush in front of the sunlit left corner pier beside the barn gate
+    const p4BushHolder = latPlacer.placeOnFacade(0.18, latPlacer.groundAtS(0.18) + 0.48, 0.34);
+    const p4Bush = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 7, 6),
+      new THREE.MeshStandardMaterial({ color: 0x3b6e2f, roughness: 0.9 })
+    );
     p4Bush.castShadow = true;
-    group.add(p4Bush);
+    p4BushHolder.add(p4Bush);
+    (p4EastLatWall ? p4EastLatWall.decGroup : group).add(p4BushHolder);
 
-    // Small square dark window + low cellar vent flush on part4 edge e2: (-28.42,34.89) -> (-31.67,33.94)
-    const w2A = ext4[2];
-    const w2B = ext4[3];
-    const w2Len = Math.hypot(w2B[0] - w2A[0], w2B[1] - w2A[1]);
-    const p2 = createFacadePlacer(w2A, w2B, (w2B[1] - w2A[1]) / w2Len, -(w2B[0] - w2A[0]) / w2Len, getElevation);
-    const sWinH = p2.placeOnFacade(0.55, 17.55, 0.02);
+    // Small square dark window + low cellar vent flush on South caseta wall pCorner -> v3
+    const pSouth = createFacadePlacer(pCorner, part4.exterior[3], snx, snz, getElevation);
+    const sWinH = pSouth.placeOnFacade(0.72, 17.55, 0.02);
     addC10Window(sWinH, 0.54, 0.68, timberMat, sillStoneMat, materials.darkGlass, { lintelMat: timberMat });
-    group.add(sWinH);
+    (p4SouthWall ? p4SouthWall.decGroup : group).add(sWinH);
 
-    const vG = p2.groundAtS(0.18);
-    const ventH = p2.placeOnFacade(0.18, vG + 0.42, 0.02);
+    const vG = pSouth.groundAtS(0.82);
+    const ventH = pSouth.placeOnFacade(0.82, vG + 0.42, 0.02);
     addC10Window(ventH, 0.72, 0.52, timberMat, sillStoneMat, materials.belfryDark, { lintelMat: sillStoneMat });
-    group.add(ventH);
+    (p4SouthWall ? p4SouthWall.decGroup : group).add(ventH);
 
-    // Stepped rustic stone garden retaining wall just outside part4 corner (NO rubble bags/trash!)
+    // Stepped rustic stone garden retaining wall just outside pCorner (NO rubble bags/trash!)
     const wallPts = [
-      [-31.2, 34.8, 1.25],
-      [-26.5, 36.5, 1.15],
-      [-21.8, 37.2, 1.05],
-      [-18.2, 37.2, 0.95],
+      [-31.5, 34.9, 1.2],
+      [-26.5, 36.6, 1.1],
+      [-22.3, 37.65, 1.0],
+      [-18.6, 37.7, 0.9],
     ];
     for (let i = 0; i < wallPts.length - 1; i++) {
       const [ax, az, ha] = wallPts[i];
