@@ -870,15 +870,15 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // Plaza Central NE Corner (fills stone paving right up to C-08 stairs, stone lateral & barn door)
+  // Plaza Central NE Corner (fills stone paving right up to C-08 stairs, stone lateral, barn door & C-06 South)
   group.add(
     buildCoonsTerrainSheet(
-      [[14.0, -9.6], [25.6, -7.8]],
+      [[14.6, -11.8], [22.6, -9.7], [25.6, -7.8]],
       [[14.2, -2.4], [24.6, -2.2]],
-      [[14.0, -9.6], [14.2, -2.4]],
+      [[14.6, -11.8], [14.2, -2.4]],
       [[25.6, -7.8], [24.6, -2.2]],
+      12,
       10,
-      8,
       0.048,
       getElevation,
       plazaMat,
@@ -886,12 +886,28 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // Placeta de C-12 (paves C-12 South doorway 11A, clear of C-06)
+  // Corredor C-06 / C-08 / C-14 (piedra pared con pared bajo 1B hasta fachada Oeste de C-14 y C-08/C-06)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[29.0, -27.2], [36.8, -27.3]],
+      [[21.8, -9.8], [27.5, -7.2]],
+      [[29.0, -27.2], [25.6, -21.2], [24.8, -20.6], [23.0, -13.9], [21.8, -9.8]],
+      [[36.8, -27.3], [33.5, -13.8], [30.3, -14.8], [27.5, -7.2]],
+      14,
+      22,
+      0.050,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Placeta de C-12 (paves C-12 South doorway 11A & reaches C-06 North wall)
   group.add(
     buildCoonsTerrainSheet(
       [[15.4, -31.8], [32.2, -27.4]],
-      [[15.8, -23.2], [31.5, -22.8]],
-      [[15.4, -31.8], [15.8, -23.2]],
+      [[16.8, -22.3], [25.5, -20.3], [31.5, -22.8]],
+      [[15.4, -31.8], [16.8, -22.3]],
       [[32.2, -27.4], [31.5, -22.8]],
       12,
       8,
@@ -1006,8 +1022,8 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
         [26.2, -10.2, 2.5, 2.5],
         [29.0, -17.5, 3.1, 3.1],
         [31.2, -23.5, 3.0, 2.9],
-        [34.5, -30.5, 3.2, 3.6],
-        [37.4, -37.5, 3.0, 3.6],
+        [34.5, -30.5, 3.6, 3.6],
+        [37.4, -37.5, 3.8, 3.6],
         [40.0, -44.2, 3.4, 3.4],
         [44.5, -49.5, 3.8, 3.8],
       ],
