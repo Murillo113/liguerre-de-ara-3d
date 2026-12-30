@@ -366,6 +366,7 @@ export function createMaterialLibrary() {
     ...createC06Materials(),
     ...createC03Materials(),
     ...createPlazaNorthMaterials(),
+    ...createC26Materials(),
   };
 }
 
@@ -3369,6 +3370,396 @@ function createPlazaNorthMaterials() {
       color: 0x5c4a3a,
       roughness: 0.9,
       metalness: 0.02,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural textures for Casa C-26 ("La Cabañera") and the
+ * continuous Pyrenean dry-stone street wall leading toward Iglesia de la Asunción (C-27):
+ * - Cool blue-grey coursed Sobrarbe flat-stone masonry
+ * - Weathered grey-brown interlocking ribbed tile roof (teja mixta gris-parda)
+ * - Rustic dry-stone wall rubble & vertical "lajas de canto" coping slabs
+ * - Corrugated gate canopy roof, carved honey-wood plaques, shed wood, apron & drain grate
+ * - Soft luminous white-pink spring blossom foliage
+ */
+function createC26Materials() {
+  const rng = mulberry32(2602002);
+  const sz = 512;
+
+  // 1. Cool blue-grey / slate-grey coursed Sobrarbe flat-stone masonry
+  const c26BlueGreyStone = generateStonePair(
+    26021,
+    {
+      mortar: '#94989c',
+      stones: [
+        [78, 86, 94],
+        [96, 104, 112],
+        [64, 71, 78],
+        [114, 116, 112],
+        [134, 122, 102], // occasional warm ochre-buff stone accent
+      ],
+    },
+    { rows: 22, gap: 2.2, ashlar: false }
+  );
+
+  // 2. Weathered grey-brown interlocking ribbed roof tiles (teja mixta gris-parda)
+  const trc = makeCanvas(sz, sz);
+  const trb = makeCanvas(sz, sz);
+  const trctx = trc.getContext('2d');
+  const trbctx = trb.getContext('2d');
+  trctx.fillStyle = '#5a554e';
+  trctx.fillRect(0, 0, sz, sz);
+  trbctx.fillStyle = '#404040';
+  trbctx.fillRect(0, 0, sz, sz);
+  const tileCols = 18;
+  const tileRows = 14;
+  const tw = sz / tileCols;
+  const th = sz / tileRows;
+  const tilePal = [
+    [110, 104, 96],  // #6e6860
+    [125, 118, 107], // #7d766b
+    [90, 85, 78],    // #5a554e
+    [118, 111, 101],
+    [102, 97, 89],
+  ];
+  for (let r = 0; r < tileRows; r++) {
+    for (let c = 0; c < tileCols; c++) {
+      const tx = c * tw;
+      const ty = r * th;
+      const base = tilePal[Math.floor(rng() * tilePal.length)];
+      const sh = 0.9 + rng() * 0.2;
+      const R = Math.round(base[0] * sh);
+      const G = Math.round(base[1] * sh);
+      const B = Math.round(base[2] * sh);
+      // Ribbed profile across tile width
+      const grad = trctx.createLinearGradient(tx, 0, tx + tw, 0);
+      grad.addColorStop(0.0, `rgb(${Math.max(0, R - 26)},${Math.max(0, G - 24)},${Math.max(0, B - 22)})`);
+      grad.addColorStop(0.28, `rgb(${Math.min(255, R + 16)},${Math.min(255, G + 14)},${Math.min(255, B + 12)})`);
+      grad.addColorStop(0.55, `rgb(${Math.min(255, R + 6)},${Math.min(255, G + 5)},${Math.min(255, B + 4)})`);
+      grad.addColorStop(0.82, `rgb(${Math.max(0, R - 18)},${Math.max(0, G - 17)},${Math.max(0, B - 16)})`);
+      grad.addColorStop(1.0, `rgb(${Math.max(0, R - 32)},${Math.max(0, G - 30)},${Math.max(0, B - 28)})`);
+      trctx.fillStyle = grad;
+      trctx.fillRect(tx, ty, tw + 0.5, th - 2);
+      // Bottom overlap lip shadow
+      trctx.fillStyle = 'rgba(20,18,16,0.58)';
+      trctx.fillRect(tx, ty + th - 3.5, tw + 0.5, 3.5);
+      // Subtle lichen specks
+      if (rng() > 0.78) {
+        trctx.fillStyle = `rgba(148,150,118,${0.12 + rng() * 0.14})`;
+        trctx.fillRect(tx + 3 + rng() * (tw - 9), ty + 4 + rng() * (th - 12), 4 + rng() * 6, 3 + rng() * 5);
+      }
+      const bgrad = trbctx.createLinearGradient(tx, 0, tx + tw, 0);
+      bgrad.addColorStop(0.0, '#282828');
+      bgrad.addColorStop(0.32, '#e2e2e2');
+      bgrad.addColorStop(0.75, '#7c7c7c');
+      bgrad.addColorStop(1.0, '#222222');
+      trbctx.fillStyle = bgrad;
+      trbctx.fillRect(tx, ty, tw, th - 2.5);
+      trbctx.fillStyle = '#181818';
+      trbctx.fillRect(tx, ty + th - 2.5, tw, 2.5);
+    }
+  }
+  const c26TileRoof = {
+    map: configureRepeat(new THREE.CanvasTexture(trc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(trb), false),
+  };
+
+  // 3. Rustic dry-stone street wall rubble
+  const c26WallStone = generateStonePair(
+    26023,
+    {
+      mortar: '#2c2e2c',
+      stones: [
+        [104, 106, 102],
+        [128, 128, 120],
+        [82, 85, 82],
+        [142, 140, 129],
+        [96, 98, 92],
+      ],
+    },
+    { rows: 14, gap: 3.4, ashlar: false }
+  );
+  // Add pale silver-green lichen spots onto the dry-stone wall canvas
+  const wsImg = c26WallStone.map.image;
+  const wsCtx = wsImg.getContext('2d');
+  for (let i = 0; i < 95; i++) {
+    const lx = rng() * sz;
+    const ly = rng() * sz;
+    const lr = 3 + rng() * 11;
+    wsCtx.fillStyle = `rgba(176,184,158,${0.12 + rng() * 0.22})`;
+    wsCtx.beginPath();
+    wsCtx.ellipse(lx, ly, lr, lr * (0.55 + rng() * 0.45), rng() * Math.PI, 0, Math.PI * 2);
+    wsCtx.fill();
+  }
+  c26WallStone.map.needsUpdate = true;
+
+  // 4. Vertical/tilted stone coping slabs ("lajas de piedra de canto")
+  const cpc = makeCanvas(512, 256);
+  const cpb = makeCanvas(512, 256);
+  const cpctx = cpc.getContext('2d');
+  const cpbctx = cpb.getContext('2d');
+  cpctx.fillStyle = '#262826';
+  cpctx.fillRect(0, 0, 512, 256);
+  cpbctx.fillStyle = '#181818';
+  cpbctx.fillRect(0, 0, 512, 256);
+  let sx = -10;
+  while (sx < 520) {
+    const sw = 12 + rng() * 9;
+    const tilt = 4 + rng() * 8;
+    const tone = 102 + Math.floor(rng() * 54);
+    const warm = Math.floor(rng() * 12 - 4);
+    const drawSlab = (ox) => {
+      cpctx.beginPath();
+      cpctx.moveTo(sx + ox + 1.6, 256);
+      cpctx.lineTo(sx + ox + 1.6 + tilt, 0);
+      cpctx.lineTo(sx + ox + sw - 1.6 + tilt, 0);
+      cpctx.lineTo(sx + ox + sw - 1.6, 256);
+      cpctx.closePath();
+      cpctx.fillStyle = `rgb(${tone + warm},${tone + Math.floor(warm * 0.6)},${tone - 4})`;
+      cpctx.fill();
+      // Pale lichen highlight band along ridge/edges
+      cpctx.fillStyle = `rgba(196,202,182,${0.26 + rng() * 0.25})`;
+      cpctx.fillRect(sx + ox + tilt + 1.8, 0, Math.max(2, sw - 5), 42 + rng() * 55);
+      // Darker base shadow
+      cpctx.fillStyle = 'rgba(20,22,18,0.34)';
+      cpctx.fillRect(sx + ox + 1.5, 210, sw - 3, 46);
+      cpbctx.beginPath();
+      cpbctx.moveTo(sx + ox + 2, 256);
+      cpbctx.lineTo(sx + ox + 2 + tilt, 0);
+      cpbctx.lineTo(sx + ox + sw - 2 + tilt, 0);
+      cpbctx.lineTo(sx + ox + sw - 2, 256);
+      cpbctx.closePath();
+      const bv = Math.round(148 + rng() * 92);
+      cpbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      cpbctx.fill();
+    };
+    drawSlab(0);
+    if (sx < 0) drawSlab(512);
+    if (sx + sw + tilt > 512) drawSlab(-512);
+    sx += sw;
+  }
+  const c26WallCoping = {
+    map: configureRepeat(new THREE.CanvasTexture(cpc), true),
+    bumpMap: configureRepeat(new THREE.CanvasTexture(cpb), false),
+  };
+
+  // 5. Corrugated/ribbed grey slate-cement roof for the covered wooden gate (porchete)
+  const grc = makeCanvas(256, 256);
+  const grctx = grc.getContext('2d');
+  grctx.fillStyle = '#5c5b57';
+  grctx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 24) {
+    const g = grctx.createLinearGradient(x, 0, x + 24, 0);
+    g.addColorStop(0.0, '#3e3d3a');
+    g.addColorStop(0.32, '#8b8880');
+    g.addColorStop(0.65, '#66645e');
+    g.addColorStop(1.0, '#373632');
+    grctx.fillStyle = g;
+    grctx.fillRect(x, 0, 24, 256);
+  }
+  for (let i = 0; i < 60; i++) {
+    grctx.fillStyle = `rgba(148,152,118,${0.08 + rng() * 0.14})`;
+    grctx.fillRect(rng() * 256, rng() * 256, 8 + rng() * 14, 6 + rng() * 12);
+  }
+  const c26GateRoofTex = configureRepeat(new THREE.CanvasTexture(grc), true);
+
+  // 6. Carved honey-wood plaque "La Cabañera"
+  const p1c = makeCanvas(256, 256);
+  const p1ctx = p1c.getContext('2d');
+  p1ctx.fillStyle = '#c99b59';
+  p1ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 6) {
+    p1ctx.fillStyle = rng() > 0.5 ? 'rgba(130,86,38,0.14)' : 'rgba(235,198,136,0.12)';
+    p1ctx.fillRect(0, y, 256, 4);
+  }
+  p1ctx.strokeStyle = '#5c381c';
+  p1ctx.lineWidth = 10;
+  p1ctx.strokeRect(12, 12, 232, 232);
+  p1ctx.fillStyle = '#3d2410';
+  p1ctx.font = 'italic bold 40px Georgia, serif';
+  p1ctx.textAlign = 'center';
+  p1ctx.textBaseline = 'middle';
+  p1ctx.fillText('La', 128, 92);
+  p1ctx.font = 'italic bold 36px Georgia, serif';
+  p1ctx.fillText('Cabañera', 128, 146);
+  p1ctx.fillStyle = '#734420';
+  p1ctx.beginPath();
+  p1ctx.arc(128, 198, 8, 0, Math.PI * 2);
+  p1ctx.fill();
+  const c26PlaqueCabaneraTex = new THREE.CanvasTexture(p1c);
+  c26PlaqueCabaneraTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 7. Wide horizontal carved wooden plaque (right side of upper wall)
+  const p2c = makeCanvas(512, 256);
+  const p2ctx = p2c.getContext('2d');
+  p2ctx.fillStyle = '#bf8e52';
+  p2ctx.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 6; i++) {
+    const py = i * 42.6;
+    const t = 0.9 + rng() * 0.2;
+    p2ctx.fillStyle = `rgb(${Math.round(191 * t)},${Math.round(142 * t)},${Math.round(82 * t)})`;
+    p2ctx.fillRect(0, py, 512, 41);
+    p2ctx.fillStyle = 'rgba(72,42,18,0.34)';
+    p2ctx.fillRect(0, py + 41, 512, 1.6);
+  }
+  p2ctx.strokeStyle = '#5c381c';
+  p2ctx.lineWidth = 10;
+  p2ctx.strokeRect(14, 14, 484, 228);
+  // Subtle carved rustic line motifs suggesting carved text
+  p2ctx.fillStyle = 'rgba(66,38,16,0.65)';
+  for (const [ry, rw] of [[72, 310], [116, 370], [158, 280], [192, 180]]) {
+    p2ctx.fillRect((512 - rw) * 0.5, ry, rw, 9);
+  }
+  const c26PlaqueWideTex = new THREE.CanvasTexture(p2c);
+  c26PlaqueWideTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 8. Small lower-left honey-wood motif plaque
+  const p3c = makeCanvas(256, 192);
+  const p3ctx = p3c.getContext('2d');
+  p3ctx.fillStyle = '#c49354';
+  p3ctx.fillRect(0, 0, 256, 192);
+  p3ctx.strokeStyle = '#59361a';
+  p3ctx.lineWidth = 9;
+  p3ctx.strokeRect(10, 10, 236, 172);
+  p3ctx.fillStyle = '#472a14';
+  p3ctx.beginPath();
+  p3ctx.moveTo(46, 134);
+  p3ctx.lineTo(128, 52);
+  p3ctx.lineTo(210, 134);
+  p3ctx.closePath();
+  p3ctx.stroke();
+  p3ctx.fillStyle = 'rgba(64,38,16,0.72)';
+  p3ctx.fillRect(74, 136, 108, 12);
+  const c26PlaqueSmallTex = new THREE.CanvasTexture(p3c);
+  c26PlaqueSmallTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 9. Warm medium-dark brown horizontal plank cabin wood (East shed)
+  const swc = makeCanvas(256, 256);
+  const swctx = swc.getContext('2d');
+  swctx.fillStyle = '#6c4d35';
+  swctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 12; i++) {
+    const py = i * (256 / 12);
+    const t = 0.88 + rng() * 0.24;
+    swctx.fillStyle = `rgb(${Math.round(108 * t)},${Math.round(77 * t)},${Math.round(53 * t)})`;
+    swctx.fillRect(0, py + 1, 256, 256 / 12 - 2.5);
+    swctx.fillStyle = 'rgba(32,20,12,0.5)';
+    swctx.fillRect(0, py + 256 / 12 - 1.5, 256, 1.5);
+  }
+  const c26ShedWoodTex = configureRepeat(new THREE.CanvasTexture(swc), true);
+
+  // 10. Pale weathered concrete/gravel road apron in front of C-26
+  const rac = makeCanvas(sz, sz);
+  const ractx = rac.getContext('2d');
+  ractx.fillStyle = '#a6a39a';
+  ractx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 36; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const r = 45 + rng() * 90;
+    const g = ractx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(188,184,174,0.14)' : 'rgba(116,114,106,0.14)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ractx.fillStyle = g;
+    ractx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 5000; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const a = 0.04 + rng() * 0.08;
+    ractx.fillStyle = rng() > 0.5 ? `rgba(225,222,212,${a})` : `rgba(68,66,60,${a})`;
+    ractx.fillRect(gx, gy, 2.2, 2.2);
+  }
+  const c26RoadApronTex = configureRepeat(new THREE.CanvasTexture(rac), true);
+
+  // 11. Slotted dark iron drainage trench grate
+  const dgc = makeCanvas(256, 64);
+  const dgctx = dgc.getContext('2d');
+  dgctx.fillStyle = '#383b3e';
+  dgctx.fillRect(0, 0, 256, 64);
+  dgctx.fillStyle = '#141618';
+  for (let x = 8; x < 248; x += 14) {
+    dgctx.fillRect(x, 8, 7, 48);
+  }
+  dgctx.strokeStyle = '#5c6064';
+  dgctx.lineWidth = 4;
+  dgctx.strokeRect(2, 2, 252, 60);
+  const c26DrainGrateTex = configureRepeat(new THREE.CanvasTexture(dgc), true);
+
+  // 12. Soft white-pink spring blossom foliage texture
+  const bfc = makeCanvas(256, 256);
+  const bfctx = bfc.getContext('2d');
+  bfctx.fillStyle = '#dfd9cf';
+  bfctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 240; i++) {
+    const bx = rng() * 256;
+    const by = rng() * 256;
+    const br = 4 + rng() * 11;
+    const roll = rng();
+    bfctx.fillStyle =
+      roll > 0.72
+        ? 'rgba(138,158,108,0.45)'
+        : roll > 0.35
+          ? 'rgba(248,244,238,0.75)'
+          : 'rgba(240,214,218,0.65)';
+    bfctx.beginPath();
+    bfctx.arc(bx, by, br, 0, Math.PI * 2);
+    bfctx.fill();
+  }
+  const c26BlossomTex = configureRepeat(new THREE.CanvasTexture(bfc), true);
+
+  return {
+    c26BlueGreyStone,
+    c26TileRoof,
+    c26WallStone,
+    c26WallCoping,
+    c26GateRoof: new THREE.MeshStandardMaterial({
+      map: c26GateRoofTex,
+      roughness: 0.9,
+      metalness: 0.06,
+      side: THREE.DoubleSide,
+    }),
+    c26PlaqueCabanera: new THREE.MeshStandardMaterial({
+      map: c26PlaqueCabaneraTex,
+      roughness: 0.74,
+      metalness: 0.02,
+    }),
+    c26PlaqueWide: new THREE.MeshStandardMaterial({
+      map: c26PlaqueWideTex,
+      roughness: 0.76,
+      metalness: 0.02,
+    }),
+    c26PlaqueSmall: new THREE.MeshStandardMaterial({
+      map: c26PlaqueSmallTex,
+      roughness: 0.76,
+      metalness: 0.02,
+    }),
+    c26ShedWood: new THREE.MeshStandardMaterial({
+      map: c26ShedWoodTex,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c26TimberLintel: new THREE.MeshStandardMaterial({
+      color: 0x4d3626,
+      roughness: 0.88,
+      metalness: 0.02,
+    }),
+    c26RoadApron: new THREE.MeshStandardMaterial({
+      map: c26RoadApronTex,
+      roughness: 0.95,
+      metalness: 0.01,
+    }),
+    c26DrainGrate: new THREE.MeshStandardMaterial({
+      map: c26DrainGrateTex,
+      roughness: 0.65,
+      metalness: 0.55,
+    }),
+    c26BlossomFoliage: new THREE.MeshStandardMaterial({
+      map: c26BlossomTex,
+      color: 0xede9e1,
+      roughness: 0.92,
+      metalness: 0.0,
     }),
   };
 }
