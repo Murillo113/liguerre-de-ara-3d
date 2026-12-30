@@ -26,6 +26,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-20` | C/ Única, nº 17 | Modelada en 3D (revoco blanco-crema, zócalo gris, terraza elevada Sur con barandilla metálica, persiana beige, canecillos, chimenea metálica, antena TV, ventanas profundas, farol Norte, portón en arco, árbol SE y empedrado de plaza) | [`src/houses/c20.js`](src/houses/c20.js) |
 | `C-23` | C/ Única, nº 10 (*Borda Diego*) | Modelada en 3D (garaje de piedra gris-ocre con cartel colgante, escalera exterior transitable de revoco crema, porche cubierto, ala de piedra dorada con chimenea, cancela de forja y jardín con pérgola) | [`src/houses/c23.js`](src/houses/c23.js) |
 | `C-24` | Casa Rural / Local (C/ Única, nº 15) | Modelada en 3D (mampostería rústica, cubierta unificada, escalera exterior transitable de piedra y portada acristalada) | [`src/houses/c24.js`](src/houses/c24.js) |
+| `C-25` | C/ Única, nº 10B | Modelada en 3D (hastial Este encalado con balcón de forja sobre ménsulas y pináculo, fachada Sur de piedra con mortero ocre, 4 huecos remetidos, antena UHF y tubo inoxidable) | [`src/houses/c25.js`](src/houses/c25.js) |
 | `C-26` | Casa en Afueras (*La Cabañera*) | Modelada en 3D (piedra gris-azulada, tejado con gran voladizo Este, balconera de forja, carteles de madera, porchete, pérgola, camino amurallado a ambos lados y crucero hacia la iglesia) | [`src/houses/c26.js`](src/houses/c26.js) |
 | `C-27` | Iglesia de la Asunción | Modelada en 3D (torre campanario de 3 cuerpos con chapitel de losa y campanas, pórtico abovedado encalado, sacristía, contrafuertes y murete) | [`src/houses/c27.js`](src/houses/c27.js) |
 | `C-32` | Borda / Nave (C/ Única, nº 4A) | Modelada en 3D (mampostería gris-beige, hastial Norte a dos aguas con 6 huecos, balcón de forja, persianas marrones, chimenea *espantabrujas*, muro lateral y borda trasera) | [`src/houses/c32.js`](src/houses/c32.js) |
@@ -73,6 +74,7 @@ src/
     c20.js         # Casa C-20 (C/ Única, nº 17)
     c23.js         # Casa C-23 (C/ Única, nº 10 — Borda Diego)
     c24.js         # Casa C-24 (C/ Única, nº 15)
+    c25.js         # Casa C-25 (C/ Única, nº 10B)
     c26.js         # Casa C-26 (La Cabañera y muro hasta la iglesia)
     c27.js         # Iglesia de la Asunción (C-27)
     c32.js         # Borda / Casa C-32 (C/ Única, nº 4A)

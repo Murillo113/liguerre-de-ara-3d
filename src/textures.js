@@ -374,6 +374,7 @@ export function createMaterialLibrary() {
     ...createC23Materials(),
     ...createC16Materials(),
     ...createC32Materials(),
+    ...createC25Materials(),
   };
 }
 
@@ -7300,6 +7301,243 @@ function createC32Materials() {
     c32VergeTile: new THREE.MeshStandardMaterial({
       color: 0x91775f,
       roughness: 0.84,
+      metalness: 0.02,
+    }),
+  };
+}
+
+/**
+ * Generates procedural materials for Casa C-25 (C/ Única, nº 10B):
+ * warm chalky whitewashed stone gable, Sobrarbe rubble masonry heavily smeared with
+ * weathered ochre-olive lime mortar, cool grey-brown ribbed wave roof tiles,
+ * weathered cut limestone (balcony slab, corbels, sills, finial), and dark door wood.
+ */
+function createC25Materials() {
+  const rng = mulberry32(251894);
+  const sz = 512;
+
+  // 1. Crisp warm whitewash painted over rough horizontal Pyrenean stone courses
+  const wc = makeCanvas(sz, sz);
+  const wb = makeCanvas(sz, sz);
+  const wctx = wc.getContext('2d');
+  const wbctx = wb.getContext('2d');
+  wctx.fillStyle = '#eae5da';
+  wctx.fillRect(0, 0, sz, sz);
+  wbctx.fillStyle = '#787878';
+  wbctx.fillRect(0, 0, sz, sz);
+  const wRows = 14;
+  for (let r = 0; r < wRows; r++) {
+    const ry = (r / wRows) * sz;
+    const rh = sz / wRows;
+    let rx = -rng() * 48;
+    while (rx < sz + 40) {
+      const rw = 44 + rng() * 88;
+      const sh = 0.94 + rng() * 0.10;
+      const cr = Math.min(255, Math.round(234 * sh));
+      const cg = Math.min(255, Math.round(229 * sh));
+      const cb = Math.min(255, Math.round(218 * sh));
+      // Subtle recessed mortar shadow around stone course
+      wctx.fillStyle = 'rgba(176, 170, 158, 0.34)';
+      wctx.fillRect(rx, ry, rw, rh);
+      wctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+      wctx.fillRect(rx + 2, ry + 2 + rng() * 1.5, rw - 5, rh - 5 - rng() * 1.5);
+      const bv = Math.round(138 + rng() * 48);
+      wbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      wbctx.fillRect(rx + 2, ry + 2, rw - 5, rh - 5);
+      rx += rw;
+    }
+  }
+  for (let i = 0; i < 45; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const rad = 24 + rng() * 64;
+    const g = wctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(246, 242, 234, 0.16)' : 'rgba(172, 164, 148, 0.13)');
+    g.addColorStop(1, 'rgba(234, 229, 218, 0)');
+    wctx.fillStyle = g;
+    wctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 4500; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const gs = 1 + rng() * 1.7;
+    const a = 0.04 + rng() * 0.06;
+    wctx.fillStyle = rng() > 0.5 ? `rgba(250,247,240,${a})` : `rgba(130,122,110,${a})`;
+    wctx.fillRect(gx, gy, gs, gs);
+  }
+  const c25WhiteMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+  const c25WhiteBump = configureRepeat(new THREE.CanvasTexture(wb), false);
+
+  // 2. Aged Sobrarbe irregular rubble heavily smeared with weathered sandy-ochre/olive lime mortar
+  const rc = makeCanvas(sz, sz);
+  const rb = makeCanvas(sz, sz);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#928868';
+  rctx.fillRect(0, 0, sz, sz);
+  rbctx.fillStyle = '#626262';
+  rbctx.fillRect(0, 0, sz, sz);
+  const rubPal = [
+    [110, 109, 104], // #6e6d68
+    [132, 123, 105], // #847b69
+    [92, 94, 92],    // #5c5e5c
+    [122, 114, 96],
+  ];
+  const rRows = 16;
+  for (let r = 0; r < rRows; r++) {
+    const ry = (r / rRows) * sz;
+    const rh = sz / rRows;
+    let rx = -rng() * 52;
+    while (rx < sz + 52) {
+      const rw = 26 + rng() * 68;
+      const sh = 0.85 + rng() * 0.28;
+      const col = rubPal[Math.floor(rng() * rubPal.length)];
+      const cr = Math.min(255, Math.round(col[0] * sh));
+      const cg = Math.min(255, Math.round(col[1] * sh));
+      const cb = Math.min(255, Math.round(col[2] * sh));
+      const inset = 3 + rng() * 4;
+      rctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+      rctx.beginPath();
+      rctx.roundRect(rx + inset, ry + inset * 0.8, rw - inset * 2, rh - inset * 1.6, 5);
+      rctx.fill();
+      const bv = Math.round(145 + rng() * 62);
+      rbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      rbctx.beginPath();
+      rbctx.roundRect(rx + inset, ry + inset * 0.8, rw - inset * 2, rh - inset * 1.6, 5);
+      rbctx.fill();
+      rx += rw;
+    }
+  }
+  // Broad smeared ochre/olive-beige lime mortar patches matching image_3.png
+  for (let i = 0; i < 68; i++) {
+    const cx = rng() * sz;
+    const cy = rng() * sz;
+    const rad = 28 + rng() * 82;
+    const g = rctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    const tone = rng();
+    if (tone > 0.45) {
+      g.addColorStop(0, `rgba(156, 145, 109, ${0.42 + rng() * 0.24})`); // #9c916d
+      g.addColorStop(1, 'rgba(156, 145, 109, 0)');
+    } else if (tone > 0.16) {
+      g.addColorStop(0, `rgba(141, 133, 99, ${0.38 + rng() * 0.24})`); // #8d8563
+      g.addColorStop(1, 'rgba(141, 133, 99, 0)');
+    } else {
+      g.addColorStop(0, `rgba(92, 90, 74, ${0.28 + rng() * 0.20})`);
+      g.addColorStop(1, 'rgba(92, 90, 74, 0)');
+    }
+    rctx.fillStyle = g;
+    rctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 7500; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const gs = 1 + rng() * 2.0;
+    const a = 0.05 + rng() * 0.09;
+    rctx.fillStyle = rng() > 0.5 ? `rgba(210,198,166,${a})` : `rgba(58,56,48,${a})`;
+    rctx.fillRect(gx, gy, gs, gs);
+    const bv = rng() > 0.5 ? 148 + Math.floor(rng() * 36) : 84 + Math.floor(rng() * 32);
+    rbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    rbctx.fillRect(gx, gy, gs, gs);
+  }
+  const c25RubbleMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c25RubbleBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 3. Weathered cool grey-brown ribbed concrete/ceramic wave roof tiles
+  const tc = makeCanvas(sz, sz);
+  const tb = makeCanvas(sz, sz);
+  const tctx = tc.getContext('2d');
+  const tbctx = tb.getContext('2d');
+  tctx.fillStyle = '#767068';
+  tctx.fillRect(0, 0, sz, sz);
+  tbctx.fillStyle = '#808080';
+  tbctx.fillRect(0, 0, sz, sz);
+  const tileCols = 16;
+  const tileRows = 10;
+  const cw = sz / tileCols;
+  const rh = sz / tileRows;
+  for (let c = 0; c < tileCols; c++) {
+    const x0 = c * cw;
+    const vg = tctx.createLinearGradient(x0, 0, x0 + cw, 0);
+    vg.addColorStop(0.0, '#5a554e');
+    vg.addColorStop(0.28, '#847b70');
+    vg.addColorStop(0.55, '#767068');
+    vg.addColorStop(0.82, '#656058');
+    vg.addColorStop(1.0, '#4f4a44');
+    tctx.fillStyle = vg;
+    tctx.fillRect(x0, 0, cw + 0.5, sz);
+    const bg = tbctx.createLinearGradient(x0, 0, x0 + cw, 0);
+    bg.addColorStop(0.0, '#383838');
+    bg.addColorStop(0.32, '#d8d8d8');
+    bg.addColorStop(0.75, '#707070');
+    bg.addColorStop(1.0, '#2e2e2e');
+    tbctx.fillStyle = bg;
+    tbctx.fillRect(x0, 0, cw + 0.5, sz);
+  }
+  for (let r = 0; r < tileRows; r++) {
+    const y0 = r * rh;
+    tctx.fillStyle = 'rgba(34, 30, 26, 0.36)';
+    tctx.fillRect(0, y0, sz, 4);
+    tctx.fillStyle = 'rgba(186, 178, 166, 0.14)';
+    tctx.fillRect(0, y0 + 4, sz, 3);
+    tbctx.fillStyle = 'rgba(30, 30, 30, 0.65)';
+    tbctx.fillRect(0, y0, sz, 4);
+  }
+  for (let i = 0; i < 4200; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const gs = 1 + rng() * 2.2;
+    tctx.fillStyle = rng() > 0.5 ? 'rgba(200,192,178,0.08)' : 'rgba(42,38,34,0.10)';
+    tctx.fillRect(gx, gy, gs, gs);
+  }
+  const c25RoofMap = configureRepeat(new THREE.CanvasTexture(tc), true);
+  const c25RoofBump = configureRepeat(new THREE.CanvasTexture(tb), false);
+
+  // 4. Weathered cut limestone for balcony slab, corbels, sills, lintels & finial
+  const lc = makeCanvas(256, 256);
+  const lb = makeCanvas(256, 256);
+  const lctx = lc.getContext('2d');
+  const lbctx = lb.getContext('2d');
+  lctx.fillStyle = '#b8b2a4';
+  lctx.fillRect(0, 0, 256, 256);
+  lbctx.fillStyle = '#808080';
+  lbctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 36; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const rad = 16 + rng() * 42;
+    const g = lctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(208, 202, 190, 0.16)' : 'rgba(116, 110, 98, 0.16)');
+    g.addColorStop(1, 'rgba(184, 178, 164, 0)');
+    lctx.fillStyle = g;
+    lctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 2400; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    const gs = 1 + rng() * 1.6;
+    lctx.fillStyle = rng() > 0.5 ? 'rgba(224,218,206,0.08)' : 'rgba(84,78,70,0.09)';
+    lctx.fillRect(gx, gy, gs, gs);
+    const bv = rng() > 0.5 ? 142 + Math.floor(rng() * 32) : 92 + Math.floor(rng() * 32);
+    lbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    lbctx.fillRect(gx, gy, gs, gs);
+  }
+  const c25CutMap = configureRepeat(new THREE.CanvasTexture(lc), true);
+  const c25CutBump = configureRepeat(new THREE.CanvasTexture(lb), false);
+
+  return {
+    c25WhitewashStone: { map: c25WhiteMap, bumpMap: c25WhiteBump },
+    c25RubbleMortar: { map: c25RubbleMap, bumpMap: c25RubbleBump },
+    c25RoofTile: { map: c25RoofMap, bumpMap: c25RoofBump },
+    c25CutStone: new THREE.MeshStandardMaterial({
+      map: c25CutMap,
+      bumpMap: c25CutBump,
+      bumpScale: 0.04,
+      roughness: 0.90,
+      metalness: 0.02,
+    }),
+    c25DoorWood: new THREE.MeshStandardMaterial({
+      color: 0x4b3828,
+      roughness: 0.85,
       metalness: 0.02,
     }),
   };

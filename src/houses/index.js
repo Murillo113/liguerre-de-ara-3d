@@ -15,6 +15,7 @@ import { buildHouseC17 } from './c17.js';
 import { buildHouseC20 } from './c20.js';
 import { buildHouseC23 } from './c23.js';
 import { buildHouseC24 } from './c24.js';
+import { buildHouseC25 } from './c25.js';
 import { buildHouseC26 } from './c26.js';
 import { buildHouseC27 } from './c27.js';
 import { buildHouseC32 } from './c32.js';
@@ -42,6 +43,7 @@ const CUSTOM_HOUSES = {
   'C-20': buildHouseC20,
   'C-23': buildHouseC23,
   'C-24': buildHouseC24,
+  'C-25': buildHouseC25,
   'C-26': buildHouseC26,
   'C-27': buildHouseC27,
   'C-32': buildHouseC32,
