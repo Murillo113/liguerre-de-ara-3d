@@ -246,7 +246,11 @@ async function init() {
   const terrain = await createTerrain(scene, materials);
 
   ui.setProgress(68, 'Cargando huellas reales del Catastro…');
-  const villageData = await fetch('./data/village.json').then((r) => r.json());
+  const villageUrl =
+    typeof __VILLAGE_DATA_HASH__ !== 'undefined'
+      ? `./data/village.json?v=${__VILLAGE_DATA_HASH__}`
+      : './data/village.json';
+  const villageData = await fetch(villageUrl, { cache: 'no-cache' }).then((r) => r.json());
 
   ui.setProgress(82, 'Levantando casas tradicionales e Iglesia de la Asunción…');
   buildingsApi = buildVillageBuildings(scene, villageData, terrain.getElevation, materials);
