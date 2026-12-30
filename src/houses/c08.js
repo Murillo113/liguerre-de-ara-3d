@@ -9,6 +9,17 @@ import {
   addUnifiedGableRoof,
 } from './helpers.js';
 
+function makeWalkQuad(ring, heightAt) {
+  return {
+    ring,
+    minX: Math.min(...ring.map((p) => p[0])),
+    maxX: Math.max(...ring.map((p) => p[0])),
+    minZ: Math.min(...ring.map((p) => p[1])),
+    maxZ: Math.max(...ring.map((p) => p[1])),
+    heightAt,
+  };
+}
+
 /**
  * Adds a double-sided quad wall between pA and pB spanning [yA0..yA1] and [yB0..yB1]
  * with meter-scaled UVs.
@@ -328,6 +339,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
   let mainFacadeInfo = null;
   let buildingMaxY = -Infinity;
   const lanternRefs = [];
+  const walkSurfaces = [];
 
   const part1 = b.parts.find((p) => p.id.endsWith('_part1')) || b.parts[0];
   const part2 = b.parts.find((p) => p.id.endsWith('_part2'));
@@ -698,7 +710,6 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
   // 2. TWO-PART part1: STONE/YELLOW ANNEX + COBERTIZO (1A) & PLAZA BARN (1B)
   // =========================================================================
   if (part1) {
-    registerCollisionPoly(collisionPolys, b.id, part1);
     const minG1 = Math.min(...part1.exterior.map(([x, z]) => getElevation(x, z)));
     const base1 = minG1 - 3.6;
 
@@ -1104,7 +1115,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       const ox = bnNx * (wallD * 0.5);
       const oz = bnNz * (wallD * 0.5);
       addWallQuadRange(group, [wpA[0] + ox, wpA[1] + oz], [wpB[0] + ox, wpB[1] + oz], base1, base1, y0, y1, darkRubbleStoneMat, 2.8, 2.4);
-      addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpA[0] - ox, wpA[1] - oz], base1, base1, y0, y1, darkRubbleStoneMat, 2.8, 2.4);
+      addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpA[0] - ox, wpA[1] - oz], base1, base1, y1, y0, darkRubbleStoneMat, 2.8, 2.4);
       // Solid stone top face closing the parapet wall
       addRoofQuad(
         group,
@@ -1140,33 +1151,50 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       bnDec.add(chGrp);
     }
 
-    // Weathered wooden barrier pole spanning horizontally across top of stairs (matching image.png)
-    const barA = bnPlacer.placeOnFacade(0.03, 13.38, 1.98).position;
-    const barB = bnPlacer.placeOnFacade(0.08, 13.48, 0.04).position;
-    const barVec = new THREE.Vector3(barB.x - barA.x, barB.y - barA.y, barB.z - barA.z);
-    const barMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.042, barVec.length(), 10),
-      materials.c08PortalWood
-    );
-    barMesh.position.set((barA.x + barB.x) * 0.5, (barA.y + barB.y) * 0.5, (barA.z + barB.z) * 0.5);
-    barMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), barVec.clone().normalize());
-    barMesh.castShadow = true;
-    group.add(barMesh);
-
-    // Collision polygon covering full-width exterior stone staircase (depthOut 0..2.15 m)
-    const stS0 = bnPlacer.placeOnFacade(0.00, 0, 0).position;
-    const stS1 = bnPlacer.placeOnFacade(1.02, 0, 0).position;
-    const stS2 = bnPlacer.placeOnFacade(1.02, 0, 2.15).position;
-    const stS3 = bnPlacer.placeOnFacade(0.00, 0, 2.15).position;
+    // Split collision polygons keeping the stairs and covered porch landing walkable up to the wooden door
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [aWmid, aNW, aNE, aEastMid, aSE],
+      holes: [],
+    });
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: barnPoly,
+      holes: [],
+    });
+    const pC0 = bnPlacer.placeOnFacade(0.00, 0, 1.98).position;
+    const pC1 = bnPlacer.placeOnFacade(0.84, 0, 1.98).position;
+    const pC2 = bnPlacer.placeOnFacade(0.84, 0, 2.15).position;
+    const pC3 = bnPlacer.placeOnFacade(0.00, 0, 2.15).position;
     registerCollisionPoly(collisionPolys, b.id, {
       exterior: [
-        [stS0.x, stS0.z],
-        [stS1.x, stS1.z],
-        [stS2.x, stS2.z],
-        [stS3.x, stS3.z],
+        [pC0.x, pC0.z],
+        [pC1.x, pC1.z],
+        [pC2.x, pC2.z],
+        [pC3.x, pC3.z],
       ],
       holes: [],
     });
+    const stTx = (bN2[0] - bN1[0]) / bnLen;
+    const stTz = (bN2[1] - bN1[1]) / bnLen;
+    const stPt = (u, d) => [aSW[0] + u * stTx + d * bnNx, aSW[1] + u * stTz + d * bnNz];
+    registerCollisionPoly(collisionPolys, b.id, {
+      exterior: [stPt(2.65, 0.0), stPt(3.50, 0.0), stPt(3.50, 2.05), stPt(2.65, 2.05)],
+      holes: [],
+    });
+
+    // Walkable ramp covering street approach, 9 stone steps, and top landing up to the wooden door
+    const uTop = -0.24 * bnLen;
+    const uBot = -1.04 * bnLen;
+    walkSurfaces.push(
+      makeWalkQuad(
+        [stPt(-bnLen - 0.35, -0.05), stPt(2.65, -0.05), stPt(2.65, 1.95), stPt(-bnLen - 0.35, 1.95)],
+        (wx, wz) => {
+          const u = (wx - aSW[0]) * stTx + (wz - aSW[1]) * stTz;
+          if (u >= uTop) return yLanding;
+          const frac = Math.max(0, Math.min(1, (u - uBot) / (uTop - uBot)));
+          return gBot + frac * (yLanding - gBot);
+        }
+      )
+    );
 
     group.add(bnDec);
     registerFace(`${part1.id}_barn_n`, bN1, bN2, base1, yStoneBarnEave, bnDec, false, 'Pajar de piedra y escalera · 4,4 m');
@@ -1216,12 +1244,6 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     const e5Placer = createFacadePlacer(e5S, e5N, e5nx, e5nz, getElevation);
     const e5Dec = new THREE.Group();
     e5Dec.userData = { buildingId: b.id, wallKey: `${part1.id}_plaza_w`, isFacadeDetail: true, isMainDetail: false };
-
-    // Alpha-feathered weathered lime mortar wash patch in the middle of the rubble gable
-    const mwH = e5Placer.placeOnFacade(0.45, 14.35, 0.02);
-    const mwPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.5), materials.c08PlazaMortarWash);
-    mwH.add(mwPlane);
-    e5Dec.add(mwH);
 
     // Top gable vertical dark ventilation slit
     const ventH = e5Placer.placeOnFacade(0.42, 18.75, 0.02);
@@ -1409,6 +1431,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     mainFacade: mainFacadeInfo,
     buildingMaxY,
     lanternRefs,
+    walkSurfaces,
     customFocus: {
       x: 24.5,
       z: -15.5,

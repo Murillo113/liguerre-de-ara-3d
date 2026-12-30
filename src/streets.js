@@ -806,15 +806,15 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // =========================================================================
   const plazaMat = materials.villageStonePlaza;
 
-  // Plaza Central (between C-02 SE, C-01 North, C-03 North & C-08 West)
+  // Plaza Central (between C-02 SE, C-01 North, C-03 North, C-08 West & C-04 West)
   group.add(
     buildCoonsTerrainSheet(
-      [[-4.5, -2.5], [15.5, -3.5]],
-      [[-6.0, 9.8], [17.0, 8.2]],
+      [[-4.5, -2.5], [19.8, -3.6]],
+      [[-6.0, 9.8], [19.0, 10.6]],
       [[-4.5, -2.5], [-6.0, 9.8]],
-      [[15.5, -3.5], [17.0, 8.2]],
-      12,
-      8,
+      [[19.8, -3.6], [19.0, 10.6]],
+      14,
+      10,
       0.054,
       getElevation,
       plazaMat,
@@ -832,6 +832,22 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
       10,
       8,
       0.054,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Plaza Central NE Corner (fills stone paving right up to C-08 stairs, stone lateral & barn door)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[14.0, -9.6], [25.6, -7.8]],
+      [[14.2, -2.4], [24.6, -2.2]],
+      [[14.0, -9.6], [14.2, -2.4]],
+      [[25.6, -7.8], [24.6, -2.2]],
+      10,
+      8,
+      0.048,
       getElevation,
       plazaMat,
       3.8
