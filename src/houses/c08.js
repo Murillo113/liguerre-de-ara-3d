@@ -709,10 +709,10 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     const aEastMid = [27.93, -6.78];
     const aSE = [27.16, -3.64];
     const lerp2 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    const aWmid = lerp2(aNW, aSW, 0.59);   // [23.67, -4.46] — 3.10 m south of aNW
-    const aEmid = lerp2(aEastMid, aSE, 0.59); // [27.48, -4.93]
-    const aWridge = lerp2(aNW, aSW, 0.42); // [23.88, -5.33] — 2.20 m south of aNW
-    const aEridge = lerp2(aEastMid, aSE, 0.42); // [27.61, -5.46]
+    const aWmid = lerp2(aNW, aSW, 0.59);    // [23.668, -4.461] — 3.10 m south of aNW
+    const aEmid = aSE;                      // [27.16, -3.64] — parallel to e6
+    const aWridge = lerp2(aNW, aSW, 0.42);  // [23.88, -5.33] — 2.20 m south of aNW
+    const aEridge = lerp2(aEastMid, aSE, 0.71);
     const yAnnexStoneTop = 12.50;
     const yAnnexRidge = 16.45;
     const yAnnexSouthEave = 15.80;
@@ -812,14 +812,16 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     addBox(wOp, 0.10, 0.36, 0.10, materials.c08CorbelStone, 0.23, 0, 0.04, true);
     wDec.add(wOp);
     // Vertical grey metal downspout at right edge (s=0.96) draining the cobertizo gutter (zero cables)
+    const yCobEave = 15.22;
+    const yCobRidge = 16.05;
     const wDsG = wPlacer.groundAtS(0.96);
-    const wDsH = 15.32 - wDsG;
+    const wDsH = yCobEave - wDsG;
     const wDs = wPlacer.placeOnFacade(0.96, wDsG + wDsH * 0.5, 0.09);
     const wPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, wDsH, 10), materials.c08DownspoutGrey);
     wPipe.castShadow = true;
     wDs.add(wPipe);
-    const wElb = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 0.34), materials.c08DownspoutGrey);
-    wElb.position.set(0, wDsH * 0.5 - 0.04, 0.17);
+    const wElb = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 0.36), materials.c08DownspoutGrey);
+    wElb.position.set(0, wDsH * 0.5 - 0.04, 0.18);
     wDs.add(wElb);
     for (const fy of [-0.30, 0.0, 0.30]) {
       const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.05, 10), materials.iron);
@@ -830,7 +832,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     group.add(wDec);
     registerFace(`${part1.id}_annex_w`, aWmid, aNW, wDsG - 0.15, yAnnexRidge, wDec, false, 'Lateral piedra anexo · 3,1 m');
 
-    // Asymmetric gable clay-tile roof over Block 1A-North + overhanging West timber gable soffit
+    // Asymmetric gable clay-tile roof over Block 1A-North (E-W ridge) + overhanging West timber gable soffit
     const ovN = [anNx * 0.42, anNz * 0.42];
     const ovW = [wNx * 0.36, wNz * 0.36];
     const rNW = [aNW[0] + ovN[0] + ovW[0], yAnnexEave - 0.14, aNW[1] + ovN[1] + ovW[1]];
@@ -875,19 +877,15 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     );
     group.add(skGrp);
 
-    // --- 2A-SOUTH: COVERED COBERTIZO PORCH & ELEVATED WOODEN DOOR (matching image.png right side) ---
-    const pBackN = [25.08, -4.55];
-    const pBackS = [24.57, -2.82];
-    // Recessed back stone wall + side closing walls (front aSW -> aWmid stays completely open above yLanding)
-    addWallQuadRange(group, pBackS, pBackN, base1, base1, 15.85, 15.85, darkRubbleStoneMat, 3.2, 3.0);
-    addWallQuadRange(group, aWmid, pBackN, base1, base1, 15.85, 15.85, darkRubbleStoneMat, 3.2, 3.0);
-    addWallQuadRange(group, aSW, pBackS, base1, base1, 15.85, 15.85, darkRubbleStoneMat, 3.2, 3.0);
-    // Solid stone platform floor inside the cobertizo connecting smoothly to the stair landing
+    // --- 2A-SOUTH: OPEN COVERED COBERTIZO (NO BACK WALL; DOOR ON RIGHT WALL; PERPENDICULAR N-S GABLE ROOF) ---
+    const bNE = [27.88, -1.44];
+    const platEndS = [26.80, -1.65];
+    // Open stone landing floor connecting smoothly to the stairs (everything above yLanding stays OPEN to part3/part2)
     const platShape = new THREE.Shape();
     platShape.moveTo(aSW[0], -aSW[1]);
     platShape.lineTo(aWmid[0], -aWmid[1]);
-    platShape.lineTo(pBackN[0], -pBackN[1]);
-    platShape.lineTo(pBackS[0], -pBackS[1]);
+    platShape.lineTo(aSE[0], -aSE[1]);
+    platShape.lineTo(platEndS[0], -platEndS[1]);
     platShape.closePath();
     const platGeo = new THREE.ExtrudeGeometry(platShape, { depth: yLanding - base1 - 0.06, bevelEnabled: false });
     platGeo.rotateX(-Math.PI / 2);
@@ -902,61 +900,116 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     capMesh.receiveShadow = true;
     group.add(capMesh);
 
-    // Rustic vertical-plank wooden door inside the covered porch
-    const pbLen = Math.hypot(pBackN[0] - pBackS[0], pBackN[1] - pBackS[1]);
-    const pbNx = (pBackN[1] - pBackS[1]) / pbLen;
-    const pbNz = -(pBackN[0] - pBackS[0]) / pbLen;
-    const pbPlacer = createFacadePlacer(pBackS, pBackN, pbNx, pbNz, getElevation);
-    const pbDec = new THREE.Group();
-    const pdW = 1.06;
-    const pdH = 1.94;
-    const cdH = pbPlacer.placeOnFacade(0.50, yLanding + pdH * 0.5, 0.02);
+    // Tall rustic wooden door on the RIGHT-HAND wall (part1B North wall aSW -> bNE, facing NORTH into the porch)
+    const prLen = Math.hypot(bNE[0] - aSW[0], bNE[1] - aSW[1]);
+    const prNx = (bNE[1] - aSW[1]) / prLen;
+    const prNz = -(bNE[0] - aSW[0]) / prLen;
+    const prPlacer = createFacadePlacer(aSW, bNE, prNx, prNz, getElevation);
+    const prDec = new THREE.Group();
+    const pdW = 1.22;
+    const pdH = 2.02;
+    const cdH = prPlacer.placeOnFacade(0.74, yLanding + pdH * 0.5, 0.02);
     addBox(cdH, pdW + 0.16, pdH + 0.08, 0.10, materials.belfryDark, 0, 0, 0.01);
     addBox(cdH, pdW, pdH, 0.06, materials.c08AnnexBarnDoor, 0, 0, 0.045, true, true);
-    addBox(cdH, 1.34, 0.16, 0.18, materials.darkTimber, 0, pdH * 0.5 + 0.08, 0.06, true);
-    addBox(cdH, 0.10, pdH, 0.14, materials.darkTimber, -pdW * 0.5 - 0.05, 0, 0.05, true);
-    addBox(cdH, 0.10, pdH, 0.14, materials.darkTimber, pdW * 0.5 + 0.05, 0, 0.05, true);
-    pbDec.add(cdH);
-    group.add(pbDec);
+    addBox(cdH, 0.026, pdH - 0.04, 0.02, materials.belfryDark, 0, 0, 0.075);
+    addBox(cdH, 1.46, 0.16, 0.16, materials.darkTimber, 0, pdH * 0.5 + 0.08, 0.055, true);
+    addBox(cdH, 0.10, pdH, 0.12, materials.darkTimber, -pdW * 0.5 - 0.05, 0, 0.045, true);
+    addBox(cdH, 0.10, pdH, 0.12, materials.darkTimber, pdW * 0.5 + 0.05, 0, 0.045, true);
+    prDec.add(cdH);
+    group.add(prDec);
 
-    // Overhanging mono-pitch cobertizo timber + clay-tile roof
-    const cNW = [aWmid[0] + wNx * 0.42, 15.32, aWmid[1] + wNz * 0.42];
-    const cSW = [aSW[0] + wNx * 0.42 - 0.08, 15.32, aSW[1] + wNz * 0.42 + 0.32];
-    const cNE = [pBackN[0] + 0.40, 15.82, pBackN[1]];
-    const cSE = [pBackS[0] + 0.40, 15.82, pBackS[1] + 0.32];
-    addRoofQuad(group, cSW, cNW, cNE, cSE, clayRoofMat, 2.2, 2.2);
+    // Perpendicular 2-slope gable roof over cobertizo (ridge running NORTH-SOUTH, perpendicular to Block 1A-North E-W ridge)
+    const cWN = [aWmid[0] + wNx * 0.45, yCobEave, aWmid[1] + wNz * 0.45];
+    const cWS = [aSW[0] + wNx * 0.45 - 0.08, yCobEave, aSW[1] + wNz * 0.45 + 0.34];
+    const cRN = [cWN[0] - wNx * 1.55, yCobRidge, cWN[2] - wNz * 1.55];
+    const cRS = [cWS[0] - wNx * 1.55, yCobRidge, cWS[2] - wNz * 1.55];
+    const cEN = [cWN[0] - wNx * 3.10, yCobEave, cWN[2] - wNz * 3.10];
+    const cES = [cWS[0] - wNx * 3.10, yCobEave, cWS[2] - wNz * 3.10];
+    // Both clay-tile slopes + terracotta N-S ridge cap
+    addRoofQuad(group, cWS, cWN, cRN, cRS, clayRoofMat, 2.2, 2.2);
+    addRoofQuad(group, cEN, cES, cRS, cRN, clayRoofMat, 2.2, 2.2);
+    addBeam3D(group, cRN, cRS, 0.14, 0.14, materials.c08GutterRed);
+    // Matching inverted-V dark timber plank soffit underside (0.06 m below tiles)
     addRoofQuad(
       group,
-      [cSW[0], cSW[1] - 0.06, cSW[2]],
-      [cNW[0], cNW[1] - 0.06, cNW[2]],
-      [cNE[0], cNE[1] - 0.06, cNE[2]],
-      [cSE[0], cSE[1] - 0.06, cSE[2]],
+      [cWS[0], cWS[1] - 0.06, cWS[2]],
+      [cWN[0], cWN[1] - 0.06, cWN[2]],
+      [cRN[0], cRN[1] - 0.06, cRN[2]],
+      [cRS[0], cRS[1] - 0.06, cRS[2]],
       materials.darkTimber,
       1.8,
       1.8
     );
-    // 2 heavy transverse timber beams spanning N-S across the porch under the rafters
-    for (const bt of [0.22, 0.62]) {
-      const bN = [cNW[0] + (cNE[0] - cNW[0]) * bt, cNW[1] + (cNE[1] - cNW[1]) * bt - 0.18, cNW[2] + (cNE[2] - cNW[2]) * bt];
-      const bS = [cSW[0] + (cSE[0] - cSW[0]) * bt, cSW[1] + (cSE[1] - cSW[1]) * bt - 0.18, cSW[2] + (cSE[2] - cSW[2]) * bt];
-      addBeam3D(group, bN, bS, 0.18, 0.20, materials.darkTimber);
-    }
-    // 5 sloped dark timber rafters running E-W under the soffit
+    addRoofQuad(
+      group,
+      [cEN[0], cEN[1] - 0.06, cEN[2]],
+      [cES[0], cES[1] - 0.06, cES[2]],
+      [cRS[0], cRS[1] - 0.06, cRS[2]],
+      [cRN[0], cRN[1] - 0.06, cRN[2]],
+      materials.darkTimber,
+      1.8,
+      1.8
+    );
+    // Exposed carpentry: central N-S ridge beam, front & rear N-S tie beams, and 5 pairs of sloped rafters
+    addBeam3D(
+      group,
+      [cRN[0], yCobRidge - 0.14, cRN[2]],
+      [cRS[0], yCobRidge - 0.14, cRS[2]],
+      0.16,
+      0.18,
+      materials.darkTimber
+    );
+    addBeam3D(
+      group,
+      [cWN[0] - wNx * 0.38, 15.16, cWN[2] - wNz * 0.38],
+      [cWS[0] - wNx * 0.38, 15.16, cWS[2] - wNz * 0.38],
+      0.18,
+      0.20,
+      materials.darkTimber
+    );
+    addBeam3D(
+      group,
+      [cEN[0] + wNx * 0.38, 15.16, cEN[2] + wNz * 0.38],
+      [cES[0] + wNx * 0.38, 15.16, cES[2] + wNz * 0.38],
+      0.18,
+      0.20,
+      materials.darkTimber
+    );
     for (let k = 0; k < 5; k++) {
       const rt = (k + 0.35) / 4.7;
-      const rF = [cNW[0] + (cSW[0] - cNW[0]) * rt, cNW[1] + (cSW[1] - cNW[1]) * rt - 0.10, cNW[2] + (cSW[2] - cNW[2]) * rt];
-      const rB = [cNE[0] + (cSE[0] - cNE[0]) * rt, cNE[1] + (cSE[1] - cNE[1]) * rt - 0.10, cNE[2] + (cSE[2] - cNE[2]) * rt];
-      addBeam3D(group, rF, rB, 0.09, 0.11, materials.darkTimber);
+      const rR = [cRN[0] + (cRS[0] - cRN[0]) * rt, cRN[1] + (cRS[1] - cRN[1]) * rt - 0.10, cRN[2] + (cRS[2] - cRN[2]) * rt];
+      const rW = [cWN[0] + (cWS[0] - cWN[0]) * rt, cWN[1] + (cWS[1] - cWN[1]) * rt - 0.10, cWN[2] + (cWS[2] - cWN[2]) * rt];
+      const rE = [cEN[0] + (cES[0] - cEN[0]) * rt, cEN[1] + (cES[1] - cEN[1]) * rt - 0.10, cEN[2] + (cES[2] - cEN[2]) * rt];
+      addBeam3D(group, rW, rR, 0.09, 0.11, materials.darkTimber);
+      addBeam3D(group, rR, rE, 0.09, 0.11, materials.darkTimber);
     }
-    // Terracotta front gutter along cobertizo eave
-    addBeam3D(group, cNW, cSW, 0.11, 0.10, materials.c08GutterRed);
+    // Terracotta front gutter along West eave feeding the downspout on aWmid
+    addBeam3D(group, cWN, cWS, 0.11, 0.10, materials.c08GutterRed);
+    // Small stone gable filler triangle on North side where cobertizo ridge meets Block 1A-North wall
+    const wF0 = lerp2(aWmid, aSE, 0.06);
+    const wF1 = lerp2(aWmid, aSE, 0.56);
+    const wFp = lerp2(aWmid, aSE, 0.31);
+    const filGeo = new THREE.BufferGeometry();
+    filGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [wF0[0], yAnnexSouthEave, wF0[1], wF1[0], yAnnexSouthEave, wF1[1], wFp[0], yCobRidge + 0.02, wFp[1]],
+        3
+      )
+    );
+    filGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0.6, 0, 0.3, 0.2], 2));
+    filGeo.computeVertexNormals();
+    const filMesh = new THREE.Mesh(filGeo, darkRubbleStoneMat);
+    filMesh.castShadow = true;
+    filMesh.receiveShadow = true;
+    group.add(filMesh);
 
     // --- 2B) UNPLASTERED GREY RUBBLE-STONE BARN (1B) ---
     const barnPoly = [
       [16.77, 6.38],
       [18.89, -3.41],
       [23.16, -2.37],
-      [27.88, -1.44],
+      bNE,
       [26.12, 7.27],
       [25.53, 7.12],
       [25.16, 7.03],
@@ -988,29 +1041,29 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     const bnNz = -(bN2[0] - bN1[0]) / bnLen;
     const bnPlacer = createFacadePlacer(bN1, bN2, bnNx, bnNz, getElevation);
     const bnDec = new THREE.Group();
-    // Small shuttered wood window above middle of stone stairs (matching image.png far right)
-    const bwH = bnPlacer.placeOnFacade(0.44, 14.05, 0.02);
-    addBox(bwH, 0.88, 0.12, 0.12, materials.darkTimber, 0, 0.48, 0.04, true);
+    // Small shuttered wood window above middle of stone stairs (pale lintel + weathered grey wood)
+    const bwH = bnPlacer.placeOnFacade(0.42, 14.05, 0.02);
+    addBox(bwH, 0.92, 0.14, 0.12, materials.c08PlinthStone, 0, 0.49, 0.04, true);
     addBox(bwH, 0.72, 0.88, 0.06, materials.belfryDark, 0, 0, 0.02);
-    addBox(bwH, 0.60, 0.76, 0.04, materials.c08AnnexBarnDoor, 0, 0, 0.04);
+    addBox(bwH, 0.60, 0.76, 0.04, materials.c08PortalWood, 0, 0, 0.04);
     bnDec.add(bwH);
 
-    // Clean grass-free exterior stone staircase descending East -> West along e6
-    const stairW = 1.12;
+    // Full-width grass-free exterior stone staircase filling the entire 2.15 m bay flush to aWmid
+    const stairW = 1.85;
     const gBot = bnPlacer.groundAtS(0.98);
-    // Top stone landing (s = 0.00..0.26)
-    const landLen = 0.26 * bnLen;
+    // Top stone landing (s = 0.00..0.24)
+    const landLen = 0.24 * bnLen;
     const landH = yLanding - 0.06 - base1;
-    const landBox = bnPlacer.placeOnFacade(0.13, base1 + landH * 0.5, stairW * 0.5);
+    const landBox = bnPlacer.placeOnFacade(0.12, base1 + landH * 0.5, stairW * 0.5);
     addBox(landBox, landLen + 0.04, landH, stairW, darkRubbleStoneMat, 0, 0, 0, true, true);
-    const landSlab = bnPlacer.placeOnFacade(0.13, yLanding - 0.03, stairW * 0.5 + 0.01);
+    const landSlab = bnPlacer.placeOnFacade(0.12, yLanding - 0.03, stairW * 0.5 + 0.01);
     addBox(landSlab, landLen + 0.06, 0.07, stairW + 0.04, materials.c08PlinthStone, 0, 0, 0, true, true);
     bnDec.add(landBox, landSlab);
 
-    // 9 crisp cut-stone steps from s = 0.26 down to s = 1.02
+    // 9 full-width cut-stone steps from s = 0.24 down to s = 0.98
     const numSteps = 9;
-    const sStart = 0.26;
-    const sEnd = 1.02;
+    const sStart = 0.24;
+    const sEnd = 0.98;
     const stepLen = ((sEnd - sStart) * bnLen) / numSteps;
     for (let st = 0; st < numSteps; st++) {
       const frac = (st + 0.5) / numSteps;
@@ -1024,14 +1077,24 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       bnDec.add(riser, tread);
     }
 
-    // Outer rubble-stone retaining cheek wall & parapet (depthOut = 0.98..1.28 m)
-    const wallD = 0.30;
-    const wallDepthCenter = 1.13;
+    // Full-width bottom entrance step in front of the parapet end pier (s = 0.96..1.06, depth 0..2.15 m)
+    const botLen = 0.10 * bnLen;
+    const botRiserH = Math.max(0.20, gBot + 0.09 - base1);
+    const botRiser = bnPlacer.placeOnFacade(1.01, base1 + botRiserH * 0.5, 1.075);
+    addBox(botRiser, botLen, botRiserH, 2.15, darkRubbleStoneMat, 0, 0, 0, true, true);
+    const botTread = bnPlacer.placeOnFacade(1.01, gBot + 0.11, 1.075);
+    addBox(botTread, botLen + 0.04, 0.06, 2.19, materials.c08PlinthStone, 0, 0, 0, true, true);
+    bnDec.add(botRiser, botTread);
+
+    // Outer rubble-stone parapet wall (depthOut = 1.83..2.15 m, flush with aWmid at 2.15 m)
+    const wallD = 0.32;
+    const wallDepthCenter = 1.99;
+    const yParTop = yLanding + 0.62;
+    const yParBot = gBot + 0.72;
+    const parYAtS = (s) => (s <= 0.24 ? yParTop : yParTop - ((s - 0.24) / (0.84 - 0.24)) * (yParTop - yParBot));
     const wallSegs = [
-      [0.00, 0.26, yLanding + 0.62, yLanding + 0.62],
-      [0.26, 0.54, yLanding + 0.62, (yLanding + gBot) * 0.5 + 0.60],
-      [0.54, 0.78, (yLanding + gBot) * 0.5 + 0.60, gBot + 0.92],
-      [0.78, 1.00, gBot + 0.92, gBot + 0.55],
+      [0.00, 0.24, yParTop, yParTop],
+      [0.24, 0.84, yParTop, yParBot],
     ];
     for (const [s0, s1, y0, y1] of wallSegs) {
       const p0 = bnPlacer.placeOnFacade(s0, 0, wallDepthCenter).position;
@@ -1042,52 +1105,59 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       const oz = bnNz * (wallD * 0.5);
       addWallQuadRange(group, [wpA[0] + ox, wpA[1] + oz], [wpB[0] + ox, wpB[1] + oz], base1, base1, y0, y1, darkRubbleStoneMat, 2.8, 2.4);
       addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpA[0] - ox, wpA[1] - oz], base1, base1, y0, y1, darkRubbleStoneMat, 2.8, 2.4);
-      // Close outer end of parapet cleanly at s=1.00
-      if (s1 === 1.00) {
+      // Solid stone top face closing the parapet wall
+      addRoofQuad(
+        group,
+        [wpA[0] - ox, y0, wpA[1] - oz],
+        [wpA[0] + ox, y0, wpA[1] + oz],
+        [wpB[0] + ox, y1, wpB[1] + oz],
+        [wpB[0] - ox, y1, wpB[1] - oz],
+        darkRubbleStoneMat,
+        1.8,
+        1.8
+      );
+      if (s1 === 0.84) {
         addWallQuadRange(group, [wpB[0] - ox, wpB[1] - oz], [wpB[0] + ox, wpB[1] + oz], base1, base1, y1, y1, darkRubbleStoneMat, 2.0, 2.0);
       }
     }
-    // 7 irregular rounded/beveled grey coping stones along parapet top (ZERO grass)
-    const copingSpecs = [
-      [0.08, 0.52, 0.20, yLanding + 0.68],
-      [0.21, 0.48, 0.18, yLanding + 0.66],
-      [0.35, 0.54, 0.21, yLanding + 0.52],
-      [0.50, 0.46, 0.19, (yLanding + gBot) * 0.5 + 0.67],
-      [0.64, 0.52, 0.20, gBot + 1.15],
-      [0.78, 0.48, 0.18, gBot + 0.96],
-      [0.92, 0.50, 0.19, gBot + 0.72],
-    ];
-    for (const [cs, cw, ch, cy] of copingSpecs) {
+    // Chunky textured stone end pier terminating the parapet at s = 0.84 (matching image.png)
+    const pierBaseH = gBot + 0.54 - base1;
+    const endPierBase = bnPlacer.placeOnFacade(0.84, base1 + pierBaseH * 0.5, wallDepthCenter);
+    addBox(endPierBase, 0.42, pierBaseH, 0.38, darkRubbleStoneMat, 0, 0, 0, true, true);
+    const endPierCap = bnPlacer.placeOnFacade(0.84, gBot + 0.68, wallDepthCenter);
+    addBox(endPierCap, 0.40, 0.30, 0.38, materials.c08PlinthStone, 0, 0, 0, true, true);
+    bnDec.add(endPierBase, endPierCap);
+
+    // 7 irregular textured coping stones seated 0.08 m into the sloped parapet top (ZERO gaps, ZERO grass)
+    const copingS = [0.07, 0.19, 0.31, 0.43, 0.55, 0.67, 0.77];
+    for (let ci = 0; ci < copingS.length; ci++) {
+      const cs = copingS[ci];
+      const cw = ci % 2 === 0 ? 0.50 : 0.46;
+      const ch = 0.24;
+      const cy = parYAtS(cs) + 0.04;
       const chGrp = bnPlacer.placeOnFacade(cs, cy, wallDepthCenter);
-      addBox(chGrp, cw, ch, wallD + 0.08, materials.c08CorbelStone, 0, 0, 0, true, true);
+      addBox(chGrp, cw, ch, wallD + 0.02, materials.c08PlinthStone, 0, 0, 0, true, true);
       bnDec.add(chGrp);
     }
 
-    // Weathered wooden handrail bar along top landing (s = 0.02..0.34, y ~ 13.48)
-    const hrA = bnPlacer.placeOnFacade(0.02, 13.52, wallDepthCenter).position;
-    const hrB = bnPlacer.placeOnFacade(0.34, 13.42, wallDepthCenter).position;
-    const hrVec = new THREE.Vector3(hrB.x - hrA.x, hrB.y - hrA.y, hrB.z - hrA.z);
-    const hrMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.042, 0.042, hrVec.length(), 10),
+    // Weathered wooden barrier pole spanning horizontally across top of stairs (matching image.png)
+    const barA = bnPlacer.placeOnFacade(0.03, 13.38, 1.98).position;
+    const barB = bnPlacer.placeOnFacade(0.08, 13.48, 0.04).position;
+    const barVec = new THREE.Vector3(barB.x - barA.x, barB.y - barA.y, barB.z - barA.z);
+    const barMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.042, 0.042, barVec.length(), 10),
       materials.c08PortalWood
     );
-    hrMesh.position.set((hrA.x + hrB.x) * 0.5, (hrA.y + hrB.y) * 0.5, (hrA.z + hrB.z) * 0.5);
-    hrMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hrVec.clone().normalize());
-    hrMesh.castShadow = true;
-    group.add(hrMesh);
-    for (const ps of [0.06, 0.30]) {
-      const postY = ps < 0.2 ? 13.38 : 13.28;
-      const pH = 0.28;
-      const ph = bnPlacer.placeOnFacade(ps, postY, wallDepthCenter);
-      addBox(ph, 0.075, pH, 0.075, materials.darkTimber, 0, 0, 0, true);
-      bnDec.add(ph);
-    }
+    barMesh.position.set((barA.x + barB.x) * 0.5, (barA.y + barB.y) * 0.5, (barA.z + barB.z) * 0.5);
+    barMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), barVec.clone().normalize());
+    barMesh.castShadow = true;
+    group.add(barMesh);
 
-    // Compact collision polygon around the exterior stone staircase (leaving >5.2 m open street)
+    // Collision polygon covering full-width exterior stone staircase (depthOut 0..2.15 m)
     const stS0 = bnPlacer.placeOnFacade(0.00, 0, 0).position;
     const stS1 = bnPlacer.placeOnFacade(1.02, 0, 0).position;
-    const stS2 = bnPlacer.placeOnFacade(1.02, 0, 1.28).position;
-    const stS3 = bnPlacer.placeOnFacade(0.00, 0, 1.28).position;
+    const stS2 = bnPlacer.placeOnFacade(1.02, 0, 2.15).position;
+    const stS3 = bnPlacer.placeOnFacade(0.00, 0, 2.15).position;
     registerCollisionPoly(collisionPolys, b.id, {
       exterior: [
         [stS0.x, stS0.z],
