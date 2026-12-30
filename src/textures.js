@@ -1883,9 +1883,219 @@ function createC15Materials() {
   const c15NumTex = new THREE.CanvasTexture(numc);
   c15NumTex.colorSpace = THREE.SRGBColorSpace;
 
+  // Rear courtyard double wooden garage door with lower matte charcoal-black kickplate
+  const wdc = makeCanvas(512, 512);
+  const wdctx = wdc.getContext('2d');
+  wdctx.fillStyle = '#824f32';
+  wdctx.fillRect(0, 0, 512, 512);
+  const wdPlanks = 12;
+  const wdPW = 512 / wdPlanks;
+  const wdColors = ['#915939', '#76452a', '#885234', '#7d4a2e', '#8c5637'];
+  for (let p = 0; p < wdPlanks; p++) {
+    const px = p * wdPW;
+    wdctx.fillStyle = wdColors[Math.floor(rng() * wdColors.length)];
+    wdctx.fillRect(px + 2, 0, wdPW - 4, 412);
+    // Fine vertical woodgrain streaks
+    for (let g = 0; g < 16; g++) {
+      wdctx.fillStyle = rng() > 0.5 ? 'rgba(42, 22, 12, 0.16)' : 'rgba(182, 126, 86, 0.16)';
+      wdctx.fillRect(px + 3 + rng() * (wdPW - 6), 0, 1 + rng() * 1.6, 412);
+    }
+    // Dark vertical plank groove
+    wdctx.fillStyle = 'rgba(28, 16, 8, 0.72)';
+    wdctx.fillRect(px, 0, 2.5, 412);
+  }
+  // Upper dark frame stiles & central double-leaf split line
+  wdctx.fillStyle = '#4e2f1d';
+  wdctx.fillRect(0, 0, 512, 22);
+  wdctx.fillRect(0, 0, 18, 412);
+  wdctx.fillRect(494, 0, 18, 412);
+  wdctx.fillStyle = 'rgba(18, 10, 6, 0.90)';
+  wdctx.fillRect(253, 0, 6, 512);
+  // Subtle wrought-iron hinge straps & latch plates on both leaves
+  wdctx.fillStyle = '#232220';
+  wdctx.fillRect(18, 92, 54, 14);
+  wdctx.fillRect(18, 305, 54, 14);
+  wdctx.fillRect(440, 92, 54, 14);
+  wdctx.fillRect(440, 305, 54, 14);
+  // Small dark lower vents/patches right above kickplate like photo
+  wdctx.fillStyle = '#181410';
+  wdctx.fillRect(112, 366, 30, 18);
+  wdctx.fillRect(160, 366, 30, 18);
+  // Matte charcoal-black lower metal kickplate (bottom 20%)
+  wdctx.fillStyle = '#181715';
+  wdctx.fillRect(0, 410, 512, 102);
+  wdctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  wdctx.fillRect(0, 410, 512, 3);
+  wdctx.fillStyle = 'rgba(10, 10, 10, 0.95)';
+  wdctx.fillRect(254, 410, 4, 102);
+  const c15RearWoodDoorTex = new THREE.CanvasTexture(wdc);
+  c15RearWoodDoorTex.colorSpace = THREE.SRGBColorSpace;
+  c15RearWoodDoorTex.anisotropy = 4;
+
+  // Rough weathered grey cement/lime plaster for part6 upper gable & part3 right pier
+  const gpc = makeCanvas(512, 512);
+  const gpb = makeCanvas(512, 512);
+  const gpctx = gpc.getContext('2d');
+  const gpbctx = gpb.getContext('2d');
+  gpctx.fillStyle = '#a8a59e';
+  gpctx.fillRect(0, 0, 512, 512);
+  gpbctx.fillStyle = '#808080';
+  gpbctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 140; i++) {
+    const cx = rng() * 512;
+    const cy = rng() * 512;
+    const rad = 24 + rng() * 84;
+    const g = gpctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    if (rng() > 0.48) {
+      g.addColorStop(0, `rgba(110, 106, 98, ${0.12 + rng() * 0.14})`);
+    } else {
+      g.addColorStop(0, `rgba(210, 206, 198, ${0.10 + rng() * 0.12})`);
+    }
+    g.addColorStop(1, 'rgba(168, 165, 158, 0)');
+    gpctx.fillStyle = g;
+    gpctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+    const bv = 104 + Math.floor(rng() * 50);
+    gpbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    gpbctx.fillRect(cx - rad * 0.25, cy - rad * 0.25, rad * 0.5, rad * 0.5);
+  }
+  // Soft mottled damp patches near top & bottom (no harsh full-height vertical stripes)
+  for (let i = 0; i < 28; i++) {
+    const cx = rng() * 512;
+    const cy = rng() > 0.5 ? rng() * 140 : 350 + rng() * 162;
+    const rad = 28 + rng() * 68;
+    const g = gpctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+    g.addColorStop(0, `rgba(82, 79, 72, ${0.08 + rng() * 0.10})`);
+    g.addColorStop(1, 'rgba(82, 79, 72, 0)');
+    gpctx.fillStyle = g;
+    gpctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 1600; i++) {
+    gpctx.fillStyle = rng() > 0.5 ? 'rgba(66, 64, 60, 0.08)' : 'rgba(228, 224, 216, 0.08)';
+    gpctx.fillRect(rng() * 512, rng() * 512, 2, 2);
+  }
+  const c15GreyPlasterMap = configureRepeat(new THREE.CanvasTexture(gpc), true);
+  const c15GreyPlasterBump = configureRepeat(new THREE.CanvasTexture(gpb), false);
+
+  // Weathered light grey-beige corrugated fiber-cement roof sheets (uralita ondulada)
+  const crc = makeCanvas(512, 512);
+  const crb = makeCanvas(512, 512);
+  const crctx = crc.getContext('2d');
+  const crbctx = crb.getContext('2d');
+  const crRidges = 18;
+  const crW = 512 / crRidges;
+  for (let i = 0; i < crRidges; i++) {
+    const rx = i * crW;
+    const grd = crctx.createLinearGradient(rx, 0, rx + crW, 0);
+    grd.addColorStop(0.0, '#4f4c46');
+    grd.addColorStop(0.28, '#87837b');
+    grd.addColorStop(0.52, '#a39f96');
+    grd.addColorStop(0.78, '#7e7a72');
+    grd.addColorStop(1.0, '#4a4741');
+    crctx.fillStyle = grd;
+    crctx.fillRect(rx, 0, crW + 0.5, 512);
+
+    const bgrd = crbctx.createLinearGradient(rx, 0, rx + crW, 0);
+    bgrd.addColorStop(0.0, '#282828');
+    bgrd.addColorStop(0.5, '#eaeaea');
+    bgrd.addColorStop(1.0, '#282828');
+    crbctx.fillStyle = bgrd;
+    crbctx.fillRect(rx, 0, crW + 0.5, 512);
+  }
+  // Subtle weathering & horizontal sheet overlap seams
+  for (let i = 0; i < 65; i++) {
+    crctx.fillStyle = rng() > 0.45 ? 'rgba(92, 86, 72, 0.08)' : 'rgba(182, 178, 168, 0.07)';
+    crctx.fillRect(rng() * 512, rng() * 512, 14 + rng() * 34, 24 + rng() * 64);
+  }
+  for (const ly of [170, 342]) {
+    crctx.fillStyle = 'rgba(26, 24, 22, 0.52)';
+    crctx.fillRect(0, ly, 512, 4);
+    crbctx.fillStyle = '#181818';
+    crbctx.fillRect(0, ly, 512, 4);
+  }
+  const c15CorrugatedMap = configureRepeat(new THREE.CanvasTexture(crc), true);
+  const c15CorrugatedBump = configureRepeat(new THREE.CanvasTexture(crb), false);
+
+  // Dark olive-brown/charcoal curved teja árabe clay tiles for canopy over part6 door
+  const ttc = makeCanvas(512, 512);
+  const ttb = makeCanvas(512, 512);
+  const ttctx = ttc.getContext('2d');
+  const ttbctx = ttb.getContext('2d');
+  ttctx.fillStyle = '#38322c';
+  ttctx.fillRect(0, 0, 512, 512);
+  ttbctx.fillStyle = '#282828';
+  ttbctx.fillRect(0, 0, 512, 512);
+  const ttCols = 14;
+  const ttRows = 6;
+  const ttCW = 512 / ttCols;
+  const ttRH = 512 / ttRows;
+  const ttPal = ['#4b433a', '#5b5044', '#3f3831', '#51493f', '#474337'];
+  for (let r = 0; r < ttRows; r++) {
+    const ry = r * ttRH;
+    for (let c = 0; c < ttCols; c++) {
+      const cx = c * ttCW;
+      const base = ttPal[Math.floor(rng() * ttPal.length)];
+      const grd = ttctx.createLinearGradient(cx, 0, cx + ttCW, 0);
+      grd.addColorStop(0.0, '#2a2520');
+      grd.addColorStop(0.32, base);
+      grd.addColorStop(0.55, '#6a5e50');
+      grd.addColorStop(0.82, base);
+      grd.addColorStop(1.0, '#26221d');
+      ttctx.fillStyle = grd;
+      ttctx.fillRect(cx + 1, ry, ttCW - 2, ttRH - 3);
+      // Faint moss accent on occasional tile
+      if (rng() > 0.65) {
+        ttctx.fillStyle = `rgba(82, 92, 56, ${0.14 + rng() * 0.14})`;
+        ttctx.fillRect(cx + 4, ry + ttRH * 0.45, ttCW - 8, ttRH * 0.42);
+      }
+      ttctx.fillStyle = 'rgba(18, 16, 14, 0.72)';
+      ttctx.fillRect(cx, ry + ttRH - 4, ttCW, 4);
+
+      const bgrd = ttbctx.createLinearGradient(cx, 0, cx + ttCW, 0);
+      bgrd.addColorStop(0.0, '#202020');
+      bgrd.addColorStop(0.5, '#eaeaea');
+      bgrd.addColorStop(1.0, '#202020');
+      ttbctx.fillStyle = bgrd;
+      ttbctx.fillRect(cx + 1, ry, ttCW - 2, ttRH - 4);
+    }
+  }
+  const c15TejadilloMap = configureRepeat(new THREE.CanvasTexture(ttc), true);
+  const c15TejadilloBump = configureRepeat(new THREE.CanvasTexture(ttb), false);
+
+  // Warm irregular Pyrenean ochre-grey rubble stone for rear courtyard barns
+  const c15RearWarmStone = generateStonePair(
+    15291,
+    {
+      mortar: '#968d7e',
+      stones: [
+        [148, 136, 118],
+        [128, 120, 108],
+        [162, 149, 128],
+        [110, 106, 100],
+        [140, 126, 106],
+      ],
+    },
+    { rows: 22, gap: 2.6, ashlar: false }
+  );
+
   return {
     c15IvoryStucco: { map: c15IvoryMap, bumpMap: c15IvoryBump },
     c15SalmonPlinth: { map: c15SalmonMap, bumpMap: c15SalmonBump },
+    c15RearWarmStone,
+    c15CorrugatedRoof: { map: c15CorrugatedMap, bumpMap: c15CorrugatedBump },
+    c15TejadilloTile: { map: c15TejadilloMap, bumpMap: c15TejadilloBump },
+    c15RearWoodDoor: new THREE.MeshStandardMaterial({
+      map: c15RearWoodDoorTex,
+      roughness: 0.84,
+      metalness: 0.04,
+    }),
+    c15GreyPlaster: new THREE.MeshStandardMaterial({
+      map: c15GreyPlasterMap,
+      bumpMap: c15GreyPlasterBump,
+      bumpScale: 0.06,
+      roughness: 0.94,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
     c15EaveSoffit: new THREE.MeshStandardMaterial({
       color: 0xb57b58,
       roughness: 0.86,
