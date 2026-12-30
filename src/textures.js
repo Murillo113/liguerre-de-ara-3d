@@ -5804,6 +5804,239 @@ function createVillageGroundMaterials() {
       roughness: 0.62,
       metalness: 0.25,
     }),
+    ...(() => {
+      // 1. Camino San Vicente rustic stone + dirt road with overgrown grassy wall edges
+      const svRng = mulberry32(262401);
+      const svSz = 512;
+      const svC = makeCanvas(svSz, svSz);
+      const svB = makeCanvas(svSz, svSz);
+      const svCtx = svC.getContext('2d');
+      const svBCtx = svB.getContext('2d');
+
+      // Damp earth & gravel base
+      svCtx.fillStyle = '#6f614d';
+      svCtx.fillRect(0, 0, svSz, svSz);
+      svBCtx.fillStyle = '#4a4a4a';
+      svBCtx.fillRect(0, 0, svSz, svSz);
+
+      const earthCols = ['#6f614d', '#7d6e58', '#5e5140', '#84745c'];
+      for (let i = 0; i < 420; i++) {
+        const ex = svRng() * svSz;
+        const ey = svRng() * svSz;
+        const er = 8 + svRng() * 26;
+        svCtx.fillStyle = earthCols[Math.floor(svRng() * earthCols.length)];
+        svCtx.globalAlpha = 0.34;
+        for (const oy of [0, -svSz, svSz]) {
+          svCtx.beginPath();
+          svCtx.arc(ex, ey + oy, er, 0, Math.PI * 2);
+          svCtx.fill();
+        }
+      }
+      svCtx.globalAlpha = 1.0;
+
+      // Irregular rustic Pyrenean stones embedded in the center earth (u = 0.14..0.86)
+      const stoneCols = ['#a9a295', '#979083', '#b7b0a2', '#878175', '#9e9585'];
+      for (let i = 0; i < 230; i++) {
+        const u = 0.14 + svRng() * 0.72;
+        const cx = u * svSz;
+        const cy = svRng() * svSz;
+        const rx = 12 + svRng() * 24;
+        const ry = 10 + svRng() * 20;
+        const rot = (svRng() - 0.5) * Math.PI;
+        const sides = 5 + Math.floor(svRng() * 3);
+        const col = stoneCols[Math.floor(svRng() * stoneCols.length)];
+        const bv = 165 + Math.floor(svRng() * 75);
+        const verts = [];
+        for (let k = 0; k < sides; k++) {
+          const ang = (k / sides) * Math.PI * 2 + rot;
+          const jitter = 0.78 + svRng() * 0.38;
+          verts.push([Math.cos(ang) * rx * jitter, Math.sin(ang) * ry * jitter]);
+        }
+        // Fade stone density softly near the grass border
+        if ((u < 0.24 || u > 0.76) && svRng() < 0.45) continue;
+        for (const oy of [0, -svSz, svSz]) {
+          svCtx.beginPath();
+          svBCtx.beginPath();
+          verts.forEach(([vx, vy], idx) => {
+            if (idx === 0) {
+              svCtx.moveTo(cx + vx, cy + oy + vy);
+              svBCtx.moveTo(cx + vx, cy + oy + vy);
+            } else {
+              svCtx.lineTo(cx + vx, cy + oy + vy);
+              svBCtx.lineTo(cx + vx, cy + oy + vy);
+            }
+          });
+          svCtx.closePath();
+          svCtx.fillStyle = col;
+          svCtx.fill();
+          svCtx.strokeStyle = 'rgba(58, 48, 36, 0.42)';
+          svCtx.lineWidth = 2.0;
+          svCtx.stroke();
+
+          svBCtx.closePath();
+          svBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          svBCtx.fill();
+        }
+      }
+
+      // Moss/grass wisps peeking between center stones
+      const grassCols = ['#3b6124', '#4c762e', '#5f8a38', '#2f501c', '#6c9242'];
+      for (let i = 0; i < 650; i++) {
+        const u = 0.16 + svRng() * 0.68;
+        const gx = u * svSz;
+        const gy = svRng() * svSz;
+        const r = 2.0 + svRng() * 5.0;
+        svCtx.fillStyle = grassCols[Math.floor(svRng() * grassCols.length)];
+        svCtx.globalAlpha = 0.45;
+        for (const oy of [0, -svSz, svSz]) {
+          svCtx.beginPath();
+          svCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+          svCtx.fill();
+        }
+      }
+      svCtx.globalAlpha = 1.0;
+
+      // Lush grassy wild fringes along both wall edges (u = 0..0.24 & 0.76..1.0)
+      for (let i = 0; i < 1600; i++) {
+        const leftSide = i % 2 === 0;
+        const tEdge = Math.pow(svRng(), 1.35);
+        const wave = 0.04 * Math.sin((i / 1600) * Math.PI * 10);
+        const u = leftSide ? tEdge * 0.24 + wave : 1.0 - tEdge * 0.24 - wave;
+        const gx = Math.max(0, Math.min(svSz, u * svSz));
+        const gy = svRng() * svSz;
+        const r = 4.0 + svRng() * 11.0;
+        const col = grassCols[Math.floor(svRng() * grassCols.length)];
+        const bv = 82 + Math.floor(svRng() * 46);
+        for (const oy of [0, -svSz, svSz]) {
+          svCtx.fillStyle = col;
+          svCtx.beginPath();
+          svCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+          svCtx.fill();
+          svBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          svBCtx.beginPath();
+          svBCtx.arc(gx, gy + oy, r * 0.85, 0, Math.PI * 2);
+          svBCtx.fill();
+        }
+      }
+
+      // Fine grit & mineral speckle
+      for (let i = 0; i < 2800; i++) {
+        const sx = svRng() * svSz;
+        const sy = svRng() * svSz;
+        svCtx.fillStyle = svRng() > 0.5 ? 'rgba(240,232,216,0.06)' : 'rgba(28,22,14,0.09)';
+        svCtx.fillRect(sx, sy, 1.8, 1.8);
+      }
+
+      const svRoadMap = configureRepeat(new THREE.CanvasTexture(svC), true);
+      const svRoadBump = configureRepeat(new THREE.CanvasTexture(svB), false);
+
+      // 2. Alpha-cutout wild grass tuft card for wall bases
+      const gtc = makeCanvas(256, 256);
+      const gtctx = gtc.getContext('2d');
+      gtctx.clearRect(0, 0, 256, 256);
+      const bladeCols = ['#2f541d', '#446f29', '#5a8734', '#6d9941', '#8e8648'];
+      for (let i = 0; i < 86; i++) {
+        const bx = 24 + svRng() * 208;
+        const by = 252;
+        const bh = 85 + svRng() * 145;
+        const lean = (svRng() - 0.5) * 95;
+        const bw = 4.5 + svRng() * 6.5;
+        gtctx.fillStyle = bladeCols[svRng() > 0.9 ? 4 : Math.floor(svRng() * 4)];
+        gtctx.beginPath();
+        gtctx.moveTo(bx - bw * 0.5, by);
+        gtctx.quadraticCurveTo(bx + lean * 0.45, by - bh * 0.55, bx + lean, by - bh);
+        gtctx.quadraticCurveTo(bx + lean * 0.52 + bw * 0.35, by - bh * 0.5, bx + bw * 0.5, by);
+        gtctx.closePath();
+        gtctx.fill();
+      }
+      const svTuftMap = new THREE.CanvasTexture(gtc);
+      svTuftMap.colorSpace = THREE.SRGBColorSpace;
+      svTuftMap.anisotropy = 4;
+
+      // 3. Wooden directional signpost textures ("Camino San Vicente")
+      const makeSignTex = (arrowDir) => {
+        const sc = makeCanvas(512, 160);
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = '#3e2c1d';
+        sctx.fillRect(0, 0, 512, 160);
+        // Subtle horizontal wood grain streaks
+        for (let i = 0; i < 42; i++) {
+          const gy = svRng() * 160;
+          sctx.fillStyle = svRng() > 0.5 ? 'rgba(92, 66, 44, 0.24)' : 'rgba(28, 18, 10, 0.28)';
+          sctx.fillRect(0, gy, 512, 1.5 + svRng() * 2.5);
+        }
+        // Inner cream-oak border frame
+        sctx.strokeStyle = '#cdb183';
+        sctx.lineWidth = 6;
+        sctx.strokeRect(10, 10, 492, 140);
+        // Main crisp ivory serif label
+        sctx.fillStyle = '#f6ecd6';
+        sctx.font = 'bold 44px Georgia, serif';
+        sctx.textAlign = 'center';
+        sctx.textBaseline = 'middle';
+        sctx.fillText('Camino San Vicente', 256, 68);
+        // Directional ochre arrow beneath text pointing downhill East
+        sctx.strokeStyle = '#d9b578';
+        sctx.fillStyle = '#d9b578';
+        sctx.lineWidth = 5;
+        sctx.lineCap = 'round';
+        sctx.lineJoin = 'round';
+        const ay = 118;
+        sctx.beginPath();
+        sctx.moveTo(192, ay);
+        sctx.lineTo(320, ay);
+        sctx.stroke();
+        sctx.beginPath();
+        if (arrowDir === 'right') {
+          sctx.moveTo(304, ay - 11);
+          sctx.lineTo(326, ay);
+          sctx.lineTo(304, ay + 11);
+        } else {
+          sctx.moveTo(208, ay - 11);
+          sctx.lineTo(186, ay);
+          sctx.lineTo(208, ay + 11);
+        }
+        sctx.closePath();
+        sctx.fill();
+
+        const tex = new THREE.CanvasTexture(sc);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        return tex;
+      };
+
+      return {
+        sanVicenteRoad: new THREE.MeshStandardMaterial({
+          map: svRoadMap,
+          bumpMap: svRoadBump,
+          bumpScale: 0.13,
+          roughness: 0.94,
+          metalness: 0.01,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -3,
+          side: THREE.DoubleSide,
+        }),
+        sanVicenteGrassTuft: new THREE.MeshStandardMaterial({
+          map: svTuftMap,
+          alphaTest: 0.28,
+          transparent: false,
+          side: THREE.DoubleSide,
+          roughness: 0.90,
+          metalness: 0.0,
+        }),
+        sanVicenteSignFront: new THREE.MeshStandardMaterial({
+          map: makeSignTex('right'),
+          roughness: 0.76,
+          metalness: 0.02,
+        }),
+        sanVicenteSignBack: new THREE.MeshStandardMaterial({
+          map: makeSignTex('left'),
+          roughness: 0.76,
+          metalness: 0.02,
+        }),
+      };
+    })(),
   };
 }
 

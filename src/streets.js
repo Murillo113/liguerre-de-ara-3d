@@ -1335,5 +1335,160 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     'SOUTH-WALL-E1'
   );
 
+  // =========================================================================
+  // 5. CAMINO SAN VICENTE (between C-26 right wall and C-24 North facade)
+  // =========================================================================
+  const caminoSanVicente = [
+    [59.8, -65.5, 2.5, 3.0],
+    [63.8, -65.8, 2.3, 2.2],
+    [68.0, -65.5, 2.4, 2.4],
+    [72.5, -65.1, 3.1, 3.1],
+    [77.0, -65.3, 2.7, 2.7],
+    [81.5, -64.8, 2.2, 2.2],
+    [86.5, -63.8, 2.1, 2.1],
+    [91.8, -62.7, 2.0, 2.0],
+  ];
+  group.add(
+    buildStoneStreetRibbon(caminoSanVicente, getElevation, materials.sanVicenteRoad, {
+      spacing: 1.0,
+      crossSegs: 8,
+      yOffset: 0.058,
+      edgeDrop: 0.028,
+      vTile: 4.0,
+    })
+  );
+
+  // Side dry-stone walls matching C-26's Pyrenean wall masonry
+  const svWallMat = new THREE.MeshStandardMaterial({
+    map: materials.c26WallStone.map,
+    bumpMap: materials.c26WallStone.bumpMap,
+    bumpScale: 0.16,
+    roughness: 0.94,
+    metalness: 0.01,
+    side: THREE.DoubleSide,
+  });
+  const svCopingMat = new THREE.MeshStandardMaterial({
+    map: materials.c26WallCoping.map,
+    bumpMap: materials.c26WallCoping.bumpMap,
+    bumpScale: 0.16,
+    roughness: 0.94,
+    metalness: 0.01,
+    side: THREE.DoubleSide,
+  });
+
+  const svWallNorth = [
+    [74.3, -68.45],
+    [77.2, -68.0],
+    [81.5, -67.0],
+    [86.5, -65.9],
+    [91.5, -64.8],
+  ];
+  const svWallSouth = [
+    [71.95, -61.92],
+    [74.5, -62.4],
+    [77.5, -62.8],
+    [81.5, -62.5],
+    [86.5, -61.6],
+    [91.8, -60.6],
+  ];
+  addDryStoneWall(group, svWallNorth, 1.05, 0.72, 0.46, 1.6, svWallMat, svCopingMat, getElevation, collisionPolys, 'CAMINO-SV-N');
+  addDryStoneWall(group, svWallSouth, 1.02, 0.72, 0.46, 1.6, svWallMat, svCopingMat, getElevation, collisionPolys, 'CAMINO-SV-S');
+
+  // 3D wild grass tufts hugging both walls (non-blocking)
+  const addWallEdgeGrass = (parent, pts, sideSign, elevFn, grassMat, seedBase, lushStart = false) => {
+    const pseudo = (n) => {
+      const s = Math.sin(n * 12.9898) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    let idx = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const pA = pts[i];
+      const pB = pts[i + 1];
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.2) continue;
+      // Walking +X (East): (-dz/len, dx/len) points South (+Z)
+      const inX = (-dz / segLen) * sideSign;
+      const inZ = (dx / segLen) * sideSign;
+      const count = Math.max(2, Math.round(segLen / 1.05));
+      for (let k = 0; k < count; k++) {
+        const t = (k + 0.35 + pseudo(seedBase + idx) * 0.3) / count;
+        const r1 = pseudo(seedBase + idx * 3 + 1);
+        const r2 = pseudo(seedBase + idx * 3 + 2);
+        const bx = pA[0] + dx * t;
+        const bz = pA[1] + dz * t;
+        const extraLush = lushStart && bx >= 61.0 && bx <= 67.5;
+        const off = (extraLush ? 0.42 + r1 * 0.42 : 0.30 + r1 * 0.16);
+        const wx = bx + inX * off;
+        const wz = bz + inZ * off;
+        const w = (extraLush ? 0.72 : 0.55) + r2 * 0.27;
+        const h = (extraLush ? 0.38 : 0.28) + r1 * 0.18;
+        const wy = elevFn(wx, wz) + h * 0.45;
+        const rotBase = r2 * Math.PI;
+        for (const rOff of [0, Math.PI * 0.5]) {
+          const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), grassMat);
+          card.position.set(wx, wy, wz);
+          card.rotation.y = rotBase + rOff;
+          card.receiveShadow = true;
+          parent.add(card);
+        }
+        idx++;
+      }
+    }
+  };
+
+  addWallEdgeGrass(
+    group,
+    [[61.2, -68.6], [65.8, -68.0], [70.5, -67.8], [74.5, -68.5], ...svWallNorth.slice(1)],
+    1,
+    getElevation,
+    materials.sanVicenteGrassTuft,
+    4100,
+    true
+  );
+  addWallEdgeGrass(
+    group,
+    [[64.67, -64.33], [72.03, -61.90], ...svWallSouth.slice(1)],
+    -1,
+    getElevation,
+    materials.sanVicenteGrassTuft,
+    4700,
+    false
+  );
+
+  // Wooden directional signpost "Camino San Vicente" at start of lane beside C-26 wall
+  const svSignX = 63.4;
+  const svSignZ = -67.45;
+  const svSignG = getElevation(svSignX, svSignZ);
+  const svSignGroup = new THREE.Group();
+  svSignGroup.position.set(svSignX, svSignG, svSignZ);
+  svSignGroup.rotation.y = -Math.PI * 0.22;
+
+  const svPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.15, 8), materials.darkTimber);
+  svPost.position.y = 0.85;
+  svPost.castShadow = true;
+  svSignGroup.add(svPost);
+
+  const svBoardMats = [
+    materials.darkTimber,
+    materials.darkTimber,
+    materials.darkTimber,
+    materials.darkTimber,
+    materials.sanVicenteSignFront,
+    materials.sanVicenteSignBack,
+  ];
+  const svBoard = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.38, 0.055), svBoardMats);
+  svBoard.position.y = 1.58;
+  svBoard.castShadow = true;
+  svSignGroup.add(svBoard);
+
+  const svCap = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.045, 0.11), materials.darkTimber);
+  svCap.position.y = 1.79;
+  svCap.castShadow = true;
+  svSignGroup.add(svCap);
+
+  group.add(svSignGroup);
+
   return { group };
 }
