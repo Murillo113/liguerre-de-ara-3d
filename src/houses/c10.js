@@ -273,8 +273,8 @@ function addTimberStreetBench(parent, pA, pB, outNx, outNz, getElevation, woodMa
 /**
  * Casa C-10 (C/ Única, nº 6, ref. 0267903YN4060N, año 1894):
  * 4 volúmenes fieles a las fotos reales:
- * - Volumen A: casona alta Este unificada (part5 + part6) con caliza dorada al Este/Sur,
- *   hastial Norte encalado, portal en arco, balcones apilados de forja, terraza elevada
+ * - Volumen A: casona alta Este unificada (part5 + part6) en mampostería del Sobrarbe unificada,
+ *   portal en arco, balcones apilados de forja, terraza elevada
  *   con bordillo de hierba verde viva, galería remetida Sur con 5 canecillos y chimenea.
  * - Volumen B: bloque terraza Norte (part2) de 1 planta con barandilla de forja y banco corrido.
  * - Volumen C: ala central Oeste de 2 plantas (part3 + part4) con cubierta unificada de teja,
@@ -293,21 +293,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   const part3 = getPart('_part3');
   const part4 = getPart('_part4');
 
-  // Shared materials
-  const warmStoneMat = new THREE.MeshStandardMaterial({
-    map: materials.c10WarmLimestone.map,
-    bumpMap: materials.c10WarmLimestone.bumpMap,
-    bumpScale: 0.14,
-    roughness: 0.91,
-    metalness: 0.02,
-  });
-  const limewashStoneMat = new THREE.MeshStandardMaterial({
-    map: materials.c10LimewashStone.map,
-    bumpMap: materials.c10LimewashStone.bumpMap,
-    bumpScale: 0.13,
-    roughness: 0.92,
-    metalness: 0.01,
-  });
+  // Shared materials (unified weathered Sobrarbe stone across tower & wings)
   const weatheredStoneMat = new THREE.MeshStandardMaterial({
     map: materials.c10WeatheredStone.map,
     bumpMap: materials.c10WeatheredStone.bumpMap,
@@ -409,12 +395,11 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   for (let i = 0; i < 4; i++) {
     const p1 = eastRing[i];
     const p2 = eastRing[(i + 1) % 4];
-    const mat = i === 3 ? limewashStoneMat : warmStoneMat;
-    const wGeo = buildRoofFittedWall(p1, p2, baseY, eValA(p1[0], p1[1]), eValA(p2[0], p2[1]), eMidA, mainRoofY, 3.3, false);
-    const pGeo = buildRoofFittedWall(p1, p2, 13.4, eValA(p1[0], p1[1]), eValA(p2[0], p2[1]), eMidA, mainRoofY, 3.3, true);
+    const wGeo = buildRoofFittedWall(p1, p2, baseY, eValA(p1[0], p1[1]), eValA(p2[0], p2[1]), eMidA, mainRoofY, 3.2, false);
+    const pGeo = buildRoofFittedWall(p1, p2, 13.4, eValA(p1[0], p1[1]), eValA(p2[0], p2[1]), eMidA, mainRoofY, 3.2, true);
     const isMain = i === 0;
     const label = isMain ? `Fachada principal (Este) · ${uLenA.toFixed(1).replace('.', ',')} m` : null;
-    aWalls.push(registerWall(`${b.id}_east`, i, p1, p2, wGeo, pGeo, mat, isMain, label));
+    aWalls.push(registerWall(`${b.id}_east`, i, p1, p2, wGeo, pGeo, weatheredStoneMat, isMain, label));
   }
 
   // Unified terracotta barrel-tile gable roof over part5 + part6
@@ -481,7 +466,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   const [chX, chZ] = toWorldA(12.1, eMidA);
   const chGrp = new THREE.Group();
   chGrp.position.set(chX, 24.8, chZ);
-  const chShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 2.0, 10), warmStoneMat);
+  const chShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 2.0, 10), weatheredStoneMat);
   chShaft.position.y = 0.85;
   chShaft.castShadow = true;
   chGrp.add(chShaft);
@@ -582,7 +567,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   const terGrp = new THREE.Group();
   terGrp.position.set(terCx, 0, terCz);
   terGrp.rotation.y = Math.atan2(ex, ez);
-  addBox(terGrp, 6.35, 3.95, 1.85, warmStoneMat, 0, 15.475, 0, true, true);
+  addBox(terGrp, 6.35, 3.95, 1.85, weatheredStoneMat, 0, 15.475, 0, true, true);
   addBox(terGrp, 6.46, 0.14, 1.96, sillStoneMat, 0, 17.48, 0, true, true);
   // Concrete planter curb + vertical wooden picket fence along outer South patio rim (x = -3.12)
   addBox(terGrp, 1.9, 0.52, 1.75, sillStoneMat, -2.18, 17.75, 0, true);
@@ -604,7 +589,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   const bnGrp = new THREE.Group();
   bnGrp.position.set(bnCx, 0, bnCz);
   bnGrp.rotation.y = Math.atan2(ex, ez);
-  addBox(bnGrp, 0.52, 1.85, 1.85, warmStoneMat, 0, 14.1, 0, true, true);
+  addBox(bnGrp, 0.52, 1.85, 1.85, weatheredStoneMat, 0, 14.1, 0, true, true);
   addBox(bnGrp, 0.58, 0.1, 1.92, sillStoneMat, 0, 15.05, 0, true, true);
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.54, 10), materials.c10BarnDoor);
   barrel.position.set(0, 15.37, 0.42);
@@ -647,8 +632,8 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   const logH = sPlacerA.placeOnFacade(0.285, 20.65, 0.02);
   addBox(logH, 2.45, 2.15, 0.08, materials.c10LoggiaPlaster, 0, 0, 0.01);
   // Projecting stone side cheeks + extended 0.94 m stone floor slab + 2 stone/timber support corbels
-  addBox(logH, 0.2, 2.25, 0.32, warmStoneMat, -1.28, 0, 0.14, true);
-  addBox(logH, 0.2, 2.25, 0.32, warmStoneMat, 1.28, 0, 0.14, true);
+  addBox(logH, 0.2, 2.25, 0.32, weatheredStoneMat, -1.28, 0, 0.14, true);
+  addBox(logH, 0.2, 2.25, 0.32, weatheredStoneMat, 1.28, 0, 0.14, true);
   addBox(logH, 2.76, 0.2, 0.94, sillStoneMat, 0, -1.08, 0.47, true, true);
   addBox(logH, 0.22, 0.28, 0.72, sillStoneMat, -0.98, -1.28, 0.34, true, true);
   addBox(logH, 0.22, 0.28, 0.72, sillStoneMat, 0.98, -1.28, 0.34, true, true);
@@ -796,7 +781,7 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   let p4EastLatWall = null;
   for (const [part, mat, ext] of [
     [part3, weatheredStoneMat, part3?.exterior],
-    [part4, warmStoneMat, part4Ext],
+    [part4, weatheredStoneMat, part4Ext],
   ]) {
     if (!part || !ext) continue;
     registerCollisionPoly(collisionPolys, b.id, { exterior: ext, holes: part.holes || [] });
@@ -1153,6 +1138,6 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
       pitch: 0.06,
     },
     customStyleLabel:
-      'Arquitectura real modelada en 3D (4 volúmenes: casona de caliza dorada con balcones y terraza verde, galería Sur con canecillos, terraza Norte, farol y garaje Oeste)',
+      'Arquitectura real modelada en 3D (4 volúmenes: casona en mampostería del Sobrarbe unificada con balcones y terraza verde, galería Sur con canecillos, terraza Norte, farol y garaje Oeste)',
   };
 }
