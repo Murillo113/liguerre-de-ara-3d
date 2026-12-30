@@ -63,15 +63,16 @@ function addRoofQuad(group, a, b, c, d, mat, scaleU = 3.0, scaleV = 2.6) {
 /**
  * Adds a slim recessed dark-wood/plaster window on C-16 facades.
  */
-function addRecessedWindow(parent, w, h, depth, plasterMat, timberMat, glassMat, x, y, z) {
+function addRecessedWindow(parent, w, h, depth, plasterMat, timberMat, glassMat, x, y, z, revealMat = null) {
   const grp = new THREE.Group();
   grp.position.set(x, y, z);
+  const jambMat = revealMat || plasterMat;
   // Dark interior backing & recessed plastered reveal cheeks
   addBox(grp, w, h, 0.04, glassMat, 0, 0, 0.02);
-  addBox(grp, 0.06, h, depth, plasterMat, -w * 0.5 + 0.03, 0, depth * 0.5, true);
-  addBox(grp, 0.06, h, depth, plasterMat, w * 0.5 - 0.03, 0, depth * 0.5, true);
-  addBox(grp, w, 0.06, depth, plasterMat, 0, h * 0.5 - 0.03, depth * 0.5, true);
-  addBox(grp, w, 0.07, depth + 0.04, plasterMat, 0, -h * 0.5 + 0.02, depth * 0.5 + 0.02, true);
+  addBox(grp, 0.06, h, depth, jambMat, -w * 0.5 + 0.03, 0, depth * 0.5, true);
+  addBox(grp, 0.06, h, depth, jambMat, w * 0.5 - 0.03, 0, depth * 0.5, true);
+  addBox(grp, w, 0.06, depth, jambMat, 0, h * 0.5 - 0.03, depth * 0.5, true);
+  addBox(grp, w, 0.07, depth + 0.04, jambMat, 0, -h * 0.5 + 0.02, depth * 0.5 + 0.02, true);
   // Inner wood window frame & center mullion
   addBox(grp, w - 0.14, 0.05, 0.05, timberMat, 0, h * 0.5 - 0.08, 0.06);
   addBox(grp, w - 0.14, 0.05, 0.05, timberMat, 0, -h * 0.5 + 0.08, 0.06);
@@ -79,6 +80,85 @@ function addRecessedWindow(parent, w, h, depth, plasterMat, timberMat, glassMat,
   addBox(grp, 0.05, h - 0.12, 0.05, timberMat, w * 0.5 - 0.08, 0, 0.06);
   addBox(grp, 0.035, h - 0.16, 0.04, timberMat, 0, 0, 0.06);
   parent.add(grp);
+}
+
+/**
+ * Adds a deeply recessed traditional wooden plank doorway with shadowed plaster reveals,
+ * frame seam, iron handle, and low stone/concrete threshold step.
+ */
+function addRecessedDoorway(parent, w, h, depth, plasterMat, revealMat, doorMat, thresholdMat, x, y, z) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  const darkRecessMat = new THREE.MeshStandardMaterial({ color: 0x1c120c, roughness: 0.96, metalness: 0.01 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.62, metalness: 0.55 });
+  // Deep recessed door leaf & shadow backing
+  addBox(grp, w - 0.12, h - 0.10, 0.05, darkRecessMat, 0, -0.02, 0.015);
+  addBox(grp, w - 0.20, h - 0.16, 0.045, doorMat, 0, -0.03, 0.042);
+  // Subtle vertical plank seam & iron handle
+  addBox(grp, 0.022, h - 0.20, 0.02, darkRecessMat, 0, -0.03, 0.066);
+  addBox(grp, 0.035, 0.13, 0.035, ironMat, -0.24, -0.06, 0.078);
+  // Shadowed plaster reveal cheeks & top soffit
+  addBox(grp, 0.08, h, depth, revealMat, -w * 0.5 + 0.04, 0, depth * 0.5, true);
+  addBox(grp, 0.08, h, depth, revealMat, w * 0.5 - 0.04, 0, depth * 0.5, true);
+  addBox(grp, w, 0.08, depth, revealMat, 0, h * 0.5 - 0.04, depth * 0.5, true);
+  // Slim outer plaster frame edge flush against the wall facade
+  addBox(grp, 0.06, h + 0.06, 0.06, plasterMat, -w * 0.5 - 0.02, 0.02, depth - 0.02, true);
+  addBox(grp, 0.06, h + 0.06, 0.06, plasterMat, w * 0.5 + 0.02, 0.02, depth - 0.02, true);
+  addBox(grp, w + 0.16, 0.08, 0.06, plasterMat, 0, h * 0.5 + 0.03, depth - 0.02, true);
+  // Low concrete/stone threshold step anchored cleanly down into terrain
+  addBox(grp, w + 0.12, 0.28, depth + 0.08, thresholdMat, 0, -h * 0.5 - 0.06, depth * 0.5 + 0.02, true, true);
+  parent.add(grp);
+}
+
+/**
+ * Adds a traditional black wrought-iron wall lantern (farol de pared)
+ * returning { glassMat, light } for dusk/dawn glow.
+ */
+function addC16WallLantern(parent, materials) {
+  const lamp = new THREE.Group();
+  const armLen = 0.58;
+  addBox(lamp, 0.06, 0.34, 0.05, materials.iron, 0, -0.04, 0.025);
+  addBox(lamp, 0.04, 0.04, armLen, materials.iron, 0, 0.08, armLen * 0.5);
+  const brace = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.30, 0.026), materials.iron);
+  brace.position.set(0, -0.04, armLen * 0.36);
+  brace.rotation.x = 0.76;
+  lamp.add(brace);
+
+  const curl = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.012, 6, 12), materials.iron);
+  curl.rotation.y = Math.PI / 2;
+  curl.position.set(0, -0.01, armLen * 0.52);
+  lamp.add(curl);
+
+  const hz = armLen - 0.04;
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4aa,
+    emissive: 0xffb347,
+    emissiveIntensity: 0.18,
+    roughness: 0.24,
+  });
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.22, 6), glassMat);
+  glass.position.set(0, -0.07, hz);
+  lamp.add(glass);
+
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.13, 6), materials.iron);
+  cap.position.set(0, 0.10, hz);
+  cap.castShadow = true;
+  lamp.add(cap);
+
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), materials.iron);
+  finial.position.set(0, 0.17, hz);
+  lamp.add(finial);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.045, 0.06, 6), materials.iron);
+  base.position.set(0, -0.20, hz);
+  lamp.add(base);
+
+  const light = new THREE.PointLight(0xffb454, 0.0, 14, 1.8);
+  light.position.set(0, -0.07, hz);
+  lamp.add(light);
+
+  parent.add(lamp);
+  return { glassMat, light };
 }
 
 /**
@@ -111,6 +191,7 @@ function addBeamBetween(parent, pA, pB, thickY, thickZ, mat, cast = true) {
 export function buildHouseC16(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
   const wallsMap = new Map();
   let mainFacadeInfo = null;
+  const lanternRefs = [];
   let buildingMaxY = -Infinity;
 
   const part1 = b.parts.find((p) => p.id.endsWith('_part1'));
@@ -184,6 +265,21 @@ export function buildHouseC16(group, b, getElevation, materials, clickableMeshes
     roughness: 0.75,
     metalness: 0.08,
   });
+  const revealShadowMat = new THREE.MeshStandardMaterial({
+    color: 0x9c8b68,
+    roughness: 0.94,
+    metalness: 0.01,
+  });
+  const plinthMat = new THREE.MeshStandardMaterial({
+    color: 0x4f2c1f,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  const doorWoodMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2314,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
 
   // Helper to build and optionally register a roof-fitted wall quad
   const addWall = (p1, p2, topY1, topY2, wallKey = null, label = null, isMain = false, mat = sandyMat) => {
@@ -252,26 +348,98 @@ export function buildHouseC16(group, b, getElevation, materials, clickableMeshes
     addWall(p1, p2, c16RoofY(u1), c16RoofY(u2), registerKey, null, false, sandyMat);
   }
 
-  // Subtle side windows on West (e0/e1) and East (e5) walls
-  for (const [edgeIdx, s, yOff, ww, wh] of [
-    [0, 0.50, 4.35, 0.68, 0.96],
-    [1, 0.48, 6.85, 0.62, 0.88],
-    [5, 0.45, 4.15, 0.72, 0.98],
-  ]) {
+  // Helper to place recessed openings & fixtures cleanly on any edge's decGroup
+  const placeOnEdge = (edgeIdx, s, y, outOffset = 0.02) => {
     const p1 = ext[edgeIdx];
     const p2 = ext[(edgeIdx + 1) % ext.length];
     const dx = p2[0] - p1[0];
     const dz = p2[1] - p1[1];
-    const elen = Math.hypot(dx, dz);
+    const elen = Math.hypot(dx, dz) || 1;
     const nx = dz / elen;
     const nz = -dx / elen;
-    const wx = p1[0] + dx * s + nx * 0.02;
-    const wz = p1[1] + dz * s + nz * 0.02;
-    const wWrap = new THREE.Group();
-    wWrap.position.set(wx, baseG + yOff, wz);
-    wWrap.rotation.y = Math.atan2(nx, nz);
-    addRecessedWindow(wWrap, ww, wh, 0.16, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0);
-    group.add(wWrap);
+    const wx = p1[0] + dx * s + nx * outOffset;
+    const wz = p1[1] + dz * s + nz * outOffset;
+    const holder = new THREE.Group();
+    holder.position.set(wx, y, wz);
+    holder.rotation.y = Math.atan2(nx, nz);
+    const info = wallsMap.get(`${part2.id}_e${edgeIdx}`);
+    const decTarget = info ? info.decGroup : group;
+    decTarget.add(holder);
+    return { holder, localGroundY: getElevation(wx, wz), edgeLen: elen, decTarget, nx, nz };
+  };
+
+  // Helper to add a terrain-following terracotta-brown base plinth strip along an edge segment
+  const addPlinthStrip = (edgeIdx, s0, s1, heightAboveG = 0.62) => {
+    const p1 = ext[edgeIdx];
+    const p2 = ext[(edgeIdx + 1) % ext.length];
+    const dx = p2[0] - p1[0];
+    const dz = p2[1] - p1[1];
+    const elen = Math.hypot(dx, dz) || 1;
+    const nx = dz / elen;
+    const nz = -dx / elen;
+    const a = [p1[0] + dx * s0 + nx * 0.025, p1[1] + dz * s0 + nz * 0.025];
+    const c = [p1[0] + dx * s1 + nx * 0.025, p1[1] + dz * s1 + nz * 0.025];
+    const gA = getElevation(a[0], a[1]);
+    const gC = getElevation(c[0], c[1]);
+    const pMesh = new THREE.Mesh(
+      buildSlopedWallQuad(a, c, Math.min(gA, gC) - 0.8, gA + heightAboveG, gC + heightAboveG, 3.0, false),
+      plinthMat
+    );
+    pMesh.receiveShadow = true;
+    const info = wallsMap.get(`${part2.id}_e${edgeIdx}`);
+    (info ? info.decGroup : group).add(pMesh);
+  };
+
+  // West facet e0 (2.94 m, beside SW corner & arched porch): 2 stacked windows, ground doorway, plinth & lantern
+  {
+    const w2 = placeOnEdge(0, 0.56, baseG + 6.35, 0.015);
+    addRecessedWindow(w2.holder, 0.78, 1.10, 0.18, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0, revealShadowMat);
+
+    const w1 = placeOnEdge(0, 0.56, baseG + 3.65, 0.015);
+    addRecessedWindow(w1.holder, 0.80, 1.14, 0.18, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0, revealShadowMat);
+
+    const doorPt = placeOnEdge(0, 0.58, 0, 0.015);
+    doorPt.holder.position.y = doorPt.localGroundY + 0.99;
+    addRecessedDoorway(
+      doorPt.holder,
+      1.04,
+      1.98,
+      0.20,
+      sandyMat,
+      revealShadowMat,
+      doorWoodMat,
+      materials.c16ConcreteMat,
+      0,
+      0,
+      0
+    );
+
+    addPlinthStrip(0, 0.00, 0.38, 0.62);
+    addPlinthStrip(0, 0.78, 1.00, 0.62);
+
+    const lampPt = placeOnEdge(0, 0.94, baseG + 4.10, 0.02);
+    lanternRefs.push(addC16WallLantern(lampPt.holder, materials));
+  }
+
+  // West facet e1 (5.22 m, angling North toward C-13): 3 stacked slim vertical windows & continuous plinth
+  {
+    const w2 = placeOnEdge(1, 0.36, baseG + 6.15, 0.015);
+    addRecessedWindow(w2.holder, 0.46, 1.04, 0.16, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0, revealShadowMat);
+
+    const w1 = placeOnEdge(1, 0.36, baseG + 3.55, 0.015);
+    addRecessedWindow(w1.holder, 0.46, 1.00, 0.16, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0, revealShadowMat);
+
+    const w0 = placeOnEdge(1, 0.36, 0, 0.015);
+    w0.holder.position.y = w0.localGroundY + 1.08;
+    addRecessedWindow(w0.holder, 0.46, 0.82, 0.16, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0, revealShadowMat);
+
+    addPlinthStrip(1, 0.00, 1.00, 0.62);
+  }
+
+  // Keep existing subtle East side window on e5
+  {
+    const e5w = placeOnEdge(5, 0.45, baseG + 4.15, 0.02);
+    addRecessedWindow(e5w.holder, 0.72, 0.98, 0.16, sandyMat, darkTimberMat, materials.darkGlass, 0, 0, 0);
   }
 
   // --- 2. ASYMMETRIC TERRACOTTA ROOF, CHIMNEY, DOWNSPOUT & YAGI TV ANTENNA ---
@@ -556,7 +724,7 @@ export function buildHouseC16(group, b, getElevation, materials, clickableMeshes
     walls: wallsMap,
     mainFacade: mainFacadeInfo,
     buildingMaxY,
-    lanternRefs: [],
+    lanternRefs,
     customFocus: {
       x: -21.2,
       z: 69.0,
