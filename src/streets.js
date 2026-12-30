@@ -937,10 +937,10 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // Plaza Norte West connector (joins Segment 1B into C-20's North Plaza sheets, trimmed clear of field)
   group.add(
     buildCoonsTerrainSheet(
-      [[40.5, -52.5], [47.5, -58.0]],
+      [[40.2, -51.6], [47.2, -57.6]],
       [[38.5, -43.8], [45.0, -45.2]],
-      [[40.5, -52.5], [38.5, -43.8]],
-      [[47.5, -58.0], [45.0, -45.2]],
+      [[40.2, -51.6], [38.5, -43.8]],
+      [[47.2, -57.6], [45.0, -45.2]],
       10,
       8,
       0.054,
@@ -953,9 +953,9 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // Plaza Norte -> C-24/C-26 forecourt
   group.add(
     buildCoonsTerrainSheet(
-      [[46.5, -65.5], [59.5, -68.2]],
-      [[45.5, -58.0], [60.8, -60.5]],
-      [[46.5, -65.5], [45.5, -58.0]],
+      [[50.2, -64.5], [59.5, -68.2]],
+      [[47.2, -57.6], [60.8, -60.5]],
+      [[50.2, -64.5], [47.2, -57.6]],
       [[59.5, -68.2], [60.8, -60.5]],
       10,
       8,
@@ -1538,6 +1538,326 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   svSignGroup.add(svCap);
 
   group.add(svSignGroup);
+
+  // =========================================================================
+  // 6. NORTHERN FIELD WALLS (C-12 -> C-26): STONE WALL, DIVIDING WALL, IVY WALL & CAR GATE
+  // =========================================================================
+  // Field 1 street-side dry-stone wall (from C-12 East pillar through yellow-barrier spot to corner pillar)
+  const field1StreetPts = [
+    [34.15, -39.55],
+    [35.6, -43.2],
+    [36.8, -46.0],
+    [38.4, -48.8],
+    [39.8, -51.2],
+  ];
+  addDryStoneWall(
+    group,
+    field1StreetPts,
+    1.05,
+    1.05,
+    0.46,
+    1.5,
+    svWallMat,
+    materials.c12DoorStone,
+    getElevation,
+    collisionPolys,
+    'FIELD1-STREET-WALL'
+  );
+
+  // Robust square stone corner pillar joining Field 1 wall, dividing wall & Field 2 ivy wall
+  const fCornerG = getElevation(39.8, -51.2);
+  const fCornerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.85, 0.58), svWallMat);
+  fCornerPillar.position.set(39.8, fCornerG + 0.325, -51.2);
+  fCornerPillar.castShadow = true;
+  fCornerPillar.receiveShadow = true;
+  group.add(fCornerPillar);
+  const fCornerCap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.10, 0.66), materials.c12DoorStone);
+  fCornerCap.position.set(39.8, fCornerG + 1.30, -51.2);
+  fCornerCap.castShadow = true;
+  fCornerCap.receiveShadow = true;
+  group.add(fCornerCap);
+
+  // Grass tufts along the street (SE) base of Field 1 stone wall
+  addWallEdgeGrass(
+    group,
+    field1StreetPts,
+    1,
+    getElevation,
+    materials.sanVicenteGrassTuft,
+    6100,
+    false
+  );
+
+  // Dividing dry-stone wall separating Field 1 (South) and Field 2 (North)
+  const fieldDivPts = [
+    [39.8, -51.2],
+    [30.0, -54.3],
+    [20.0, -57.4],
+    [10.0, -60.5],
+    [0.0, -63.6],
+    [-8.0, -66.0],
+  ];
+  addDryStoneWall(
+    group,
+    fieldDivPts,
+    0.92,
+    0.88,
+    0.46,
+    1.5,
+    svWallMat,
+    materials.c12DoorStone,
+    getElevation,
+    collisionPolys,
+    'FIELD-DIV-WALL'
+  );
+  // Subtle grass tufts spaced every ~2.2 m along the South base of the dividing wall
+  {
+    let dIdx = 0;
+    for (let i = 0; i < fieldDivPts.length - 1; i++) {
+      const pA = fieldDivPts[i];
+      const pB = fieldDivPts[i + 1];
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const segLen = Math.hypot(dx, dz);
+      const count = Math.max(2, Math.round(segLen / 2.2));
+      // Going WNW (dx<0, dz<0): (dz/len, -dx/len) points South (+Z)
+      const sX = dz / segLen;
+      const sZ = -dx / segLen;
+      for (let k = 0; k < count; k++) {
+        const t = (k + 0.5) / count;
+        const r = Math.abs(Math.sin((6300 + dIdx) * 12.9898) * 43758.5453) % 1;
+        const wx = pA[0] + dx * t + sX * (0.30 + r * 0.14);
+        const wz = pA[1] + dz * t + sZ * (0.30 + r * 0.14);
+        const h = 0.26 + r * 0.14;
+        const wy = getElevation(wx, wz) + h * 0.45;
+        for (const rOff of [0, Math.PI * 0.5]) {
+          const card = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.58 + r * 0.20, h),
+            materials.sanVicenteGrassTuft
+          );
+          card.position.set(wx, wy, wz);
+          card.rotation.y = r * Math.PI + rOff;
+          card.receiveShadow = true;
+          group.add(card);
+        }
+        dIdx++;
+      }
+    }
+  }
+
+  // Field 2 ivy-covered wall split in two segments around a wide double wooden car gate
+  const field2IvyA = [
+    [39.8, -51.2],
+    [42.4, -53.6],
+    [44.8, -56.0],
+  ];
+  const gA = [44.8, -56.0];
+  const gB = [47.1, -58.7];
+  const field2IvyB = [
+    [47.1, -58.7],
+    [48.8, -61.2],
+    [50.1, -63.8],
+  ];
+
+  addDryStoneWall(
+    group,
+    field2IvyA,
+    1.25,
+    1.25,
+    0.56,
+    1.5,
+    materials.c14IvyWallMat,
+    materials.c14IvyWallMat,
+    getElevation,
+    collisionPolys,
+    'FIELD2-IVY-WALL-A'
+  );
+  addDryStoneWall(
+    group,
+    field2IvyB,
+    1.25,
+    1.25,
+    0.56,
+    1.5,
+    materials.c14IvyWallMat,
+    materials.c14IvyWallMat,
+    getElevation,
+    collisionPolys,
+    'FIELD2-IVY-WALL-B'
+  );
+
+  const addIvyWallFoliage = (parent, pts, wallH, elevFn, ivyCardMat, ivyMoundMat, seedBase) => {
+    const pseudo = (n) => {
+      const s = Math.sin(n * 12.9898) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const moundGeo = new THREE.DodecahedronGeometry(1, 1);
+    let idx = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const pA = pts[i];
+      const pB = pts[i + 1];
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const segLen = Math.hypot(dx, dz);
+      if (segLen < 0.2) continue;
+      // Walking NE (dx>0, dz<0): (-dz/len, dx/len) points SE toward street
+      const stX = -dz / segLen;
+      const stZ = dx / segLen;
+      const stYaw = Math.atan2(stX, stZ);
+      const count = Math.max(2, Math.round(segLen / 0.75));
+      for (let k = 0; k <= count; k++) {
+        const t = k / count;
+        const r1 = pseudo(seedBase + idx * 3 + 1);
+        const r2 = pseudo(seedBase + idx * 3 + 2);
+        const r3 = pseudo(seedBase + idx * 3 + 3);
+        const bx = pA[0] + dx * t;
+        const bz = pA[1] + dz * t;
+        const gy = elevFn(bx, bz);
+
+        // Rounded organic ivy crown mound along the top of the wall
+        const mr = 0.42 + r1 * 0.12;
+        const mound = new THREE.Mesh(moundGeo, ivyMoundMat);
+        mound.scale.set(mr * 1.25, mr * 0.72, mr * 0.92);
+        mound.position.set(bx, gy + wallH + 0.08 + (r2 - 0.5) * 0.06, bz);
+        mound.rotation.set(r3 * 0.35, stYaw + (r2 - 0.5) * 0.5, r1 * 0.25);
+        mound.castShadow = true;
+        mound.receiveShadow = true;
+        parent.add(mound);
+
+        // Draping alpha-cutout ivy cards on street side (+0.30) & meadow side (-0.28)
+        for (const [sideOff, yawBase, yFrac, jitter] of [
+          [0.30, stYaw, 0.65, 0.18],
+          [-0.28, stYaw + Math.PI, 0.65, -0.18],
+          [0.24, stYaw, 1.09, -0.16],
+          [-0.22, stYaw + Math.PI, 1.09, 0.16],
+        ]) {
+          const cw = 0.95 + r2 * 0.25;
+          const ch = 0.95 + r3 * 0.23;
+          const card = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), ivyCardMat);
+          card.position.set(
+            bx + stX * sideOff,
+            gy + wallH * yFrac,
+            bz + stZ * sideOff
+          );
+          card.rotation.y = yawBase + (r1 - 0.5) * jitter;
+          card.castShadow = true;
+          card.receiveShadow = true;
+          parent.add(card);
+        }
+        idx++;
+      }
+    }
+  };
+
+  addIvyWallFoliage(group, field2IvyA, 1.25, getElevation, materials.c14GardenIvyCard, materials.c27IvyGreen, 7100);
+  addIvyWallFoliage(group, field2IvyB, 1.25, getElevation, materials.c14GardenIvyCard, materials.c27IvyGreen, 7600);
+
+  // Two ivy-clad stone gate pillars framing the wide car entrance (leaving ~3.05 m clear width)
+  for (const [px, pz] of [gA, gB]) {
+    const pg = getElevation(px, pz);
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.50, 2.0, 0.50), materials.c14IvyWallMat);
+    pillar.position.set(px, pg + 0.42, pz); // bottom at pg - 0.58, top at pg + 1.42
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    group.add(pillar);
+    // Ivy wrap draping top/outer face of each pillar
+    for (const [ox, oz, ry] of [[0.27, 0.12, Math.PI * 0.35], [-0.14, 0.27, -0.25]]) {
+      const pIvy = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.05), materials.c14GardenIvyCard);
+      pIvy.position.set(px + ox, pg + 1.12, pz + oz);
+      pIvy.rotation.y = ry;
+      group.add(pIvy);
+    }
+    registerCollisionPoly(collisionPolys, 'FIELD2-GATE-PILLAR', {
+      exterior: [
+        [px - 0.26, pz - 0.26],
+        [px + 0.26, pz - 0.26],
+        [px + 0.26, pz + 0.26],
+        [px - 0.26, pz + 0.26],
+      ],
+      holes: [],
+    });
+  }
+
+  // Wide double wooden farm gate for car access (non-blocking leaves so player can walk inside)
+  const gateWoodMat = new THREE.MeshStandardMaterial({
+    map: materials.c16WoodFenceMat.map,
+    bumpMap: materials.c16WoodFenceMat.bumpMap,
+    bumpScale: 0.08,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const gDx = gB[0] - gA[0];
+  const gDz = gB[1] - gA[1];
+  const gateSpan = Math.hypot(gDx, gDz);
+  const gYA = getElevation(gA[0], gA[1]);
+  const gYB = getElevation(gB[0], gB[1]);
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set((gA[0] + gB[0]) * 0.5, (gYA + gYB) * 0.5, (gA[1] + gB[1]) * 0.5);
+  gateGroup.rotation.order = 'YXZ';
+  gateGroup.rotation.y = Math.atan2(-gDz, gDx);
+  gateGroup.rotation.z = Math.atan2(gYB - gYA, gateSpan);
+
+  const leafW = (gateSpan - 0.54) * 0.5;
+  const leafH = 1.28;
+  const leafYBot = 0.08;
+  const leafYMid = leafYBot + leafH * 0.5;
+  const diagLen = Math.hypot(leafW - 0.14, leafH - 0.14);
+  const diagAng = Math.atan2(leafH - 0.14, leafW - 0.14);
+
+  for (const side of [-1, 1]) {
+    const leaf = new THREE.Group();
+    leaf.position.set(side * (leafW * 0.5 + 0.02), 0, 0);
+
+    // Outer & inner vertical stiles + top/mid/bottom rails
+    for (const sx of [-leafW * 0.5 + 0.042, leafW * 0.5 - 0.042]) {
+      const stile = new THREE.Mesh(new THREE.BoxGeometry(0.085, leafH, 0.085), materials.darkTimber);
+      stile.position.set(sx, leafYMid, 0);
+      stile.castShadow = true;
+      leaf.add(stile);
+    }
+    for (const ry of [leafYBot + 0.05, leafYMid, leafYBot + leafH - 0.05]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.085, 0.085), materials.darkTimber);
+      rail.position.set(0, ry, 0);
+      rail.castShadow = true;
+      leaf.add(rail);
+    }
+
+    // 9 vertical rustic timber planks slightly spaced
+    const numPlanks = 9;
+    const innerW = leafW - 0.18;
+    for (let p = 0; p < numPlanks; p++) {
+      const px = -innerW * 0.5 + ((p + 0.5) / numPlanks) * innerW;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.14, leafH - 0.04, 0.045), gateWoodMat);
+      plank.position.set(px, leafYMid, 0);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      leaf.add(plank);
+    }
+
+    // Diagonal Z-brace for traditional farm-gate stiffness
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 0.075, 0.075), materials.darkTimber);
+    brace.position.set(0, leafYMid, 0.015);
+    brace.rotation.z = side < 0 ? diagAng : -diagAng;
+    brace.castShadow = true;
+    leaf.add(brace);
+
+    // Two black iron strap hinges on outer jamb side
+    for (const hy of [leafYBot + 0.28, leafYBot + leafH - 0.28]) {
+      const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.07), materials.iron);
+      hinge.position.set(side * (leafW * 0.5 - 0.19), hy, 0.032);
+      leaf.add(hinge);
+    }
+    gateGroup.add(leaf);
+  }
+  // Central vertical iron drop latch / bolt
+  const latch = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.58, 0.055), materials.iron);
+  latch.position.set(0, leafYMid - 0.06, 0.052);
+  gateGroup.add(latch);
+  const latchBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.04), materials.iron);
+  latchBar.position.set(0, leafYMid + 0.06, 0.058);
+  gateGroup.add(latchBar);
+
+  group.add(gateGroup);
 
   return { group };
 }
