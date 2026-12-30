@@ -467,6 +467,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       const isEastOchre =
         (part === part6 && (i === 3 || i === 4)) ||
         (part === part5 && i === 3);
+      const isNorthPlaster = part === part5 && i === 2;
       const isSeam = (part === part6 && i === 2) || (part === part5 && i === 0);
 
       const wallKey = `${part.id}_e${i}`;
@@ -495,7 +496,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
         group.add(upMesh);
         clickableMeshes.push(upMesh);
       } else {
-        const wMat = isEastOchre ? eastOchreMat : stoneMat;
+        const wMat = isEastOchre ? eastOchreMat : isNorthPlaster ? materials.c02GalleryCream : stoneMat;
         const wGeo = buildWallQuad(p1, p2, mainBaseY, unifiedEaveY, 3.5, false);
         mesh = new THREE.Mesh(wGeo, wMat);
         mesh.castShadow = true;
@@ -514,7 +515,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
 
       const decGroup = new THREE.Group();
       decGroup.userData = { buildingId: b.id, wallKey, isFacadeDetail: true, isMainDetail: isFrontInner };
-      if (!isFrontInner && !isEastOchre && !isSeam && edgeLen >= 4.5) {
+      if (!isFrontInner && !isEastOchre && !isNorthPlaster && !isSeam && edgeLen >= 4.5) {
         const eG = (getElevation(p1[0], p1[1]) + getElevation(p2[0], p2[1])) * 0.5;
         decorateC02RearWindowRow(decGroup, p1, p2, eG, unifiedEaveY, 2, materials);
       }
@@ -881,6 +882,111 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     );
   }
   eastDec.add(eastFenceH);
+
+  // --- NORTH CREAM-PLASTER FACADE (part5 e2: s=0 NE/left .. s=1 NW/right) ---
+  const northWallEntry = part5 && wallsMap.get(`${part5.id}_e2`);
+  if (northWallEntry) {
+    const northDec = northWallEntry.decGroup;
+    const np1 = part5.exterior[2]; // (-3.69, -28.92) NW (s=1)
+    const np2 = part5.exterior[3]; // (13.53, -24.11) NE (s=0)
+    const nLen = Math.hypot(np2[0] - np1[0], np2[1] - np1[1]);
+    const nPlacer = createFacadePlacer(np1, np2, (np2[1] - np1[1]) / nLen, -(np2[0] - np1[0]) / nLen, getElevation);
+
+    const addNorthWindow = (s, y, w, h) => {
+      const wh = nPlacer.placeOnFacade(s, y, 0.025);
+      addBox(wh, w + 0.16, h + 0.16, 0.07, materials.lintelStone, 0, 0, 0.025, true);
+      addBox(wh, w, h, 0.05, materials.c02DarkWood, 0, 0, 0.048);
+      addBox(wh, w - 0.14, h - 0.14, 0.04, materials.darkGlass, 0, 0, 0.064);
+      addBox(wh, w + 0.22, 0.09, 0.14, materials.lintelStone, 0, -h * 0.5 - 0.04, 0.05, true);
+      northDec.add(wh);
+    };
+
+    // Left pair (s=0.14, 0.25) & Right pair (s=0.56, 0.67)
+    for (const ws of [0.14, 0.25, 0.56, 0.67]) {
+      const wg = nPlacer.groundAtS(ws);
+      addNorthWindow(ws, wg + 1.75, 0.88, 1.38);
+      addNorthWindow(ws, galleryDeckY + 1.35, 0.88, 1.48);
+    }
+    // Central upper attic window (s=0.41)
+    addNorthWindow(0.41, unifiedEaveY - 1.15, 0.78, 1.12);
+
+    // Tall metal chimney pipe at NW corner (s=0.95)
+    const pipeBaseY = unifiedEaveY - 0.5;
+    const pipeH = 3.2;
+    const nPipeH = nPlacer.placeOnFacade(0.95, pipeBaseY + pipeH * 0.5, 0.12);
+    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, pipeH, 10), materials.iron);
+    flue.castShadow = true;
+    nPipeH.add(flue);
+    northDec.add(nPipeH);
+  }
+
+  // --- BACKGROUND IVY-COVERED WALL, WIRE FENCE & CYPRESS (between C-02 NE and C-12 SW) ---
+  const bgWallPts = [
+    [12.5, -24.6],
+    [10.4, -28.0],
+    [11.8, -33.2],
+  ];
+  const bgRng = seededRng(20299);
+  for (let seg = 0; seg < bgWallPts.length - 1; seg++) {
+    const [ax, az] = bgWallPts[seg];
+    const [bx, bz] = bgWallPts[seg + 1];
+    const segLen = Math.hypot(bx - ax, bz - az);
+    const midX = (ax + bx) * 0.5;
+    const midZ = (az + bz) * 0.5;
+    const baseG = getElevation(midX, midZ);
+    const wallH = seg === 0 ? 2.25 : 1.75;
+    const wHolder = new THREE.Group();
+    wHolder.position.set(midX, baseG + wallH * 0.5 - 0.1, midZ);
+    wHolder.rotation.y = Math.atan2(-(bz - az), bx - ax);
+
+    if (seg === 0) {
+      // Solid stone wall covered in dense green ivy
+      addBox(wHolder, segLen, wallH, 0.45, materials.c14IvyWallMat, 0, 0, 0, true, true);
+      for (let k = 0; k < 22; k++) {
+        const lx = (bgRng() - 0.5) * segLen;
+        const ly = (bgRng() - 0.35) * wallH;
+        const lz = (bgRng() - 0.5) * 0.42;
+        addLeafyTuft(wHolder, lx, ly, lz, 0.72 + bgRng() * 0.45, materials.c02IvyMat, bgRng() * Math.PI);
+      }
+    } else {
+      // Wire mesh fence with metal posts
+      const numPosts = 4;
+      for (let p = 0; p < numPosts; p++) {
+        const px = ((p / (numPosts - 1)) - 0.5) * segLen;
+        addBox(wHolder, 0.05, wallH, 0.05, materials.iron, px, 0, 0, true);
+      }
+      for (const ry of [-wallH * 0.35, 0, wallH * 0.38]) {
+        addBox(wHolder, segLen, 0.025, 0.025, materials.iron, 0, ry, 0);
+      }
+      // Partial ivy creeping onto first half of fence
+      for (let k = 0; k < 10; k++) {
+        const lx = -segLen * 0.5 + bgRng() * (segLen * 0.45);
+        const ly = (bgRng() - 0.4) * wallH * 0.85;
+        addLeafyTuft(wHolder, lx, ly, (bgRng() - 0.5) * 0.18, 0.65 + bgRng() * 0.35, materials.c02IvyMat, bgRng() * Math.PI);
+      }
+    }
+    group.add(wHolder);
+  }
+
+  // Tall cypress/evergreen tree behind the ivy wall
+  const cypX = 9.4;
+  const cypZ = -29.8;
+  const cypG = getElevation(cypX, cypZ);
+  const cypGroup = new THREE.Group();
+  cypGroup.position.set(cypX, cypG - 0.1, cypZ);
+  const cypTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 7), materials.c02VineWoodMat);
+  cypTrunk.position.y = 1.1;
+  cypTrunk.castShadow = true;
+  cypGroup.add(cypTrunk);
+  const cypCrown1 = new THREE.Mesh(new THREE.ConeGeometry(1.55, 5.2, 8), materials.c02IvyClusterMat);
+  cypCrown1.position.y = 4.2;
+  cypCrown1.castShadow = true;
+  cypGroup.add(cypCrown1);
+  const cypCrown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.8, 8), materials.c02IvyBrightMat);
+  cypCrown2.position.y = 6.4;
+  cypCrown2.castShadow = true;
+  cypGroup.add(cypCrown2);
+  group.add(cypGroup);
 
   // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, pole streetlamp, NO woodpile!) ---
   if (part3) {

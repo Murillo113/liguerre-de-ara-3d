@@ -334,17 +334,9 @@ export function buildHouseC06(group, b, getElevation, materials, clickableMeshes
   const northInfo = registerWall('rear_north', 'Fachada trasera (Norte) · 8,3 m', NW, NE, 3.6);
   const eastInfo = registerWall('side_east', 'Fachada lateral Este · 11,8 m', NE, SE, 3.6);
 
-  // Subtle rear windows on West (rear half only, s < 0.42), North, and East walls
+  // Subtle rear windows on West (rear half only, s < 0.42)
   addSecondaryStoneWindow(westInfo.decGroup, SW, NW, 0.25, gMid + 3.85, 0.86, 1.12, materials, getElevation);
   addSecondaryStoneWindow(westInfo.decGroup, SW, NW, 0.25, gMid + 6.05, 0.84, 1.04, materials, getElevation);
-
-  addSecondaryStoneWindow(northInfo.decGroup, NW, NE, 0.30, gMid + 3.85, 0.90, 1.18, materials, getElevation);
-  addSecondaryStoneWindow(northInfo.decGroup, NW, NE, 0.70, gMid + 3.85, 0.90, 1.18, materials, getElevation);
-  addSecondaryStoneWindow(northInfo.decGroup, NW, NE, 0.30, gMid + 6.10, 0.86, 1.10, materials, getElevation);
-  addSecondaryStoneWindow(northInfo.decGroup, NW, NE, 0.70, gMid + 6.10, 0.86, 1.10, materials, getElevation);
-
-  addSecondaryStoneWindow(eastInfo.decGroup, NE, SE, 0.62, gMid + 3.85, 0.86, 1.12, materials, getElevation);
-  addSecondaryStoneWindow(eastInfo.decGroup, NE, SE, 0.62, gMid + 6.05, 0.84, 1.06, materials, getElevation);
 
   // Black wrought-iron wall lantern (farol de pared) near SE corner on East alley wall
   const eLen = Math.hypot(SE[0] - NE[0], SE[1] - NE[1]);
@@ -352,6 +344,139 @@ export function buildHouseC06(group, b, getElevation, materials, clickableMeshes
   const lampH = ePlacer.placeOnFacade(0.055, seG + 3.96, 0.04);
   lanternRefs.push(addC06WallLantern(lampH, 0.68, materials));
   eastInfo.decGroup.add(lampH);
+
+  // --- 1B. EAST ALLEY FACADE DETAILS (s=0 SE/left .. s=1 NE/right) ---
+  // Upper whitewashed/cream plaster panel on right 66% of East wall (above stone ground floor)
+  const plasterBotY = gMid + 3.05;
+  const plasterH = eaveY - plasterBotY;
+  const plasterPanel = ePlacer.placeOnFacade(0.67, plasterBotY + plasterH * 0.5, 0.015);
+  addBox(plasterPanel, eLen * 0.66, plasterH, 0.03, materials.c02GalleryCream, 0, 0, 0, false, true);
+  eastInfo.decGroup.add(plasterPanel);
+
+  // Exposed wooden eave rafters (canecillos) along East eave
+  for (let r = 0; r < 14; r++) {
+    const rs = 0.03 + (r / 13) * 0.94;
+    const rafH = ePlacer.placeOnFacade(rs, eaveY - 0.12, 0.22);
+    addBox(rafH, 0.1, 0.14, 0.48, materials.darkTimber, 0, 0, 0, true);
+    eastInfo.decGroup.add(rafH);
+  }
+
+  // Vertical grey zinc downspout at NE corner (s=0.975)
+  const neG = ePlacer.groundAtS(0.975);
+  const ePipeH = ePlacer.placeOnFacade(0.975, (eaveY + neG) * 0.5, 0.09);
+  ePipeH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, eaveY - neG + 0.15, 8), materials.iron));
+  eastInfo.decGroup.add(ePipeH);
+
+  // Ground floor: dark wooden garage/barn door on left (s=0.16)
+  const gDoorG = ePlacer.groundAtS(0.16);
+  const gDoorH = ePlacer.placeOnFacade(0.16, gDoorG, 0.02);
+  addBox(gDoorH, 2.55, 0.22, 0.16, materials.c06CutStone, 0, 2.52, 0.04, true);
+  addBox(gDoorH, 2.38, 2.45, 0.08, materials.belfryDark, 0, 1.22, 0.02);
+  addBox(gDoorH, 2.3, 2.4, 0.05, materials.c06DoorWood, 0, 1.2, 0.04);
+  eastInfo.decGroup.add(gDoorH);
+
+  // Ground floor: two stone-framed recessed windows on right half (s=0.58, s=0.79)
+  for (const ws of [0.58, 0.79]) {
+    const wg = ePlacer.groundAtS(ws);
+    const wH = ePlacer.placeOnFacade(ws, wg + 1.32, 0.02);
+    addBox(wH, 1.16, 0.16, 0.14, materials.c06CutStone, 0, 0.65, 0.04, true);
+    addBox(wH, 1.18, 0.12, 0.18, materials.c06CutStone, 0, -0.62, 0.06, true);
+    addBox(wH, 0.94, 1.18, 0.07, materials.belfryDark, 0, 0, 0.025);
+    addBox(wH, 0.82, 1.08, 0.04, materials.c06WoodShutter, 0, 0, 0.045);
+    eastInfo.decGroup.add(wH);
+  }
+
+  // Small square stone window in stone section above garage door (s=0.28)
+  const smWH = ePlacer.placeOnFacade(0.28, gMid + 3.65, 0.02);
+  addBox(smWH, 0.52, 0.52, 0.08, materials.c06CutStone, 0, 0, 0.02);
+  addBox(smWH, 0.34, 0.34, 0.06, materials.belfryDark, 0, 0, 0.04);
+  eastInfo.decGroup.add(smWH);
+
+  // 1st floor: two deep recessed windows in whitewashed plaster (s=0.54, s=0.74)
+  for (const ws of [0.54, 0.74]) {
+    const wH = ePlacer.placeOnFacade(ws, gMid + 4.35, 0.03);
+    addBox(wH, 1.18, 0.12, 0.18, materials.c06CutStone, 0, -0.58, 0.06, true);
+    addBox(wH, 0.98, 1.08, 0.08, materials.belfryDark, 0, 0, 0.02);
+    addBox(wH, 0.86, 0.98, 0.04, materials.c06WoodShutter, 0, 0, 0.045);
+    eastInfo.decGroup.add(wH);
+  }
+
+  // Attic: square window with vertical iron grille (reja) under eave (s=0.54)
+  const attH = ePlacer.placeOnFacade(0.54, eaveY - 0.88, 0.03);
+  addBox(attH, 0.96, 0.96, 0.07, materials.belfryDark, 0, 0, 0.02);
+  addBox(attH, 0.86, 0.86, 0.04, materials.c06WoodShutter, 0, 0, 0.04);
+  for (let gi = -2; gi <= 2; gi++) {
+    addBox(attH, 0.022, 0.94, 0.022, materials.iron, gi * 0.18, 0, 0.09);
+  }
+  addBox(attH, 0.94, 0.025, 0.025, materials.iron, 0, 0.46, 0.09);
+  addBox(attH, 0.94, 0.025, 0.025, materials.iron, 0, -0.46, 0.09);
+  eastInfo.decGroup.add(attH);
+
+  // --- 1C. NORTH GABLE FACADE DETAILS (s=0 NE/left .. s=1 NW/right) ---
+  const nLen = Math.hypot(NE[0] - NW[0], NE[1] - NW[1]);
+  const nPlacer = createFacadePlacer(NW, NE, (NE[1] - NW[1]) / nLen, -(NE[0] - NW[0]) / nLen, getElevation);
+
+  // Ground floor: arched stone entrance doorway (s=0.40) + brown wooden plaque (s=0.22)
+  const nDoorG = nPlacer.groundAtS(0.40);
+  const nDoorH = nPlacer.placeOnFacade(0.40, nDoorG, 0.03);
+  addBox(nDoorH, 1.38, 1.65, 0.16, materials.c06CutStone, 0, 0.82, 0.04, true);
+  const nArch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.69, 0.69, 0.16, 12, 1, false, 0, Math.PI),
+    materials.c06CutStone
+  );
+  nArch.rotation.z = Math.PI / 2;
+  nArch.rotation.x = Math.PI / 2;
+  nArch.position.set(0, 1.65, 0.04);
+  nDoorH.add(nArch);
+  addBox(nDoorH, 1.02, 1.65, 0.06, materials.c06DoorWood, 0, 0.82, 0.10);
+  const nDoorArch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.51, 0.51, 0.06, 12, 1, false, 0, Math.PI),
+    materials.c06DoorWood
+  );
+  nDoorArch.rotation.z = Math.PI / 2;
+  nDoorArch.rotation.x = Math.PI / 2;
+  nDoorArch.position.set(0, 1.65, 0.10);
+  nDoorH.add(nDoorArch);
+  northInfo.decGroup.add(nDoorH);
+
+  // Small brown wooden plaque to the left of arched doorway
+  const nPlaqueH = nPlacer.placeOnFacade(0.22, nDoorG + 1.55, 0.04);
+  addBox(nPlaqueH, 0.55, 0.36, 0.04, materials.c06DoorWood, 0, 0, 0.02);
+  northInfo.decGroup.add(nPlaqueH);
+
+  // Ground floor right rectangular doorway/window (s=0.76)
+  const nRightG = nPlacer.groundAtS(0.76);
+  const nRightH = nPlacer.placeOnFacade(0.76, nRightG + 1.05, 0.02);
+  addBox(nRightH, 1.08, 0.16, 0.14, materials.c06CutStone, 0, 1.08, 0.04, true);
+  addBox(nRightH, 0.90, 2.02, 0.07, materials.belfryDark, 0, 0, 0.025);
+  northInfo.decGroup.add(nRightH);
+
+  // 1st floor: small square stone window (s=0.33) + balcony on right (s=0.66)
+  const nSqH = nPlacer.placeOnFacade(0.33, gMid + 3.65, 0.02);
+  addBox(nSqH, 0.88, 0.88, 0.10, materials.c06CutStone, 0, 0, 0.03, true);
+  addBox(nSqH, 0.62, 0.62, 0.06, materials.belfryDark, 0, 0, 0.055);
+  northInfo.decGroup.add(nSqH);
+
+  const nBalH = nPlacer.placeOnFacade(0.66, gMid + 3.75, 0.02);
+  buildC06BellyBalcony(nBalH, 1.48, 0.50, 2, materials, false);
+  const nBalOpenH = nPlacer.placeOnFacade(0.66, gMid + 4.72, 0.01);
+  buildC06ShutteredOpening(nBalOpenH, 0.92, 1.92, false, materials, 0.30, 0.20);
+  northInfo.decGroup.add(nBalH);
+  northInfo.decGroup.add(nBalOpenH);
+
+  // Attic gable: two small recessed windows (s=0.38, s=0.60)
+  for (const as of [0.38, 0.60]) {
+    const nAttH = nPlacer.placeOnFacade(as, eaveY + 0.75, 0.02);
+    addBox(nAttH, 0.82, 0.86, 0.07, materials.belfryDark, 0, 0, 0.025);
+    addBox(nAttH, 0.72, 0.76, 0.04, materials.c06WoodShutter, 0, 0, 0.045);
+    northInfo.decGroup.add(nAttH);
+  }
+
+  // Vertical grey zinc downspout at NW corner (s=0.975)
+  const nwG = nPlacer.groundAtS(0.975);
+  const nPipeH = nPlacer.placeOnFacade(0.975, (eaveY + nwG) * 0.5, 0.09);
+  nPipeH.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, eaveY - nwG + 0.15, 8), materials.iron));
+  northInfo.decGroup.add(nPipeH);
 
   // --- 2. SOUTH MAIN GABLE FACADE DETAILS ---
   const frontDec = mainFacadeInfo.decGroup;
