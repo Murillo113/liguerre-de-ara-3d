@@ -250,6 +250,118 @@ function addTimberLintelWindow(holder, w, h, lintelMat, sillMat, glassMat, hasPl
   }
 }
 
+function seededRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createVolumetricCardGeo() {
+  const p1 = new THREE.PlaneGeometry(1, 1);
+  const p2 = new THREE.PlaneGeometry(1, 1);
+  p2.rotateY(Math.PI * 0.44);
+  const p3 = new THREE.PlaneGeometry(0.95, 0.95);
+  p3.rotateX(Math.PI * 0.36);
+  p3.rotateY(Math.PI * 0.22);
+  const planes = [p1, p2, p3].map((g) => g.toNonIndexed());
+  const totalVerts = planes.reduce((s, g) => s + g.attributes.position.count, 0);
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  let o3 = 0;
+  let o2 = 0;
+  for (const ng of planes) {
+    pos.set(ng.attributes.position.array, o3);
+    norm.set(ng.attributes.normal.array, o3);
+    uv.set(ng.attributes.uv.array, o2);
+    o3 += ng.attributes.position.array.length;
+    o2 += ng.attributes.uv.array.length;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return out;
+}
+
+function addTreeBranch(parent, p0, p1, rBot, rTop, mat) {
+  const v0 = new THREE.Vector3(...p0);
+  const v1 = new THREE.Vector3(...p1);
+  const dir = new THREE.Vector3().subVectors(v1, v0);
+  const len = dir.length();
+  const geo = new THREE.CylinderGeometry(rTop, rBot, len, 7);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(v0).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+
+/**
+ * Adds a slender, airy green deciduous broadleaf tree with bark trunk, upward limbs,
+ * and alpha-cutout leaf cards (replacing the bulky blossom blob beside C-26).
+ */
+function addSlenderGreenTree(parent, x, z, getElevation, materials) {
+  const gy = getElevation(x, z);
+  const tGrp = new THREE.Group();
+  tGrp.position.set(x, gy - 0.15, z);
+
+  const trunkMat = materials.c14TreeBark || materials.c26TimberLintel;
+  addTreeBranch(tGrp, [0, 0, 0], [0.06, 2.35, -0.04], 0.16, 0.105, trunkMat);
+
+  const limbs = [
+    { start: [0.04, 2.05, -0.03], end: [-0.85, 3.85, 0.55], r0: 0.085, r1: 0.032 },
+    { start: [0.05, 2.15, -0.03], end: [0.90, 3.95, 0.40], r0: 0.085, r1: 0.032 },
+    { start: [0.04, 2.20, -0.04], end: [0.15, 4.10, -0.85], r0: 0.080, r1: 0.030 },
+    { start: [0.03, 2.15, -0.03], end: [-0.65, 4.25, -0.60], r0: 0.075, r1: 0.028 },
+    { start: [0.05, 2.28, -0.02], end: [0.20, 4.75, 0.10], r0: 0.072, r1: 0.026 },
+  ];
+  const canopyCenters = [];
+  for (const l of limbs) {
+    addTreeBranch(tGrp, l.start, l.end, l.r0, l.r1, trunkMat);
+    canopyCenters.push({ x: l.end[0], y: l.end[1], z: l.end[2], rad: 0.92 });
+  }
+  canopyCenters.push({ x: 0.0, y: 4.45, z: 0.0, rad: 1.05 });
+
+  const trRng = seededRng(26478);
+  const targetClusters = 52;
+  const cardGeo = createVolumetricCardGeo();
+  const leafInst = new THREE.InstancedMesh(cardGeo, materials.c14TreeLeafCard, targetClusters);
+  leafInst.castShadow = true;
+  leafInst.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+  for (let i = 0; i < targetClusters; i++) {
+    const c = canopyCenters[i % canopyCenters.length];
+    const ang = trRng() * Math.PI * 2;
+    const el = (trRng() - 0.35) * Math.PI * 0.72;
+    const dist = c.rad * (0.22 + trRng() * 0.78);
+    const s = 0.65 + trRng() * 0.50;
+    dummy.position.set(
+      c.x + Math.cos(ang) * Math.cos(el) * dist,
+      c.y + Math.sin(el) * dist * 0.82,
+      c.z + Math.sin(ang) * Math.cos(el) * dist
+    );
+    dummy.rotation.set((trRng() - 0.5) * 0.8, trRng() * Math.PI * 2, (trRng() - 0.5) * 0.8);
+    dummy.scale.set(s, s * 0.92, s);
+    dummy.updateMatrix();
+    leafInst.setMatrixAt(i, dummy.matrix);
+    const v = 0.85 + trRng() * 0.27;
+    tint.setRGB(v * 0.88, v * 1.06, v * 0.78);
+    leafInst.setColorAt(i, tint);
+  }
+  leafInst.instanceMatrix.needsUpdate = true;
+  if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
+  tGrp.add(leafInst);
+  parent.add(tGrp);
+}
+
 /**
  * Adds a simple organic deciduous or spring blossom tree with trunk and clustered canopy lobes.
  */
@@ -319,7 +431,7 @@ function addNotchedPlaque(parent, w, h, depth, normPts, frontMat, sideMat) {
  * Casa C-26 ("La Concellata", ref. 22152B00500182, año 2002):
  * mampostería gris-azulada del Sobrarbe, cubierta de teja mixta gris-parda con gran voladizo
  * lateral Este (sin chimenea), balconera de forja, dinteles de madera, placas talladas,
- * porchete con cancela de madera, pérgola y caseta Este, árbol florido y muro continuo de
+ * porchete con cancela de madera, pérgola y caseta Este, árbol verde y muro continuo de
  * piedra seca con lajas de canto que acompaña toda la calle hacia la Iglesia de la Asunción (C-27).
  */
 export function buildHouseC26(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
@@ -767,8 +879,8 @@ export function buildHouseC26(group, b, getElevation, materials, clickableMeshes
     group.add(rMesh);
   }
 
-  // Flowering white-pink spring fruit tree on the left yard + 2 deciduous backdrop trees behind NE/E
-  addYardTree(group, 47.8, -79.6, getElevation, 2.1, 0.19, 2.25, materials.c26BlossomFoliage, materials.c26TimberLintel, 1.2);
+  // Slender green deciduous tree on the left yard + 2 deciduous backdrop trees behind NE/E
+  addSlenderGreenTree(group, 47.8, -79.6, getElevation, materials);
   const bgLeafMat = new THREE.MeshStandardMaterial({ color: 0x5c6838, roughness: 0.92 });
   addYardTree(group, 64.8, -84.2, getElevation, 3.8, 0.28, 3.1, bgLeafMat, materials.c26TimberLintel, 2.7);
   addYardTree(group, 73.2, -79.8, getElevation, 3.2, 0.24, 2.7, bgLeafMat, materials.c26TimberLintel, 4.1);
