@@ -959,7 +959,23 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
       [[59.5, -68.2], [60.8, -60.5]],
       10,
       8,
-      0.054,
+      0.052,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // C-24 West wall-to-wall forecourt (fills bare blue shadow wedge up to C-24 stone wall & staircase)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[59.0, -64.8], [65.12, -64.12]],
+      [[58.5, -52.6], [61.26, -52.72]],
+      [[59.0, -64.8], [58.5, -52.6]],
+      [[65.12, -64.12], [61.26, -52.72]],
+      10,
+      14,
+      0.050,
       getElevation,
       plazaMat,
       3.8
