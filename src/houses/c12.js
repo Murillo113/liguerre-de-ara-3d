@@ -400,7 +400,19 @@ function addPyreneanChimney(group, x, y, z, stoneMat, capMat) {
 /**
  * Adds a terrain-following rustic stone courtyard wall with stone cap & collision strips.
  */
-function addCourtyardWall(group, pts, wallH, thickness, buryDepth, wallMat, capMat, getElevation, collisionPolys, buildingId) {
+function addCourtyardWall(
+  group,
+  pts,
+  wallH,
+  thickness,
+  buryDepth,
+  wallMat,
+  capMat,
+  getElevation,
+  collisionPolys,
+  buildingId,
+  fixedTopY = null
+) {
   const halfT = thickness * 0.5;
   const tileM = 2.6;
   const verts = [];
@@ -411,7 +423,24 @@ function addCourtyardWall(group, pts, wallH, thickness, buryDepth, wallMat, capM
     vA.push(...a, ...b, ...c, ...a, ...c, ...d);
     uA.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
   };
+
+  let flatBaseY = null;
+  if (fixedTopY !== null) {
+    let minG = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      minG = Math.min(minG, getElevation(pts[i][0], pts[i][1]));
+      if (i < pts.length - 1) {
+        const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+        const mz = (pts[i][1] + pts[i + 1][1]) * 0.5;
+        minG = Math.min(minG, getElevation(mx, mz));
+      }
+    }
+    flatBaseY = minG - buryDepth;
+  }
+
   let acc = 0;
+  const ct = 0.08;
+  const endU = thickness / tileM;
   for (let i = 0; i < pts.length - 1; i++) {
     const pA = pts[i];
     const pB = pts[i + 1];
@@ -431,10 +460,10 @@ function addCourtyardWall(group, pts, wallH, thickness, buryDepth, wallMat, capM
       const z1 = pA[1] + dz * f1;
       const g0 = getElevation(x0, z0);
       const g1 = getElevation(x1, z1);
-      const b0 = g0 - buryDepth;
-      const b1 = g1 - buryDepth;
-      const t0 = g0 + wallH;
-      const t1 = g1 + wallH;
+      const b0 = flatBaseY !== null ? flatBaseY : g0 - buryDepth;
+      const b1 = flatBaseY !== null ? flatBaseY : g1 - buryDepth;
+      const t0 = fixedTopY !== null ? fixedTopY : g0 + wallH;
+      const t1 = fixedTopY !== null ? fixedTopY : g1 + wallH;
       const u0 = (acc + f0 * len) / tileM;
       const u1 = (acc + f1 * len) / tileM;
       const v0 = (t0 - b0) / tileM;
@@ -445,7 +474,6 @@ function addCourtyardWall(group, pts, wallH, thickness, buryDepth, wallMat, capM
       const b1x = x1 - nx * halfT, b1z = z1 - nz * halfT;
       pushQuad(verts, uvs, [f0x, b0, f0z], [f1x, b1, f1z], [f1x, t1, f1z], [f0x, t0, f0z], u0, 0, u1, v1);
       pushQuad(verts, uvs, [b1x, b1, b1z], [b0x, b0, b0z], [b0x, t0, b0z], [b1x, t1, b1z], u1, 0, u0, v0);
-      const ct = 0.08;
       const cf0x = x0 + nx * (halfT + 0.025), cf0z = z0 + nz * (halfT + 0.025);
       const cf1x = x1 + nx * (halfT + 0.025), cf1z = z1 + nz * (halfT + 0.025);
       const cb0x = x0 - nx * (halfT + 0.025), cb0z = z0 - nz * (halfT + 0.025);
@@ -453,6 +481,16 @@ function addCourtyardWall(group, pts, wallH, thickness, buryDepth, wallMat, capM
       pushQuad(capVerts, capUvs, [cf0x, t0 + ct, cf0z], [cf1x, t1 + ct, cf1z], [cb1x, t1 + ct, cb1z], [cb0x, t0 + ct, cb0z], u0, 0, u1, 0.3);
       pushQuad(capVerts, capUvs, [cf0x, t0, cf0z], [cf1x, t1, cf1z], [cf1x, t1 + ct, cf1z], [cf0x, t0 + ct, cf0z], u0, 0, u1, 0.1);
       pushQuad(capVerts, capUvs, [cb1x, t1, cb1z], [cb0x, t0, cb0z], [cb0x, t0 + ct, cb0z], [cb1x, t1 + ct, cb1z], u0, 0, u1, 0.1);
+
+      // Solid vertical end-caps on open wall ends
+      if (i === 0 && s === 0) {
+        pushQuad(verts, uvs, [b0x, b0, b0z], [f0x, b0, f0z], [f0x, t0, f0z], [b0x, t0, b0z], 0, 0, endU, v0);
+        pushQuad(capVerts, capUvs, [cb0x, t0, cb0z], [cf0x, t0, cf0z], [cf0x, t0 + ct, cf0z], [cb0x, t0 + ct, cb0z], 0, 0, 0.25, 0.1);
+      }
+      if (i === pts.length - 2 && s === steps - 1) {
+        pushQuad(verts, uvs, [f1x, b1, f1z], [b1x, b1, b1z], [b1x, t1, b1z], [f1x, t1, f1z], 0, 0, endU, v1);
+        pushQuad(capVerts, capUvs, [cf1x, t1, cf1z], [cb1x, t1, cb1z], [cb1x, t1 + ct, cb1z], [cf1x, t1 + ct, cf1z], 0, 0, 0.25, 0.1);
+      }
     }
     const cH = halfT + 0.05;
     registerCollisionPoly(collisionPolys, buildingId, {
@@ -1182,9 +1220,12 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
         nDec.add(eH);
       }
 
-      // Ground HVAC / aerotermia cabinet behind courtyard murete
+      // Ground HVAC / aerotermia cabinet behind courtyard murete (raised cleanly on buried pad)
       const hvG = nPlacer.groundAtS(0.64);
-      const hvH = nPlacer.placeOnFacade(0.64, hvG, 0.42);
+      const hvBaseY = Math.max(hvG, 8.45);
+      const hvH = nPlacer.placeOnFacade(0.64, hvBaseY, 0.42);
+      const padH = hvBaseY - (hvG - 0.5);
+      addBox(hvH, 1.54, padH, 0.8, materials.c12DoorStone, 0, -padH * 0.5, 0, true, true);
       addBox(hvH, 1.45, 1.28, 0.72, materials.c12HvacMat, 0, 0.64, 0, true, true);
       addBox(hvH, 1.5, 0.07, 0.77, materials.c12DoorStone, 0, 1.29, 0, true, true);
       nDec.add(hvH);
@@ -1219,7 +1260,7 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       );
     }
 
-    // Low rustic stone courtyard wall (murete) + East corner pillar (clear of street 1B)
+    // Level rustic stone courtyard wall (murete) + East corner pillar (clear of street 1B)
     addCourtyardWall(
       group,
       [
@@ -1229,18 +1270,22 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       ],
       1.08,
       0.44,
-      1.2,
+      1.5,
       northStoneMat,
       materials.c12DoorStone,
       getElevation,
       collisionPolys,
-      b.id
+      b.id,
+      9.05
     );
     const pilG = getElevation(34.15, -39.55);
-    addBox(group, 0.56, 1.45, 0.56, northStoneMat, 34.15, pilG + 0.725, -39.55, true, true);
-    addBox(group, 0.64, 0.1, 0.64, materials.c12DoorStone, 34.15, pilG + 1.49, -39.55, true, true);
+    const pilBotY = pilG - 0.8;
+    const pilTopY = 9.55;
+    const pilH = pilTopY - pilBotY;
+    addBox(group, 0.56, pilH, 0.56, northStoneMat, 34.15, pilBotY + pilH * 0.5, -39.55, true, true);
+    addBox(group, 0.64, 0.1, 0.64, materials.c12DoorStone, 34.15, pilTopY + 0.05, -39.55, true, true);
 
-    // Lower continuation kerb skirting white East annex & glass barn front
+    // Level lower continuation kerb skirting white East annex & glass barn front
     addCourtyardWall(
       group,
       [
@@ -1251,12 +1296,13 @@ export function buildHouseC12(group, b, getElevation, materials, clickableMeshes
       ],
       0.56,
       0.38,
-      1.2,
+      1.5,
       northStoneMat,
       materials.c12DoorStone,
       getElevation,
       collisionPolys,
-      b.id
+      b.id,
+      7.82
     );
   }
 
