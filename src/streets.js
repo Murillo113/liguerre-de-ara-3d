@@ -1363,6 +1363,39 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
+  // Northern car ramp wall-to-wall stone fill A: bend + alley between C-44 South wall and northEastWall2 / C-45 North wall
+  group.add(
+    buildCoonsTerrainSheet(
+      [[20.0, -148.5], [20.2, -152.6], [21.8, -155.3], [24.07, -155.75], [35.80, -156.05]],
+      [[24.55, -148.0], [25.4, -151.3], [28.4, -152.0], [31.84, -152.10], [36.25, -149.65]],
+      [[20.0, -148.5], [24.55, -148.0]],
+      [[35.80, -156.05], [36.25, -149.65]],
+      24,
+      10,
+      0.056,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Northern car ramp wall-to-wall stone fill B: flat bottom turning forecourt connecting foot of ramp,
+  // C-44 East wall, C-45 North concrete driveway apron, and northern track (eliminates all foreground blue shadow terrain)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[35.58, -160.5], [43.2, -160.5]],
+      [[36.15, -149.55], [37.35, -148.88], [40.22, -153.25], [43.25, -151.30]],
+      [[35.58, -160.5], [35.62, -155.95], [36.15, -149.55]],
+      [[43.2, -160.5], [43.25, -151.30]],
+      16,
+      18,
+      (_u, v) => (v < 0.14 ? 0.052 * (v / 0.14) : 0.052),
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
   // =========================================================================
   // 3. VILLAGE-WIDE STONE STREETS WITH CENTRAL COBBLE RIGOLA (yOffset = +0.068)
   // =========================================================================
@@ -1558,19 +1591,20 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
         [24.4, -128.0, 2.1, 2.1],
         [24.6, -135.0, 2.0, 2.0],
         [23.2, -142.0, 2.0, 2.0],
-        [22.2, -148.5, 1.8, 1.8],
-        [22.6, -152.2, 1.65, 1.65],
-        [25.5, -154.0, 1.5, 1.5],
-        [30.5, -154.2, 1.45, 1.45],
-        [35.6, -153.2, 1.45, 1.45],
-        [39.5, -152.6, 1.55, 1.55],
-        [40.7, -156.2, 1.65, 1.65],
-        [42.2, -162.0, 1.75, 1.75],
-        [44.2, -167.5, 1.8, 1.8],
+        [22.2, -148.5, 1.80, 1.80],
+        [22.4, -151.2, 1.75, 1.75],
+        [23.6, -153.3, 1.75, 1.75],
+        [26.2, -153.9, 1.75, 1.65],
+        [31.0, -153.9, 1.75, 1.65],
+        [36.2, -153.9, 1.75, 1.65],
+        [39.2, -154.8, 1.80, 1.50],
+        [41.2, -158.0, 1.85, 1.75],
+        [42.6, -162.5, 1.85, 1.85],
+        [44.4, -167.8, 1.85, 1.85],
       ],
       getElevation,
       streetMat,
-      { spacing: 0.9, crossSegs: 8 }
+      { spacing: 0.7, crossSegs: 10 }
     )
   );
 
@@ -2872,6 +2906,95 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     collisionPolys,
     'NORTH-WALL-E2'
   );
+
+  // Transverse slotted iron drainage grate (rejilla de desagüe) across the foot of the northern car ramp
+  {
+    const gAx = 35.72;
+    const gAz = -155.85;
+    const gBx = 36.12;
+    const gBz = -149.85;
+    const gDx = gBx - gAx;
+    const gDz = gBz - gAz;
+    const gLen = Math.hypot(gDx, gDz);
+    const gYaw = Math.atan2(gDx, gDz);
+    const gMidX = (gAx + gBx) * 0.5;
+    const gMidZ = (gAz + gBz) * 0.5;
+    const yA = getElevation(gAx, gAz);
+    const yB = getElevation(gBx, gBz);
+    const gMidY = (yA + yB) * 0.5;
+    const gPitch = Math.atan2(yA - yB, gLen);
+
+    const grateGroup = new THREE.Group();
+    grateGroup.name = 'north_ramp_drainage_grate';
+    grateGroup.position.set(gMidX, gMidY, gMidZ);
+    grateGroup.rotation.order = 'YXZ';
+    grateGroup.rotation.y = gYaw;
+    grateGroup.rotation.x = gPitch;
+
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: 0x9e988e,
+      roughness: 0.90,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    const troughMat = new THREE.MeshStandardMaterial({
+      color: 0x16181a,
+      roughness: 0.96,
+      metalness: 0.10,
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
+    });
+    const ironGrateMat = new THREE.MeshStandardMaterial({
+      color: 0x62686e,
+      roughness: 0.42,
+      metalness: 0.55,
+      polygonOffset: true,
+      polygonOffsetFactor: -7,
+      polygonOffsetUnits: -7,
+    });
+
+    // Concrete/stone collar frame (top at +0.076m)
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.036, gLen), collarMat);
+    collar.position.set(0, 0.058, 0);
+    collar.receiveShadow = true;
+    grateGroup.add(collar);
+
+    // Dark recessed drainage trough (top at +0.080m)
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.028, gLen - 0.08), troughMat);
+    trough.position.set(0, 0.066, 0);
+    grateGroup.add(trough);
+
+    // Two slim longitudinal galvanized steel edge rails (top at +0.088m)
+    const railGeo = new THREE.BoxGeometry(0.024, 0.018, gLen - 0.06);
+    for (const rx of [-0.108, 0.108]) {
+      const rail = new THREE.Mesh(railGeo, ironGrateMat);
+      rail.position.set(rx, 0.079, 0);
+      rail.receiveShadow = true;
+      grateGroup.add(rail);
+    }
+
+    // Transverse slotted galvanized steel grate bars spaced every 0.082m (top at +0.088m)
+    const slatSpacing = 0.082;
+    const usableLen = gLen - 0.14;
+    const slatCount = Math.floor(usableLen / slatSpacing);
+    const slatGeo = new THREE.BoxGeometry(0.21, 0.018, 0.032);
+    const slats = new THREE.InstancedMesh(slatGeo, ironGrateMat, slatCount + 1);
+    slats.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i <= slatCount; i++) {
+      const zLoc = -usableLen * 0.5 + (i / slatCount) * usableLen;
+      dummy.position.set(0, 0.079, zLoc);
+      dummy.updateMatrix();
+      slats.setMatrixAt(i, dummy.matrix);
+    }
+    slats.instanceMatrix.needsUpdate = true;
+    grateGroup.add(slats);
+
+    group.add(grateGroup);
+  }
 
   return { group };
 }

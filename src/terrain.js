@@ -126,7 +126,10 @@ export async function createTerrain(scene, materials) {
         const v = (vx - p3x) * nx + (vz - p3z) * nz;
         if (u >= -1.6 && u <= 17.2 && v >= 0.2 && v <= 9.2) {
           innerGrid.heights[r * innerGrid.cols + c] = -0.72;
-        } else if (u >= 2.0 && u <= 19.0 && v >= -12.5 && v <= -0.5) {
+        } else if (
+          (u >= 2.0 && u <= 19.0 && v >= -12.5 && v <= -0.5) ||
+          (u >= 8.0 && u <= 18.0 && v >= -15.2 && v <= -12.5)
+        ) {
           innerGrid.heights[r * innerGrid.cols + c] = -4.85;
         }
       }
@@ -185,6 +188,74 @@ export async function createTerrain(scene, materials) {
       const w = 1.0 - smoothstep(0.0, 4.5, c32Dist);
       return rawY + (22.72 - rawY) * w;
     }
+
+    // Smooth driveable car ramp along northern descent 1C (bend -> alley between C-44 & C-45 -> flat -4.85m turning apron -> northern track)
+    if (x >= 17.0 && x <= 50.0 && z >= -171.0 && z <= -144.0) {
+      // Signed distance to the paved corridor union (0 inside core, blends smoothly over 2.8m)
+      const d1 = Math.hypot(Math.max(0, 20.0 - x, x - 25.4), Math.max(0, -155.8 - z, z - -146.8));
+      const d2 = Math.hypot(Math.max(0, 21.5 - x, x - 36.6), Math.max(0, -156.0 - z, z - -151.4));
+      const d3 = Math.hypot(Math.max(0, 35.4 - x, x - 44.5), Math.max(0, -163.5 - z, z - -148.8));
+      const ax = 40.8;
+      const az = -156.5;
+      const abx = 44.5 - ax;
+      const abz = -168.0 - az;
+      const proj = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz)));
+      const d4 = Math.max(0, Math.hypot(x - (ax + proj * abx), z - (az + proj * abz)) - 2.4);
+      const dMin = Math.min(d1, d2, d3, d4);
+
+      if (dMin < 2.8) {
+        let w = 1.0 - smoothstep(0.0, 2.8, dMin);
+        // Protect Casa C-45's elevated South lawn (v > -1.5 in C-45's local frame)
+        const dx45 = x - 29.01;
+        const dz45 = z - -147.70;
+        const u45 = dx45 * 0.838275 + dz45 * 0.545248;
+        const v45 = dx45 * -0.545248 + dz45 * 0.838275;
+        if (u45 >= -1.8 && u45 <= 17.5 && v45 > -1.5) {
+          w *= 1.0 - smoothstep(-1.5, -0.2, v45);
+        }
+        // Smooth entry feather along South approach (z in [-148.8, -146.0])
+        if (z > -148.8 && x < 26.0) {
+          w *= 1.0 - smoothstep(-148.8, -146.0, z);
+        }
+
+        // Quarter-circle fillet centered at (25.4, -150.8), R=3.0m -> straight alley to x=36.4 -> flat -4.85m turning apron
+        const rCx = 25.4;
+        const rCz = -150.8;
+        const rRad = 3.0;
+        const sArcStart = -146.5 - rCz; // 4.30
+        const sArcEnd = sArcStart + rRad * Math.PI * 0.5; // 9.0124
+        const sFoot = sArcEnd + (36.4 - rCx); // 20.0124
+        let s;
+        if (x < rCx && z > rCz) {
+          s = Math.max(0, -146.5 - z);
+        } else if (x <= rCx && z <= rCz) {
+          const theta = Math.atan2(rCz - z, rCx - x);
+          s = sArcStart + rRad * theta;
+        } else if (x <= 36.4) {
+          s = sArcEnd + (x - rCx);
+        } else {
+          s = sFoot;
+        }
+
+        const tRaw = Math.max(0, Math.min(1, s / sFoot));
+        // Gentle sag-curve easing over final 12% into the flat -4.85m foot so a car won't scrape
+        let tEff;
+        if (tRaw > 0.88) {
+          const uEase = (tRaw - 0.88) / 0.12;
+          tEff = (0.88 + 0.12 * (uEase - 0.5 * uEase * uEase)) / 0.94;
+        } else {
+          tEff = tRaw / 0.94;
+        }
+        let targetY = -0.82 + (-4.85 - -0.82) * tEff;
+
+        // North of z = -156.2 (past C-44 SE corner), gently slope down the northern track uniformly to -6.85m at z=-168.0
+        if (x >= 35.0 && z < -156.2) {
+          const tN = Math.max(0, Math.min(1, (-156.2 - z) / 11.8));
+          targetY = -4.85 + (-6.85 - -4.85) * tN;
+        }
+        return rawY + (targetY - rawY) * w;
+      }
+    }
     return rawY;
   }
 
@@ -201,7 +272,13 @@ export async function createTerrain(scene, materials) {
   for (let i = 0; i < iPos.count; i++) {
     const vx = iPos.getX(i);
     const vz = iPos.getZ(i);
-    iPos.setY(i, getElevation(vx, vz));
+    let vy = getElevation(vx, vz);
+    // Depress the 4 covered 5m terrain vertices inside the opaque paved northern car ramp
+    // so coarse triangles sloping down from C-45's South lawn ridge never poke through the ramp.
+    if (vx >= 21.5 && vx <= 39.0 && vz >= -155.0 && vz <= -151.0) {
+      vy -= 0.90;
+    }
+    iPos.setY(i, vy);
   }
   innerGeo.computeVertexNormals();
 
