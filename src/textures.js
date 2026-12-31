@@ -381,6 +381,7 @@ export function createMaterialLibrary() {
     ...createC05Materials(),
     ...createC18Materials(),
     ...createC45Materials(),
+    ...createC34HuertoMaterials(),
   };
 }
 
@@ -10201,6 +10202,180 @@ function createC45Materials() {
       emissiveIntensity: 0.16,
       roughness: 0.9,
     }),
+  };
+}
+
+/**
+ * Generates procedural textures and botanical materials for the traditional Pyrenean vegetable
+ * garden (huerto) beside Borda C-34: tilled dark loamy soil with furrows, packed-earth paths,
+ * rustic margin grass, and distinct materials for judías, tomates, acelgas, borrajas,
+ * pimientos, patatas, cebollas, rainwater barrel, watering can, and harvest crate.
+ */
+function createC34HuertoMaterials() {
+  const rng = mulberry32(3402026);
+  const sz = 512;
+
+  // 1. Rustic Pyrenean garden-edge grass (512x512 seamless)
+  const gc = makeCanvas(sz, sz);
+  const gctx = gc.getContext('2d');
+  gctx.fillStyle = '#4e6d2c';
+  gctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 80; i++) {
+    const lx = rng() * sz;
+    const ly = rng() * sz;
+    const lr = 24 + rng() * 68;
+    const lg = gctx.createRadialGradient(lx, ly, 4, lx, ly, lr);
+    lg.addColorStop(0, rng() > 0.45 ? 'rgba(106,137,57,0.34)' : 'rgba(58,84,34,0.36)');
+    lg.addColorStop(1, 'rgba(78,109,44,0)');
+    gctx.fillStyle = lg;
+    for (const [ox, oy] of [[0, 0], [sz, 0], [-sz, 0], [0, sz], [0, -sz]]) {
+      gctx.fillRect(lx + ox - lr, ly + oy - lr, lr * 2, lr * 2);
+    }
+  }
+  for (let i = 0; i < 5500; i++) {
+    const gx = rng() * sz;
+    const gy = rng() * sz;
+    const p = rng();
+    gctx.fillStyle =
+      p > 0.65 ? 'rgba(116,148,62,0.42)' : p > 0.25 ? 'rgba(62,92,36,0.40)' : 'rgba(132,126,74,0.26)';
+    gctx.fillRect(gx, gy, 1.5 + rng() * 2.2, 3 + rng() * 5);
+  }
+  const c34MarginGrassMap = configureRepeat(new THREE.CanvasTexture(gc), true);
+
+  // 2. Dark loamy tilled earth with subtle furrow striations + bump map
+  const sc = makeCanvas(sz, sz);
+  const sb = makeCanvas(sz, sz);
+  const sctx = sc.getContext('2d');
+  const sbctx = sb.getContext('2d');
+  sctx.fillStyle = '#473322';
+  sctx.fillRect(0, 0, sz, sz);
+  sbctx.fillStyle = '#808080';
+  sbctx.fillRect(0, 0, sz, sz);
+  // Subtle parallel tilled striations running along Z (v)
+  for (let x = 0; x < sz; x += 2) {
+    const wave = Math.sin((x / sz) * Math.PI * 16) * 0.5 + 0.5;
+    sctx.fillStyle = wave > 0.5 ? `rgba(92,67,46,${(wave - 0.5) * 0.52})` : `rgba(42,28,17,${(0.5 - wave) * 0.55})`;
+    sctx.fillRect(x, 0, 2, sz);
+    const bv = Math.round(92 + wave * 96);
+    sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    sbctx.fillRect(x, 0, 2, sz);
+  }
+  // Crumbly dark soil clods & tiny pale limestone flecks
+  for (let i = 0; i < 4200; i++) {
+    const sx = rng() * sz;
+    const sy = rng() * sz;
+    const r = 1.2 + rng() * 3.8;
+    const pick = rng();
+    if (pick > 0.96) {
+      sctx.fillStyle = 'rgba(176,166,146,0.55)';
+    } else if (pick > 0.5) {
+      sctx.fillStyle = 'rgba(92,67,46,0.45)';
+    } else {
+      sctx.fillStyle = 'rgba(38,24,14,0.50)';
+    }
+    sctx.beginPath();
+    sctx.arc(sx, sy, r, 0, Math.PI * 2);
+    sctx.fill();
+    const bv = pick > 0.5 ? 168 + Math.floor(rng() * 68) : 52 + Math.floor(rng() * 48);
+    sbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    sbctx.beginPath();
+    sbctx.arc(sx, sy, r, 0, Math.PI * 2);
+    sbctx.fill();
+  }
+  const c34SoilMap = configureRepeat(new THREE.CanvasTexture(sc), true);
+  const c34SoilBump = configureRepeat(new THREE.CanvasTexture(sb), false);
+
+  // 3. Compacted warm ochre-brown garden path soil (512x512 seamless)
+  const pc = makeCanvas(sz, sz);
+  const pctx = pc.getContext('2d');
+  pctx.fillStyle = '#8f7b5f';
+  pctx.fillRect(0, 0, sz, sz);
+  for (let i = 0; i < 70; i++) {
+    const px = rng() * sz;
+    const py = rng() * sz;
+    const pr = 18 + rng() * 58;
+    const pg = pctx.createRadialGradient(px, py, 3, px, py, pr);
+    pg.addColorStop(0, rng() > 0.5 ? 'rgba(164,144,114,0.28)' : 'rgba(116,96,72,0.28)');
+    pg.addColorStop(1, 'rgba(143,123,95,0)');
+    pctx.fillStyle = pg;
+    for (const [ox, oy] of [[0, 0], [sz, 0], [-sz, 0], [0, sz], [0, -sz]]) {
+      pctx.fillRect(px + ox - pr, py + oy - pr, pr * 2, pr * 2);
+    }
+  }
+  for (let i = 0; i < 2800; i++) {
+    const px = rng() * sz;
+    const py = rng() * sz;
+    pctx.fillStyle = rng() > 0.5 ? 'rgba(196,184,160,0.26)' : 'rgba(90,74,56,0.28)';
+    pctx.fillRect(px, py, 1.5 + rng() * 3.0, 1.5 + rng() * 3.0);
+  }
+  const c34PathMap = configureRepeat(new THREE.CanvasTexture(pc), true);
+
+  return {
+    c34HuertoMarginGrass: new THREE.MeshStandardMaterial({
+      map: c34MarginGrassMap,
+      roughness: 0.95,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    }),
+    c34TilledSoil: new THREE.MeshStandardMaterial({
+      map: c34SoilMap,
+      bumpMap: c34SoilBump,
+      bumpScale: 0.22,
+      roughness: 0.98,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c34PackedEarthPath: new THREE.MeshStandardMaterial({
+      map: c34PathMap,
+      roughness: 0.96,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      side: THREE.DoubleSide,
+    }),
+    c34CanePole: new THREE.MeshStandardMaterial({ color: 0xb69c68, roughness: 0.86, metalness: 0.0 }),
+    c34BeanPodMat: new THREE.MeshStandardMaterial({ color: 0x6ab03b, roughness: 0.55, metalness: 0.02 }),
+    c34TomatoRedMat: new THREE.MeshStandardMaterial({ color: 0xd62b22, roughness: 0.28, metalness: 0.04 }),
+    c34TomatoOrangeMat: new THREE.MeshStandardMaterial({ color: 0xe46b24, roughness: 0.34, metalness: 0.03 }),
+    c34PepperRedMat: new THREE.MeshStandardMaterial({ color: 0xc81e1b, roughness: 0.22, metalness: 0.06 }),
+    c34PepperGreenMat: new THREE.MeshStandardMaterial({ color: 0x2f8527, roughness: 0.24, metalness: 0.05 }),
+    c34PepperYellowMat: new THREE.MeshStandardMaterial({ color: 0xe3b622, roughness: 0.24, metalness: 0.05 }),
+    c34ChardStalkMat: new THREE.MeshStandardMaterial({ color: 0xf2f0e4, roughness: 0.52, metalness: 0.0 }),
+    c34ChardLeafMat: new THREE.MeshStandardMaterial({
+      color: 0x328238,
+      roughness: 0.48,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    c34BorageLeafMat: new THREE.MeshStandardMaterial({
+      color: 0x5c8050,
+      roughness: 0.88,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c34BorageBlueMat: new THREE.MeshStandardMaterial({
+      color: 0x4688f2,
+      roughness: 0.52,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    c34PotatoLeafMat: new THREE.MeshStandardMaterial({
+      color: 0x3e742b,
+      roughness: 0.84,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c34PotatoFlowerMat: new THREE.MeshStandardMaterial({ color: 0xece9f6, roughness: 0.72, metalness: 0.0 }),
+    c34PotatoBulbMat: new THREE.MeshStandardMaterial({ color: 0xc5a268, roughness: 0.88, metalness: 0.0 }),
+    c34OnionBulbMat: new THREE.MeshStandardMaterial({ color: 0xd8ad6a, roughness: 0.60, metalness: 0.02 }),
+    c34OnionSpearMat: new THREE.MeshStandardMaterial({ color: 0x5ca652, roughness: 0.64, metalness: 0.0 }),
+    c34CrateWoodMat: new THREE.MeshStandardMaterial({ color: 0x8e6b44, roughness: 0.88, metalness: 0.0 }),
+    c34BarrelWoodMat: new THREE.MeshStandardMaterial({ color: 0x593e28, roughness: 0.86, metalness: 0.0 }),
+    c34GalvMetalMat: new THREE.MeshStandardMaterial({ color: 0x9ea6ad, roughness: 0.42, metalness: 0.65 }),
   };
 }
 
