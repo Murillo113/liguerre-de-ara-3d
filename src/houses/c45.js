@@ -130,25 +130,8 @@ function addFrenchGlassDoor(holder, w, h, materials) {
   const revealD = 0.16;
   const revealMat = new THREE.MeshStandardMaterial({ color: 0x5d5850, roughness: 0.94 });
 
-  // Warm recessed interior backing
-  addBox(holder, w - 0.06, h - 0.06, 0.04, materials.c45InteriorWarm, 0, 0, 0.015);
-  // Subtle interior doorway/window accent reflection inside glass
-  addBox(holder, w * 0.44, h * 0.34, 0.02, new THREE.MeshStandardMaterial({
-    color: 0xdccaa8,
-    emissive: 0x9b7440,
-    emissiveIntensity: 0.22,
-    roughness: 0.85,
-  }), -w * 0.12, h * 0.14, 0.036);
-
-  // Subtle reflective glass layer
-  const gMat = new THREE.MeshStandardMaterial({
-    color: 0x263136,
-    roughness: 0.16,
-    metalness: 0.32,
-    transparent: true,
-    opacity: 0.32,
-  });
-  addBox(holder, w - 0.08, h - 0.08, 0.02, gMat, 0, 0, 0.056);
+  // Solid uniform brown wood door leaves (sin cuadrado claro)
+  addBox(holder, w - 0.06, h - 0.06, 0.045, materials.oakDoor, 0, 0, 0.025, true, true);
 
   // Slim dark bronze outer frame, center mullion & handle
   const f = 0.065;
