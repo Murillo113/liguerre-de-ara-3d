@@ -521,9 +521,9 @@ export function buildHouseC15(group, b, getElevation, materials, clickableMeshes
   const eastDec = mainFacadeInfo.decGroup;
   const eastPlacer = createFacadePlacer(ep1, ep2, enx, enz, getElevation);
 
-  // 1. Elevated concrete/stone porch terrace (s=0.00..0.96, depth=1.90m)
+  // 1. Elevated concrete/stone porch terrace (s=0.00..0.96, depth=1.98m)
   const porchW = eastLen * 0.96;
-  const porchD = 1.9;
+  const porchD = 1.98;
   const porchSkirtH = 2.4;
   const porchH = eastPlacer.placeOnFacade(0.48, porchTopY - porchSkirtH * 0.5, porchD * 0.5);
   addBox(porchH, porchW, porchSkirtH, porchD, materials.c15PorchConcrete, 0, 0, 0, true, true);
@@ -531,12 +531,22 @@ export function buildHouseC15(group, b, getElevation, materials, clickableMeshes
   addBox(porchH, porchW + 0.08, 0.1, porchD + 0.08, materials.lintelStone, 0, porchSkirtH * 0.5 - 0.04, 0, true, true);
   eastDec.add(porchH);
 
-  // 3 wide steps rising up to porch between the two columns (s=0.23)
-  const stepHolder = eastPlacer.placeOnFacade(0.23, porchTopY, porchD);
-  for (let st = 0; st < 3; st++) {
-    const sy = -(st + 1) * 0.17 + 0.08;
-    const sz = 0.22 + st * 0.32;
-    addBox(stepHolder, 2.05, 0.24, 0.36, materials.c15PorchConcrete, 0, sy, sz, true, true);
+  // 3 wide solid grounded steps centered on the arched doorway (s=0.46), flanked by the two columns
+  const stepHolder = eastPlacer.placeOnFacade(0.46, porchTopY, porchD);
+  const stepW = 2.14;
+  const stepBuryBottom = -1.35; // buries cleanly below sloped ground (0.69..0.85 m drop)
+  const stepSpecs = [
+    { topY: -0.20, zStart: -0.02, zEnd: 0.34 },
+    { topY: -0.41, zStart: 0.32, zEnd: 0.68 },
+    { topY: -0.62, zStart: 0.66, zEnd: 1.02 },
+  ];
+  for (const sp of stepSpecs) {
+    const h = sp.topY - stepBuryBottom;
+    const d = sp.zEnd - sp.zStart;
+    const zMid = (sp.zStart + sp.zEnd) * 0.5;
+    addBox(stepHolder, stepW, h, d, materials.c15PorchConcrete, 0, stepBuryBottom + h * 0.5, zMid, true, true);
+    // Crisp stone tread nosing matching porch slab edge
+    addBox(stepHolder, stepW + 0.04, 0.045, d + 0.03, materials.lintelStone, 0, sp.topY - 0.015, zMid + 0.01, true, true);
   }
   eastDec.add(stepHolder);
 
@@ -546,11 +556,11 @@ export function buildHouseC15(group, b, getElevation, materials, clickableMeshes
   addPottedBush(planterH, 0, 0.3, 0, 1.35, localMats);
   eastDec.add(planterH);
 
-  // Potted terracotta bushes flanking steps & porch edge
+  // Potted terracotta bushes cleanly clear of moved stairs & flanking columns
   for (const [ps, pz, sc] of [
-    [0.13, porchD - 0.25, 1.0],
-    [0.33, porchD - 0.25, 1.08],
-    [0.83, porchD - 0.3, 1.15],
+    [0.14, porchD - 0.28, 1.0],
+    [0.23, porchD - 0.26, 0.92],
+    [0.78, porchD - 0.28, 1.12],
   ]) {
     const pH = eastPlacer.placeOnFacade(ps, porchTopY, pz);
     addPottedBush(pH, 0, 0, 0, sc, localMats);
@@ -567,13 +577,13 @@ export function buildHouseC15(group, b, getElevation, materials, clickableMeshes
   }
   eastDec.add(benchH);
 
-  // 2. ONLY TWO classical white Tuscan columns on salmon-terracotta pedestals (s=0.06 & s=0.40)
-  // Right half of the balcony (s=0.40..0.95) cantilevers without a 3rd column, matching the photo!
-  const colSpanH = balconyDeckY - 0.22 - porchTopY; // ~2.94 m
+  // 2. ONLY TWO classical white Tuscan columns flanking the centered stairs (s=0.31 & s=0.61)
+  // Both columns support the front corners of the projecting central balcony bay.
+  const colSpanH = balconyDeckY - 0.24 - porchTopY; // ~2.92 m
   const pedH = 0.94;
   const shaftH = colSpanH - pedH - 0.22;
-  for (const cs of [0.06, 0.4]) {
-    const colH = eastPlacer.placeOnFacade(cs, porchTopY, 1.56);
+  for (const cs of [0.31, 0.61]) {
+    const colH = eastPlacer.placeOnFacade(cs, porchTopY, 1.66);
     // Salmon-terracotta square pedestal & cap molding
     addBox(colH, 0.44, pedH, 0.44, salmonPlinthMat, 0, pedH * 0.5, 0, true, true);
     addBox(colH, 0.5, 0.08, 0.5, salmonPlinthMat, 0, pedH - 0.04, 0, true);
@@ -594,32 +604,114 @@ export function buildHouseC15(group, b, getElevation, materials, clickableMeshes
     eastDec.add(colH);
   }
 
-  // 3. Full-width cantilevered 1st-floor balcony (s=0.01..0.95)
-  const balW = eastLen * 0.94;
-  const balD = 1.72;
-  const balSlabH = eastPlacer.placeOnFacade(0.48, balconyDeckY - 0.12, balD * 0.5);
-  // Salmon-terracotta fascia/front deck edge + white soffit underside
-  addBox(balSlabH, balW, 0.24, balD, salmonPlinthMat, 0, 0, 0, true, true);
-  addBox(balSlabH, balW - 0.08, 0.05, balD - 0.08, materials.c15ColumnWhite, 0, -0.13, 0);
-  // Dark wrought-iron wrap-around continuous railing
+  // 3. Full-width 1st-floor balcony with projecting central bay over the two Tuscan columns
+  const makeSteppedBalconyGeo = (xL, xCL, xCR, xR, wingD, centerD, thickness) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(xL, 0);
+    shape.lineTo(xR, 0);
+    shape.lineTo(xR, -wingD);
+    shape.lineTo(xCR, -wingD);
+    shape.lineTo(xCR, -centerD);
+    shape.lineTo(xCL, -centerD);
+    shape.lineTo(xCL, -wingD);
+    shape.lineTo(xL, -wingD);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) / 3.2, uv.getY(i) / 3.2);
+    }
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const balSlabH = eastPlacer.placeOnFacade(0.46, balconyDeckY - 0.24, 0);
+  const xLeft = (0.01 - 0.46) * eastLen;
+  const xRight = (0.95 - 0.46) * eastLen;
+  const xCenterL = -0.185 * eastLen;
+  const xCenterR = 0.185 * eastLen;
+  const balWingD = 1.15;
+  const balCenterD = 1.94;
+
+  // Salmon-terracotta stepped balcony slab (y = 0..0.24)
+  const balSlabMesh = new THREE.Mesh(
+    makeSteppedBalconyGeo(xLeft, xCenterL, xCenterR, xRight, balWingD, balCenterD, 0.24),
+    salmonPlinthMat
+  );
+  balSlabMesh.castShadow = true;
+  balSlabMesh.receiveShadow = true;
+  balSlabH.add(balSlabMesh);
+
+  // Inset white soffit underside
+  const balSoffitMesh = new THREE.Mesh(
+    makeSteppedBalconyGeo(
+      xLeft + 0.04,
+      xCenterL + 0.04,
+      xCenterR - 0.04,
+      xRight - 0.04,
+      balWingD - 0.04,
+      balCenterD - 0.04,
+      0.05
+    ),
+    materials.c15ColumnWhite
+  );
+  balSoffitMesh.position.y = -0.045;
+  balSoffitMesh.receiveShadow = true;
+  balSlabH.add(balSoffitMesh);
+
+  // Continuous 7-segment dark wrought-iron railing following the stepped balcony contour
+  const rIns = 0.06;
+  const railPts = [
+    [xLeft + rIns, 0.04],
+    [xLeft + rIns, balWingD - rIns],
+    [xCenterL + rIns, balWingD - rIns],
+    [xCenterL + rIns, balCenterD - rIns],
+    [xCenterR - rIns, balCenterD - rIns],
+    [xCenterR - rIns, balWingD - rIns],
+    [xRight - rIns, balWingD - rIns],
+    [xRight - rIns, 0.04],
+  ];
+  const deckTopY = 0.24;
   const railH = 0.98;
-  const railTopY = 0.12 + railH;
-  const railBotY = 0.2;
-  const frontZ = balD * 0.5 - 0.06;
-  addBox(balSlabH, balW - 0.04, 0.042, 0.042, materials.iron, 0, railTopY, frontZ);
-  addBox(balSlabH, balW - 0.04, 0.032, 0.032, materials.iron, 0, railBotY, frontZ);
-  addBox(balSlabH, balW - 0.04, 0.025, 0.025, materials.iron, 0, railTopY - 0.14, frontZ);
-  const numBalBars = 42;
-  for (let i = 0; i < numBalBars; i++) {
-    const bx = ((i / (numBalBars - 1)) - 0.5) * (balW - 0.12);
-    addBox(balSlabH, 0.022, railH, 0.022, materials.iron, bx, 0.12 + railH * 0.5, frontZ);
+  const railTopY = deckTopY + railH;
+  const railMidTopY = railTopY - 0.14;
+  const railBotY = deckTopY + 0.08;
+
+  for (const [vx, vz] of railPts) {
+    addBox(balSlabH, 0.036, railH, 0.036, materials.iron, vx, deckTopY + railH * 0.5, vz);
   }
-  for (const sx of [-(balW * 0.5 - 0.04), balW * 0.5 - 0.04]) {
-    addBox(balSlabH, 0.04, 0.042, balD - 0.08, materials.iron, sx, railTopY, 0);
-    addBox(balSlabH, 0.032, 0.032, balD - 0.08, materials.iron, sx, railBotY, 0);
-    for (let j = 0; j < 7; j++) {
-      const bz = ((j / 6) - 0.5) * (balD - 0.14);
-      addBox(balSlabH, 0.022, railH, 0.022, materials.iron, sx, 0.12 + railH * 0.5, bz);
+  for (let s = 0; s < railPts.length - 1; s++) {
+    const [ax, az] = railPts[s];
+    const [bx, bz] = railPts[s + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.05) continue;
+    const mx = (ax + bx) * 0.5;
+    const mz = (az + bz) * 0.5;
+    const segYaw = Math.atan2(-dz, dx);
+
+    const addSegRail = (ry, thickness) => {
+      const rMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(segLen + 0.04, thickness, thickness),
+        materials.iron
+      );
+      rMesh.position.set(mx, ry, mz);
+      rMesh.rotation.y = segYaw;
+      balSlabH.add(rMesh);
+    };
+    addSegRail(railTopY, 0.042);
+    addSegRail(railMidTopY, 0.025);
+    addSegRail(railBotY, 0.032);
+
+    const count = Math.max(2, Math.round(segLen / 0.14));
+    for (let k = 1; k < count; k++) {
+      const t = k / count;
+      const px = ax + dx * t;
+      const pz = az + dz * t;
+      addBox(balSlabH, 0.020, railH, 0.020, materials.iron, px, deckTopY + railH * 0.5, pz);
     }
   }
   eastDec.add(balSlabH);
@@ -679,7 +771,7 @@ export function buildHouseC15(group, b, getElevation, materials, clickableMeshes
   // 5. Upper 1st-floor balcony doors with warm rolled blinds
   const f1Bays = [
     { s: 0.19, w: 1.06, h: 2.16, blind: 0.58 },
-    { s: 0.45, w: 1.1, h: 2.16, blind: 0.45 },
+    { s: 0.46, w: 1.1, h: 2.16, blind: 0.45 },
     { s: 0.75, w: 1.28, h: 2.22, blind: 0.72 },
   ];
   for (const fb of f1Bays) {
