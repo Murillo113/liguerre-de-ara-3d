@@ -708,6 +708,237 @@ function addClassicStreetlamp(group, x, z, getElevation) {
 }
 
 /**
+ * Adds a double-leaf dark forest-green painted metal parcel gate framed by flanking
+ * stone piers ('flat', 'finial', or 'ashlar' block) matching Ligüerre's northern lane.
+ * Piers register jumpable collision polygons; gate leaves stay non-blocking so the
+ * player can walk freely into the parcel.
+ */
+function addNorthParcelMetalGate(group, pA, pB, getElevation, materials, collisionPolys, options = {}) {
+  const {
+    pierAStyle = 'flat',
+    pierBStyle = 'flat',
+    idPrefix = 'NORTH-GATE',
+    gateColor = 0x1b3d27,
+    leafH = 1.28,
+  } = options;
+
+  const dx = pB[0] - pA[0];
+  const dz = pB[1] - pA[1];
+  const span = Math.hypot(dx, dz);
+  if (span < 1.2) return;
+  const ux = dx / span;
+  const uz = dz / span;
+  const nx = -uz;
+  const nz = ux;
+  const yaw = Math.atan2(-dz, dx);
+
+  const rusticPierMat = new THREE.MeshStandardMaterial({
+    color: 0xc2bcb0,
+    map: materials.c26WallStone.map,
+    bumpMap: materials.c26WallStone.bumpMap,
+    bumpScale: 0.16,
+    roughness: 0.95,
+    metalness: 0.01,
+  });
+  const copingMat = new THREE.MeshStandardMaterial({
+    color: 0xb0aba0,
+    map: materials.c26WallCoping.map,
+    bumpMap: materials.c26WallCoping.bumpMap,
+    bumpScale: 0.14,
+    roughness: 0.92,
+    metalness: 0.01,
+  });
+  const ashlarPierMat = materials.c12DoorStone;
+  const seamMat = new THREE.MeshStandardMaterial({
+    color: 0x6f6c64,
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  const gateMat = new THREE.MeshStandardMaterial({
+    color: gateColor,
+    roughness: 0.46,
+    metalness: 0.52,
+  });
+  const hardwareMat = materials.iron;
+
+  const buildPier = (pt, style, suffix) => {
+    const gy = getElevation(pt[0], pt[1]);
+    const pw = style === 'ashlar' ? 0.54 : 0.50;
+    const ph = style === 'ashlar' ? 1.52 : style === 'finial' ? 1.48 : 1.42;
+    const bury = 1.2;
+    const shaftH = ph + bury;
+    const pierMat = style === 'ashlar' ? ashlarPierMat : rusticPierMat;
+
+    const pGroup = new THREE.Group();
+    pGroup.position.set(pt[0], gy, pt[1]);
+    pGroup.rotation.y = yaw;
+
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(pw, shaftH, pw), pierMat);
+    shaft.position.y = (ph - bury) * 0.5;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    pGroup.add(shaft);
+
+    if (style === 'ashlar') {
+      // Subtle recessed mortar seams mimicking stacked cut-stone/block courses (image_3.png)
+      for (const sy of [0.30, 0.60, 0.90, 1.20]) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.012, 0.018, pw + 0.012), seamMat);
+        seam.position.y = sy;
+        pGroup.add(seam);
+      }
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.06, 0.14, pw + 0.06), copingMat);
+      cap.position.y = ph + 0.07;
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      pGroup.add(cap);
+      const crown = new THREE.Mesh(
+        new THREE.CylinderGeometry((pw + 0.04) * 0.5, (pw + 0.04) * 0.5, pw + 0.04, 12, 1, false, 0, Math.PI),
+        copingMat
+      );
+      crown.rotation.z = Math.PI / 2;
+      crown.rotation.y = Math.PI / 2;
+      crown.scale.set(1, 0.42, 1);
+      crown.position.y = ph + 0.14;
+      crown.castShadow = true;
+      pGroup.add(crown);
+    } else if (style === 'finial') {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.08, 0.08, pw + 0.08), copingMat);
+      cap.position.y = ph + 0.04;
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      pGroup.add(cap);
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 6), copingMat);
+      finial.position.y = ph + 0.20;
+      finial.castShadow = true;
+      pGroup.add(finial);
+    } else {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.08, 0.08, pw + 0.08), copingMat);
+      cap.position.y = ph + 0.04;
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      pGroup.add(cap);
+    }
+
+    group.add(pGroup);
+
+    const hw = pw * 0.5 + 0.05;
+    registerCollisionPoly(
+      collisionPolys,
+      `${idPrefix}-${suffix}`,
+      {
+        exterior: [
+          [pt[0] - ux * hw + nx * hw, pt[1] - uz * hw + nz * hw],
+          [pt[0] + ux * hw + nx * hw, pt[1] + uz * hw + nz * hw],
+          [pt[0] + ux * hw - nx * hw, pt[1] + uz * hw - nz * hw],
+          [pt[0] - ux * hw - nx * hw, pt[1] - uz * hw - nz * hw],
+        ],
+        holes: [],
+      },
+      { jumpable: true }
+    );
+  };
+
+  buildPier(pA, pierAStyle, 'PIER-A');
+  buildPier(pB, pierBStyle, 'PIER-B');
+
+  // Gate clear opening between pier inner faces
+  const qA = [pA[0] + ux * 0.27, pA[1] + uz * 0.27];
+  const qB = [pB[0] - ux * 0.27, pB[1] - uz * 0.27];
+  const clearSpan = Math.hypot(qB[0] - qA[0], qB[1] - qA[1]);
+  if (clearSpan < 0.6) return;
+
+  const gQA = getElevation(qA[0], qA[1]);
+  const gQB = getElevation(qB[0], qB[1]);
+  const dy = gQB - gQA;
+  const slopeAng = Math.atan2(dy, clearSpan);
+  const slopeLen = Math.hypot(clearSpan, dy);
+  const ptAt = (t) => [qA[0] + (qB[0] - qA[0]) * t, gQA + dy * t, qA[1] + (qB[1] - qA[1]) * t];
+
+  // Low stone/concrete ground threshold curb running between the piers
+  const curbGeo = new THREE.BoxGeometry(clearSpan + 0.08, 0.345, 0.22);
+  const curbMid = ptAt(0.5);
+  const curb = new THREE.Mesh(curbGeo, copingMat);
+  curb.position.set(curbMid[0], curbMid[1] + 0.045 - 0.1725, curbMid[2]);
+  curb.rotation.order = 'YXZ';
+  curb.rotation.y = yaw;
+  curb.rotation.z = slopeAng;
+  curb.receiveShadow = true;
+  group.add(curb);
+
+  // Two dark forest-green wrought-iron leaves split at t = 0.50 (non-blocking)
+  const railBotH = 0.14;
+  const railTopH = Math.min(leafH + 0.02, 1.30);
+  const railMidH = (railBotH + railTopH) * 0.5;
+  const picketH = railTopH - railBotH;
+  const stileH = picketH + 0.06;
+  const leaves = [
+    [0.01, 0.492],
+    [0.508, 0.99],
+  ];
+
+  for (const [t0, t1] of leaves) {
+    const leafSpanSlope = slopeLen * (t1 - t0);
+    const midPt = ptAt((t0 + t1) * 0.5);
+
+    // Three sloped horizontal rails
+    for (const rH of [railBotH, railMidH, railTopH]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(leafSpanSlope + 0.02, 0.040, 0.044), gateMat);
+      rail.position.set(midPt[0], midPt[1] + rH, midPt[2]);
+      rail.rotation.order = 'YXZ';
+      rail.rotation.y = yaw;
+      rail.rotation.z = slopeAng;
+      rail.castShadow = true;
+      rail.receiveShadow = true;
+      group.add(rail);
+    }
+
+    // Plumb outer hinge stile & central meeting stile
+    for (const st of [t0, t1]) {
+      const sp = ptAt(st);
+      const stile = new THREE.Mesh(new THREE.BoxGeometry(0.046, stileH, 0.046), gateMat);
+      stile.position.set(sp[0], sp[1] + railMidH, sp[2]);
+      stile.rotation.y = yaw;
+      stile.castShadow = true;
+      stile.receiveShadow = true;
+      group.add(stile);
+    }
+
+    // Plumb slender vertical iron pickets spaced ~0.14 m
+    const leafHoriz = clearSpan * (t1 - t0);
+    const picketCount = Math.max(4, Math.floor(leafHoriz / 0.14));
+    for (let k = 1; k < picketCount; k++) {
+      const tf = t0 + (t1 - t0) * (k / picketCount);
+      const pp = ptAt(tf);
+      const picket = new THREE.Mesh(new THREE.BoxGeometry(0.018, picketH, 0.018), gateMat);
+      picket.position.set(pp[0], pp[1] + railMidH, pp[2]);
+      picket.rotation.y = yaw;
+      picket.castShadow = true;
+      group.add(picket);
+    }
+  }
+
+  // Hinge barrels & central lock box + slide latch bar
+  for (const [ht, dir] of [[0.004, 1], [0.996, -1]]) {
+    const hp = ptAt(ht);
+    for (const hh of [railBotH + 0.12, railTopH - 0.12]) {
+      const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.09, 6), hardwareMat);
+      hinge.position.set(hp[0] + ux * dir * 0.01, hp[1] + hh, hp[2] + uz * dir * 0.01);
+      group.add(hinge);
+    }
+  }
+  const centerPt = ptAt(0.5);
+  const lockBox = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.065), hardwareMat);
+  lockBox.position.set(centerPt[0], centerPt[1] + railMidH + 0.02, centerPt[2]);
+  lockBox.rotation.y = yaw;
+  group.add(lockBox);
+
+  const latchBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.028, 0.082), hardwareMat);
+  latchBar.position.set(centerPt[0], centerPt[1] + railMidH + 0.04, centerPt[2]);
+  latchBar.rotation.y = yaw;
+  group.add(latchBar);
+}
+
+/**
  * Builds the fenced short-grass entrance meadow (finca de la entrada) and the
  * village-wide Pyrenean limestone flagstone streets (with central cobble rigola) and plazas.
  */
@@ -2360,6 +2591,176 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
     group.add(tuftInst);
   }
+
+  // =========================================================================
+  // 6. NORTHERN ROAD (1C) DRY-STONE WALLS & METAL PARCEL GATES (C-34, C-35, C-45)
+  // =========================================================================
+  const northWallStoneMat = new THREE.MeshStandardMaterial({
+    color: 0xc2bcb0,
+    map: materials.c26WallStone.map,
+    bumpMap: materials.c26WallStone.bumpMap,
+    bumpScale: 0.17,
+    roughness: 0.95,
+    metalness: 0.01,
+    side: THREE.DoubleSide,
+  });
+  const northWallCapMat = new THREE.MeshStandardMaterial({
+    color: 0xa29c90,
+    map: materials.c26WallCoping.map,
+    bumpMap: materials.c26WallCoping.bumpMap,
+    bumpScale: 0.14,
+    roughness: 0.93,
+    metalness: 0.01,
+    side: THREE.DoubleSide,
+  });
+
+  // West (Left) side of road 1C: from North of Church crossroads -> C-35 gate -> C-44 SW corner
+  const northWestWall1 = [
+    [19.0, -112.0],
+    [19.2, -116.0],
+    [19.6, -121.0],
+    [20.8, -125.5],
+    [21.7, -128.8],
+  ];
+  addDryStoneWall(
+    group,
+    northWestWall1,
+    0.92,
+    0.92,
+    0.44,
+    1.5,
+    northWallStoneMat,
+    northWallCapMat,
+    getElevation,
+    collisionPolys,
+    'NORTH-WALL-W1'
+  );
+  addNorthParcelMetalGate(group, [21.7, -128.8], [22.1, -133.0], getElevation, materials, collisionPolys, {
+    pierAStyle: 'finial',
+    pierBStyle: 'flat',
+    idPrefix: 'NORTH-GATE-C35',
+  });
+  const northWestWall2 = [
+    [22.1, -133.0],
+    [22.1, -136.5],
+    [21.0, -142.0],
+    [20.0, -148.5],
+    [20.2, -152.6],
+    [21.8, -155.2],
+    [24.07, -155.65],
+  ];
+  addDryStoneWall(
+    group,
+    northWestWall2,
+    0.90,
+    0.88,
+    0.44,
+    1.6,
+    northWallStoneMat,
+    northWallCapMat,
+    getElevation,
+    collisionPolys,
+    'NORTH-WALL-W2'
+  );
+
+  // East (Right) side of road 1C: from C-31 NW corner -> C-34 gate -> wall -> C-45 gate -> C-45 North corner
+  const northEastSpur = [
+    [26.2, -107.1],
+    [26.2, -109.5],
+  ];
+  addDryStoneWall(
+    group,
+    northEastSpur,
+    0.84,
+    0.96,
+    0.44,
+    1.5,
+    northWallStoneMat,
+    northWallCapMat,
+    getElevation,
+    collisionPolys,
+    'NORTH-WALL-E0'
+  );
+  addNorthParcelMetalGate(group, [26.2, -109.5], [25.1, -114.0], getElevation, materials, collisionPolys, {
+    pierAStyle: 'flat',
+    pierBStyle: 'ashlar',
+    idPrefix: 'NORTH-GATE-C34',
+  });
+  const northEastWall1 = [
+    [25.1, -114.0],
+    [24.9, -120.5],
+    [27.0, -127.5],
+    [27.1, -133.5],
+  ];
+  addDryStoneWall(
+    group,
+    northEastWall1,
+    0.98,
+    0.98,
+    0.46,
+    1.5,
+    northWallStoneMat,
+    northWallCapMat,
+    getElevation,
+    collisionPolys,
+    'NORTH-WALL-E1'
+  );
+  // Subtle weathered rusted-iron vertical fence-post stubs atop northEastWall1 coping (image.png)
+  {
+    const stubMat = new THREE.MeshStandardMaterial({
+      color: 0x6b422a,
+      roughness: 0.82,
+      metalness: 0.45,
+    });
+    const stubGeo = new THREE.BoxGeometry(0.032, 0.34, 0.032);
+    let distAcc = 0;
+    let nextStub = 1.6;
+    for (let i = 0; i < northEastWall1.length - 1; i++) {
+      const a = northEastWall1[i];
+      const b = northEastWall1[i + 1];
+      const segDx = b[0] - a[0];
+      const segDz = b[1] - a[1];
+      const segL = Math.hypot(segDx, segDz);
+      while (nextStub <= distAcc + segL - 0.8) {
+        const f = (nextStub - distAcc) / segL;
+        const sx = a[0] + segDx * f;
+        const sz = a[1] + segDz * f;
+        const sy = getElevation(sx, sz) + 0.98 + 0.06;
+        const stub = new THREE.Mesh(stubGeo, stubMat);
+        stub.position.set(sx, sy + 0.17, sz);
+        stub.castShadow = true;
+        group.add(stub);
+        nextStub += 2.8;
+      }
+      distAcc += segL;
+    }
+  }
+  addNorthParcelMetalGate(group, [27.1, -133.5], [26.4, -137.7], getElevation, materials, collisionPolys, {
+    pierAStyle: 'flat',
+    pierBStyle: 'flat',
+    idPrefix: 'NORTH-GATE-C45',
+  });
+  const northEastWall2 = [
+    [26.4, -137.7],
+    [25.7, -142.2],
+    [24.55, -148.0],
+    [25.4, -151.3],
+    [28.4, -152.0],
+    [31.84, -152.06],
+  ];
+  addDryStoneWall(
+    group,
+    northEastWall2,
+    0.96,
+    0.92,
+    0.46,
+    1.6,
+    northWallStoneMat,
+    northWallCapMat,
+    getElevation,
+    collisionPolys,
+    'NORTH-WALL-E2'
+  );
 
   return { group };
 }
