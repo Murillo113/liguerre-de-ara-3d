@@ -9,15 +9,22 @@ import { registerCollisionPoly } from './houses/helpers.js';
 const FORAGE_FIELD_EXCLUSION_POLYS = [
   // 1. Main NW / North / West forage valley (farms C-36..C-42 -> village edge -> Río Ara road)
   [
-    [-440, -465], [-100, -465], [-115, -395], [-65, -350], [-15, -305],
+    [-500, -498], [-320, -498], [-255, -460], [-100, -465], [-115, -395], [-65, -350], [-15, -305],
     [30, -275], [78, -245], [82, -210], [54, -162], [32, -125],
     [22, -98], [35, -66], [5, -44], [-18, -22], [-25, 10], [-50, 38], [-58, 46],
     [-125, 45], [-164, 18], [-198, -8], [-248, -32], [-310, -52],
-    [-380, -76], [-440, -90],
+    [-362, -62], [-398, -80], [-446, -92], [-446, -112], [-500, -108],
   ],
-  // 2. East forage pasture behind C-14 / C-20 / C-19
+  // 2. East & SE forage pastures behind C-14 / C-20 / C-19 across to the SE track
   [
-    [72, -48], [118, -58], [166, -56], [174, -18], [150, 32], [105, 52], [76, 32], [72, -10],
+    [72, -48], [124, -64], [180, -92], [284, -58], [314, -28], [340, 36], [374, 130],
+    [292, 102], [140, 98], [105, 52], [76, 32], [72, -10],
+  ],
+  // 3. NE across-river terrace fields around C-43
+  [
+    [124, -500], [390, -500], [396, -474], [362, -448], [468, -406], [498, -398],
+    [498, -220], [454, -220], [426, -262], [356, -340], [318, -388], [296, -388],
+    [186, -460], [140, -482],
   ],
 ];
 
@@ -93,6 +100,89 @@ const FIELD_WALL_POLYLINES = [
   [[70.00, -16.95], [84.00, -18.00]],
   // W_E5: North-East enclosure wall from C-20 NE corner (part3) curving SE to join W_E1
   [[69.95, -47.00], [77.5, -45.0], [84.0, -43.6], [87.2, -42.8], [89.5, -41.6], [93.4, -38.6], [98.91, -34.00]],
+  // --- West / NW / SW farm valley boundary walls ---
+  // W_NW_W01_W02: Dividing furrow between W01 and W02 (West of C-41)
+  [[-322, -474], [-340, -444], [-358, -414]],
+  // W_NW_SouthW01: South border of W01 along NW track / North of C-42
+  [[-464, -440], [-444, -412], [-418, -398], [-358, -414], [-330, -392]],
+  // W_NW_WestTrack: East roadside border of W03 & W05a along West side of C-42 track
+  [[-468, -434], [-446, -400], [-416, -356], [-398, -332], [-382, -310]],
+  // W_NW_W03_W05a: Dividing wall between W03 and W05a
+  [[-496, -356], [-416, -356]],
+  // W_NW_W05a_W05b: Dividing wall between W05a and W05b
+  [[-496, -310], [-382, -310]],
+  // W_NW_EastW05b: East border of W05b meeting P17a
+  [[-382, -310], [-376, -296], [-374, -242]],
+  // W_NW_SouthW05b: South roadside wall of W05b along NE side of diagonal farm track
+  [[-496, -282], [-456, -242], [-432, -216]],
+  // W_NW_W04b_Top: North & East yard border of W04b (south of C-42 / west of C-41)
+  [[-344, -370], [-322, -364], [-314, -338], [-284, -326]],
+  // W_NW_W04b_West: West border of W04b along East edge of C-42 dirt track
+  [[-344, -370], [-356, -336], [-340, -285]],
+  // W_NW_W04c_P17a & W04b_P17a: Dividing walls along north edge of P17a (with track opening)
+  [[-376, -296], [-348, -288]],
+  [[-338, -284], [-309.5, -272.5]],
+  // W_SW_W06a_W06b: Dividing wall between W06a and W06b
+  [[-496, -200], [-454, -208]],
+  // W_SW_W06b_W07: N-S dividing wall between W06b and W07a/W07b
+  [[-434, -196], [-440, -160], [-444, -126], [-446, -92]],
+  // W_SW_TrackSouth: Roadside walls of W07a & W08 along SW side of West farm track (2 segments with gate opening)
+  [[-434, -196], [-398, -172], [-364, -148]],
+  [[-358, -144], [-340, -126], [-316, -116]],
+  // W_SW_W07a_W07b: Dividing wall between W07a and W07b
+  [[-444, -126], [-388, -126]],
+  // W_SW_W07_W08: Tree-lined dividing wall between W07a/W07b and W08
+  [[-364, -148], [-388, -126], [-398, -80]],
+  // W_SW_W08_P25: Dividing wall between W08 and P25_SWFarMeadow
+  [[-316, -116], [-322, -88], [-326, -56]],
+  // W_SW_SouthForest: South forest-edge border wall along W07b & W08
+  [[-446, -92], [-398, -80], [-362, -62], [-326, -56]],
+  // W_SW_BarnsNorth: Courtyard wall separating W09/W10 meadows from C-38/C-37 yards
+  [[-354, -190], [-318, -172], [-276, -182], [-254, -160]],
+
+  // --- East / SE fields boundary walls ---
+  // W_E_NorthRim: NW forest-edge wall along E01 & E02
+  [[124, -64], [156, -80], [180, -90], [208, -76], [248, -70], [282, -56]],
+  // W_E_E01_E02: Tree-lined N-S dividing wall between E01 and E02
+  [[208, -76], [208, -45], [208, -14]],
+  // W_E_E01E02_South: South border of E01 & E02 (continuing from W_E2)
+  [[172, -26], [208, -14], [242, -14]],
+  // W_E_E02_Track: East roadside border of E02 along West side of SE track
+  [[282, -56], [258, -36], [242, -14]],
+  // W_E_LoopRoad: Curved West roadside walls of E03 & E04 along East side of SE track (gateway gap at z=46)
+  [[294, -44], [266, -20], [258, 2], [272, 22], [292, 42]],
+  [[297, 52], [297, 68], [306, 82], [340, 98], [372, 124]],
+  // W_E_E03_E04: Dividing wall between E03 and E04
+  [[295, 46], [336, 52]],
+  // W_E_LoopEast: East hedgerow border wall along E03 & E04
+  [[294, -44], [312, -28], [316, 4], [338, 34], [336, 52], [364, 86], [372, 124]],
+  // W_E_SouthTop: North hedgerow border wall of E05 & E07
+  [[156, 32], [198, 16], [234, 14], [248, 18], [280, 54]],
+  // W_E_E05_E06: Dividing wall between E05 and E06
+  [[154, 50], [192, 54], [220, 56]],
+  // W_E_E05E06_E07: Dividing wall between E05/E06 and E07
+  [[234, 14], [220, 56], [222, 98]],
+  // W_E_SouthOuter: West, South forest-edge, and East walls enclosing E05/E06/E07
+  [[156, 32], [154, 50], [142, 96], [222, 98], [280, 98], [280, 54]],
+
+  // --- NE across-river terrace fields boundary walls ---
+  // W_NE1: Dividing furrow between NE01a and NE01b
+  [[198, -496], [186, -468]],
+  // W_NE2: Dividing wall between NE01b and NE02
+  [[302, -496], [358, -450]],
+  // W_NE3: Tree-lined terrace wall separating NE01b from NE03
+  [[358, -450], [340, -418], [320, -394]],
+  // W_NE4: River-bluff rim wall along SW terrace edge of NE01b (strictly on flat crest)
+  [[186, -468], [220, -452], [258, -424], [298, -400], [320, -394]],
+  // W_NE5: North wall of NE03 & NE04 south of C-43 yard
+  [[360, -448], [406, -426], [468, -404]],
+  // W_NE6: Dividing wall between NE03 and NE04
+  [[406, -426], [380, -398], [356, -370]],
+  // W_NE7: Dividing wall between NE04 and NE05
+  [[356, -370], [402, -348], [446, -328]],
+  // W_NE8: East hedgerow walls separating NE04/NE05 from NE06
+  [[468, -404], [456, -366], [446, -328], [450, -304], [426, -264]],
+  [[482, -396], [470, -336], [462, -222]],
 ];
 
 /**
@@ -120,6 +210,38 @@ const FIELD_LEAFY_TREES = [
   // East forage pasture
   [108, -21, 0.68], [132, -32, 0.72], [142, -16, 0.88], [118, 34, 0.90],
   [88, -12, 1.02], [96, -34, 0.74], [146, -42, 1.10], [154, -28, 1.06],
+  // West / NW / SW satellite-matched hedgerow & river-edge border crowns
+  [-488, -468, 1.05], [-470, -482, 1.15], [-454, -492, 1.00], [-434, -496, 1.02],
+  [-406, -496, 1.06], [-384, -496, 0.98], [-362, -494, 1.05], [-340, -484, 1.10],
+  [-318, -474, 0.95], [-296, -462, 1.10], [-454, -422, 0.92], [-440, -405, 0.85],
+  [-408, -368, 0.88], [-390, -348, 0.80], [-368, -324, 0.92], [-486, -356, 0.95],
+  [-472, -350, 0.88], [-452, -310, 0.78], [-412, -310, 0.86], [-472, -264, 0.92],
+  [-448, -238, 0.98], [-426, -238, 1.05], [-418, -222, 1.12], [-492, -206, 0.95],
+  [-466, -186, 0.96], [-484, -158, 1.12], [-490, -132, 1.04], [-444, -126, 0.88],
+  [-428, -124, 0.82], [-446, -104, 1.08], [-422, -184, 0.86], [-386, -126, 0.84],
+  [-394, -102, 0.96], [-398, -82, 1.04], [-368, -66, 0.98], [-342, -60, 0.92],
+  [-318, -104, 0.82], [-322, -76, 0.88], [-348, -296, 1.12], [-330, -274, 0.96],
+  [-312, -252, 0.85], [-288, -202, 0.82], [-270, -182, 0.78], [-296, -112, 0.96],
+  [-272, -108, 0.90],
+  // East / SE satellite-matched hedgerow & track-border crowns
+  [136, -72, 1.05], [154, -84, 1.10], [176, -92, 1.04], [198, -84, 0.98],
+  [224, -76, 1.08], [250, -72, 1.02], [208, -66, 0.88], [208, -46, 1.12],
+  [208, -24, 0.92], [172, -24, 0.90], [184, 12, 1.05], [200, 12, 1.15],
+  [216, 10, 1.10], [232, 8, 1.12], [244, -8, 1.06], [256, -24, 0.96],
+  [272, -40, 1.04], [158, 28, 0.98], [148, 44, 1.02], [308, -32, 1.10],
+  [316, -14, 1.18], [320, 4, 1.22], [328, 20, 1.15], [340, 36, 1.12],
+  [346, 52, 1.08], [360, 74, 1.14], [372, 102, 1.10], [220, 56, 0.92],
+  [222, 74, 0.96], [224, 94, 1.08], [244, 96, 1.12], [266, 98, 1.06],
+  [282, 82, 0.98], [280, 62, 0.94], [194, 96, 1.04], [166, 96, 1.10],
+  [146, 86, 1.02],
+  // NE across-river satellite-matched hedgerow & bluff-border crowns
+  [262, -496, 1.10], [288, -488, 1.16], [334, -474, 0.96], [392, -492, 1.24],
+  [404, -484, 1.18], [358, -448, 0.94], [346, -428, 1.04], [334, -408, 1.00],
+  [322, -390, 1.08], [312, -380, 1.12], [206, -448, 0.92], [240, -426, 0.96],
+  [272, -408, 1.02], [336, -370, 1.10], [354, -352, 0.96], [374, -326, 1.04],
+  [396, -304, 1.12], [416, -282, 1.14], [482, -412, 1.18], [474, -392, 1.14],
+  [464, -366, 1.18], [458, -342, 1.12], [456, -318, 1.16], [450, -292, 1.12],
+  [446, -264, 1.14], [434, -392, 0.72],
 ];
 
 function pointInPoly(x, z, poly) {
@@ -376,14 +498,14 @@ function createForageFieldMaterials() {
       specks: ['#dfd16c', '#cfc166'],
     }),
     forageSunAgostado: makeForageTex(41005, {
-      base: '#979447',
+      base: '#6f8b3c',
       swaths: 12,
-      patchCount: 140,
+      patchCount: 130,
       patchMinR: 26,
-      patchMaxR: 74,
-      patches: ['rgba(185,171,88,0.46)', 'rgba(198,182,104,0.42)', 'rgba(110,130,56,0.42)', 'rgba(136,148,66,0.36)'],
-      blades: ['#74853b', '#8e9244', '#aba252', '#beae60', '#c8b86e', '#657933'],
-      specks: ['#d9ca7c', '#e6da95'],
+      patchMaxR: 72,
+      patches: ['rgba(128,158,64,0.42)', 'rgba(148,168,76,0.36)', 'rgba(84,118,46,0.38)', 'rgba(104,136,54,0.34)'],
+      blades: ['#56732d', '#6b8739', '#829944', '#94a64e', '#4f6b28', '#627d34'],
+      specks: ['#e2db88', '#ede6a8'],
     }),
     forageEmeraldClover: makeForageTex(41006, {
       base: '#487033',
@@ -392,6 +514,22 @@ function createForageFieldMaterials() {
       patches: ['rgba(57,93,39,0.34)', 'rgba(93,133,65,0.30)', 'rgba(66,104,46,0.28)'],
       blades: ['#385a26', '#466c30', '#56803c', '#648d46', '#3d612b'],
       specks: ['#ece9d6', '#d8cb58'],
+    }),
+    forageBrightMeadow: makeForageTex(41007, {
+      base: '#638f34',
+      swaths: 10,
+      patchCount: 100,
+      patches: ['rgba(86,128,42,0.34)', 'rgba(118,162,58,0.32)', 'rgba(72,112,34,0.28)'],
+      blades: ['#4d7426', '#618d32', '#74a23d', '#84b048', '#547c2a'],
+      specks: ['#f0ecc8', '#e5d45c'],
+    }),
+    forageForestSage: makeForageTex(41008, {
+      base: '#3d6130',
+      swaths: 12,
+      patchCount: 95,
+      patches: ['rgba(48,80,38,0.34)', 'rgba(78,112,56,0.30)', 'rgba(40,68,32,0.30)'],
+      blades: ['#2e4c23', '#3b5e2e', '#4b713b', '#5a8046', '#345428'],
+      specks: ['#e4e2cc', '#c8c46a'],
     }),
   };
 }
@@ -931,6 +1069,212 @@ const FORAGE_FIELD_PARCELS = [
     bot: [[-246.0, -394.0], [-166, -394], [-98, -376]],
     left: [[-216.0, -438.5], [-223.1, -430.0], [-235.4, -410.0], [-246.0, -394.0]],
     right: [[-105.0, -396.0], [-98, -376]],
+  },
+  // --- West / NW / SW farm valley parcels (around C-36..C-42) ---
+  {
+    name: 'W01_FarNW_BigMeadow', shade: 'forageEmeraldClover', nx: 14, nz: 12,
+    top: [[-452, -496], [-375, -496], [-322, -474]],
+    bot: [[-444, -412], [-418, -398], [-358, -414]],
+    left: [[-452, -496], [-496, -462], [-464, -440], [-444, -412]],
+    right: [[-322, -474], [-340, -444], [-358, -414]],
+  },
+  {
+    name: 'W02_NW_WestC41', shade: 'forageBrightMeadow', nx: 12, nz: 10,
+    top: [[-322, -474], [-286, -454]],
+    bot: [[-358, -414], [-330, -392]],
+    left: [[-322, -474], [-340, -444], [-358, -414]],
+    right: [[-286, -454], [-306, -430], [-330, -392]],
+  },
+  {
+    name: 'W03_FarNW_WestTrack', shade: 'forageSunAgostado', nx: 10, nz: 10,
+    top: [[-498, -452], [-468, -434]],
+    bot: [[-498, -356], [-416, -356]],
+    left: [[-498, -452], [-498, -404], [-498, -356]],
+    right: [[-468, -434], [-446, -400], [-416, -356]],
+  },
+  {
+    name: 'W04a_NorthC42', shade: 'forageSoftOlive', nx: 10, nz: 8,
+    top: [[-418, -398], [-358, -414], [-330, -392]],
+    bot: [[-412, -396], [-372, -398], [-340, -374]],
+    left: [[-418, -398], [-412, -396]],
+    right: [[-330, -392], [-340, -374]],
+  },
+  {
+    name: 'W04b_MidWest_EastTrack', shade: 'forageYellowingMix', nx: 12, nz: 12, roadside: true,
+    top: [[-344, -370], [-322, -364], [-314, -338], [-284, -326]],
+    bot: [[-340, -285], [-324, -278], [-307.5, -272.0]],
+    left: [[-344, -370], [-356, -336], [-340, -285]],
+    right: [[-284, -326], [-296, -300], [-307.5, -272.0]],
+  },
+  {
+    name: 'W04c_MidWest_WestTrackWedge', shade: 'forageBrightMeadow', nx: 8, nz: 8,
+    top: [[-386, -336], [-368, -320]],
+    bot: [[-376, -296], [-348, -288]],
+    left: [[-386, -336], [-382, -310], [-376, -296]],
+    right: [[-368, -320], [-348, -288]],
+  },
+  {
+    name: 'W05a_FarWest_UpperBand', shade: 'forageSoftOlive', nx: 12, nz: 8,
+    top: [[-498, -356], [-416, -356]],
+    bot: [[-498, -310], [-382, -310]],
+    left: [[-498, -356], [-498, -310]],
+    right: [[-416, -356], [-398, -332], [-382, -310]],
+  },
+  {
+    name: 'W05b_FarWest_NorthC40', shade: 'forageLushDeep', nx: 14, nz: 12,
+    top: [[-498, -310], [-382, -310]],
+    bot: [[-498, -282], [-456, -242], [-432, -216], [-374, -242]],
+    left: [[-498, -310], [-498, -282]],
+    right: [[-382, -310], [-376, -296], [-374, -242]],
+  },
+  {
+    name: 'W06a_FarWest_TrackWedge', shade: 'forageFreshSpring', nx: 10, nz: 8,
+    top: [[-498, -268], [-462, -220]],
+    bot: [[-498, -200], [-454, -208]],
+    left: [[-498, -268], [-498, -200]],
+    right: [[-462, -220], [-454, -208]],
+  },
+  {
+    name: 'W06b_FarWest_SouthMeadow', shade: 'forageEmeraldClover', nx: 10, nz: 12,
+    top: [[-498, -200], [-454, -208], [-434, -196]],
+    bot: [[-498, -108], [-446, -112]],
+    left: [[-498, -200], [-498, -154], [-498, -108]],
+    right: [[-434, -196], [-440, -154], [-446, -112]],
+  },
+  {
+    name: 'W07a_SouthC40_Upper', shade: 'forageBrightMeadow', nx: 10, nz: 10,
+    top: [[-434, -196], [-398, -172], [-364, -148]],
+    bot: [[-444, -126], [-388, -126]],
+    left: [[-434, -196], [-440, -160], [-444, -126]],
+    right: [[-364, -148], [-388, -126]],
+  },
+  {
+    name: 'W07b_SouthC40_Lower', shade: 'forageSunAgostado', nx: 10, nz: 8,
+    top: [[-444, -126], [-388, -126]],
+    bot: [[-446, -92], [-398, -80]],
+    left: [[-444, -126], [-446, -92]],
+    right: [[-388, -126], [-398, -80]],
+  },
+  {
+    name: 'W08_BigSouthBarnMeadow', shade: 'forageFreshSpring', nx: 14, nz: 12, roadside: true,
+    top: [[-364, -148], [-340, -126], [-316, -116]],
+    bot: [[-398, -80], [-362, -62], [-326, -56]],
+    left: [[-364, -148], [-388, -126], [-398, -80]],
+    right: [[-316, -116], [-322, -88], [-326, -56]],
+  },
+  {
+    name: 'W09_NorthOfC38C37', shade: 'forageForestSage', nx: 10, nz: 8, roadside: true,
+    top: [[-346, -214], [-322, -196], [-296, -218]],
+    bot: [[-354, -190], [-318, -172], [-276, -182]],
+    left: [[-346, -214], [-354, -190]],
+    right: [[-296, -218], [-286, -200], [-276, -182]],
+  },
+  {
+    name: 'W10_EastC37_RoadWedge', shade: 'forageLushDeep', nx: 10, nz: 8, roadside: true,
+    top: [[-296, -218], [-266, -182]],
+    bot: [[-276, -182], [-252, -158]],
+    left: [[-296, -218], [-276, -182]],
+    right: [[-266, -182], [-252, -158]],
+  },
+  // --- East / SE pastures of Ligüerre ---
+  {
+    name: 'E01_EastUpperMid', shade: 'forageFreshSpring', nx: 12, nz: 10,
+    top: [[124, -64], [156, -80], [180, -90], [208, -76]],
+    bot: [[138, -54], [156, -38], [172, -26], [208, -14]],
+    left: [[124, -64], [138, -54]],
+    right: [[208, -76], [208, -45], [208, -14]],
+  },
+  {
+    name: 'E02_EastGreenBench', shade: 'forageEmeraldClover', nx: 10, nz: 10,
+    top: [[208, -76], [248, -70], [282, -56]],
+    bot: [[208, -14], [242, -14]],
+    left: [[208, -76], [208, -45], [208, -14]],
+    right: [[282, -56], [258, -36], [242, -14]],
+  },
+  {
+    name: 'E03_EastRoadLoop', shade: 'forageBrightMeadow', nx: 12, nz: 14,
+    top: [[294, -44], [312, -28]],
+    bot: [[295, 46], [336, 52]],
+    left: [[294, -44], [266, -20], [258, 2], [272, 22], [295, 46]],
+    right: [[312, -28], [316, 4], [338, 34], [336, 52]],
+  },
+  {
+    name: 'E04_SE_LowerSloped', shade: 'forageSoftOlive', nx: 12, nz: 12,
+    top: [[295, 46], [336, 52]],
+    bot: [[306, 82], [340, 98], [372, 124]],
+    left: [[295, 46], [297, 68], [306, 82]],
+    right: [[336, 52], [364, 86], [372, 124]],
+  },
+  {
+    name: 'E05_MidSouthStrip', shade: 'forageSunAgostado', nx: 10, nz: 8,
+    top: [[156, 32], [198, 16], [234, 14]],
+    bot: [[154, 50], [192, 54], [220, 56]],
+    left: [[156, 32], [154, 50]],
+    right: [[234, 14], [220, 56]],
+  },
+  {
+    name: 'E06_SouthWestLower', shade: 'forageLushDeep', nx: 10, nz: 10,
+    top: [[154, 50], [192, 54], [220, 56]],
+    bot: [[142, 96], [222, 98]],
+    left: [[154, 50], [142, 96]],
+    right: [[220, 56], [222, 98]],
+  },
+  {
+    name: 'E07_SouthEastLower', shade: 'forageForestSage', nx: 10, nz: 10,
+    top: [[234, 14], [248, 18], [280, 54]],
+    bot: [[222, 98], [280, 98]],
+    left: [[234, 14], [220, 56], [222, 98]],
+    right: [[280, 54], [280, 98]],
+  },
+  // --- NE across-the-river terrace fields (around C-43) ---
+  {
+    name: 'NE01a_NorthRiverWedge', shade: 'forageSoftOlive', nx: 10, nz: 8,
+    top: [[126, -498], [198, -498]],
+    bot: [[142, -482], [186, -468]],
+    left: [[126, -498], [142, -482]],
+    right: [[198, -498], [186, -468]],
+  },
+  {
+    name: 'NE01b_NorthRiverPlateau', shade: 'forageBrightMeadow', nx: 14, nz: 12,
+    top: [[198, -498], [302, -498]],
+    bot: [[186, -468], [220, -452], [258, -424], [298, -400], [320, -394], [358, -450]],
+    left: [[198, -498], [186, -468]],
+    right: [[302, -498], [358, -450]],
+  },
+  {
+    name: 'NE02_NorthC43Wedge', shade: 'forageLushDeep', nx: 10, nz: 8,
+    top: [[302, -498], [386, -498]],
+    bot: [[358, -450], [382, -448]],
+    left: [[302, -498], [358, -450]],
+    right: [[386, -498], [394, -476], [382, -448]],
+  },
+  {
+    name: 'NE03_SWOfC43', shade: 'forageFreshSpring', nx: 10, nz: 10,
+    top: [[360, -448], [406, -426]],
+    bot: [[320, -394], [356, -370]],
+    left: [[360, -448], [340, -418], [320, -394]],
+    right: [[406, -426], [380, -398], [356, -370]],
+  },
+  {
+    name: 'NE04_SouthOfC43', shade: 'forageEmeraldClover', nx: 14, nz: 12,
+    top: [[406, -426], [468, -404]],
+    bot: [[356, -370], [402, -348], [446, -328]],
+    left: [[406, -426], [380, -398], [356, -370]],
+    right: [[468, -404], [456, -366], [446, -328]],
+  },
+  {
+    name: 'NE05_LowerRiverTerrace', shade: 'forageSunAgostado', nx: 12, nz: 10,
+    top: [[356, -370], [402, -348], [446, -328]],
+    bot: [[358, -338], [386, -302], [426, -264]],
+    left: [[356, -370], [358, -338]],
+    right: [[446, -328], [450, -304], [426, -264]],
+  },
+  {
+    name: 'NE06_FarEastStrip', shade: 'forageYellowingMix', nx: 8, nz: 14,
+    top: [[482, -396], [498, -396]],
+    bot: [[462, -222], [498, -222]],
+    left: [[482, -396], [470, -336], [462, -222]],
+    right: [[498, -396], [498, -310], [498, -222]],
   },
 ];
 
