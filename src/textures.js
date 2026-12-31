@@ -382,6 +382,7 @@ export function createMaterialLibrary() {
     ...createC18Materials(),
     ...createC45Materials(),
     ...createC34HuertoMaterials(),
+    ...createC44Materials(),
   };
 }
 
@@ -10376,6 +10377,182 @@ function createC34HuertoMaterials() {
     c34CrateWoodMat: new THREE.MeshStandardMaterial({ color: 0x8e6b44, roughness: 0.88, metalness: 0.0 }),
     c34BarrelWoodMat: new THREE.MeshStandardMaterial({ color: 0x593e28, roughness: 0.86, metalness: 0.0 }),
     c34GalvMetalMat: new THREE.MeshStandardMaterial({ color: 0x9ea6ad, roughness: 0.42, metalness: 0.65 }),
+  };
+}
+
+/**
+ * Generates procedural materials for Casa C-44 (SIGPAC-Norte-1):
+ * pale warm-grey limestone masonry, darker plinth stone, warm sand-terracotta barrel tiles,
+ * pale dado/trim stone, dark espresso-bronze timber, dark glass, and warm olive-ochre planked wood.
+ */
+function createC44Materials() {
+  const rng = mulberry32(440519);
+
+  // 1. Soft pale warm-grey Sobrarbe limestone masonry
+  const c44Stone = generateStonePair(
+    44051,
+    {
+      mortar: '#a49b94',
+      stones: [
+        [164, 152, 146],
+        [148, 136, 132],
+        [176, 164, 156],
+        [136, 126, 122],
+        [184, 173, 164],
+        [156, 144, 138],
+      ],
+    },
+    { rows: 16, gap: 2.8, ashlar: false }
+  );
+  const sImg = c44Stone.map.image;
+  const sCtx = sImg.getContext('2d');
+  const sSz = sImg.width;
+  for (let i = 0; i < 380; i++) {
+    const fx = rng() * sSz;
+    const fy = rng() * sSz;
+    const fr = 1.2 + rng() * 4.2;
+    const pick = rng();
+    if (pick < 0.48) sCtx.fillStyle = `rgba(222, 212, 204, ${0.10 + rng() * 0.13})`;
+    else if (pick < 0.78) sCtx.fillStyle = `rgba(176, 162, 152, ${0.09 + rng() * 0.12})`;
+    else sCtx.fillStyle = `rgba(104, 96, 92, ${0.09 + rng() * 0.12})`;
+    sCtx.beginPath();
+    sCtx.arc(fx, fy, fr, 0, Math.PI * 2);
+    sCtx.fill();
+  }
+  c44Stone.map.needsUpdate = true;
+
+  // 2. Darker weathered grey-taupe foundation plinth stone
+  const c44PlinthStone = generateStonePair(
+    44052,
+    {
+      mortar: '#746c66',
+      stones: [
+        [124, 116, 110],
+        [110, 104, 98],
+        [138, 128, 120],
+        [98, 92, 88],
+      ],
+    },
+    { rows: 14, gap: 3.2, ashlar: false }
+  );
+
+  // 3. Warm pale sand-terracotta barrel tiles (teja árabe clara)
+  const rc = makeCanvas(256, 256);
+  const rb = makeCanvas(256, 256);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#bc8d6b';
+  rctx.fillRect(0, 0, 256, 256);
+  rbctx.fillStyle = '#808080';
+  rbctx.fillRect(0, 0, 256, 256);
+  const tileCols = 10;
+  const tileRows = 8;
+  const cw = 256 / tileCols;
+  const rh = 256 / tileRows;
+  const tilePalette = ['#c89a78', '#bc8d6b', '#d3a684', '#b38464', '#cfa27e'];
+  for (let row = 0; row < tileRows; row++) {
+    const y0 = row * rh;
+    for (let col = 0; col < tileCols; col++) {
+      const x0 = col * cw;
+      const base = tilePalette[Math.floor(rng() * tilePalette.length)];
+      const grad = rctx.createLinearGradient(x0, y0, x0 + cw, y0);
+      grad.addColorStop(0.0, 'rgba(66, 44, 30, 0.58)');
+      grad.addColorStop(0.24, base);
+      grad.addColorStop(0.55, '#e0b896');
+      grad.addColorStop(0.84, base);
+      grad.addColorStop(1.0, 'rgba(58, 38, 26, 0.64)');
+      rctx.fillStyle = base;
+      rctx.fillRect(x0, y0, cw, rh);
+      rctx.fillStyle = grad;
+      rctx.fillRect(x0, y0, cw, rh);
+      rctx.fillStyle = 'rgba(48, 32, 22, 0.44)';
+      rctx.fillRect(x0, y0 + rh - 3.0, cw, 3.0);
+      if (rng() < 0.25) {
+        rctx.fillStyle = `rgba(116, 108, 86, ${0.08 + rng() * 0.11})`;
+        rctx.beginPath();
+        rctx.arc(x0 + rng() * cw, y0 + rng() * rh, 2.5 + rng() * 4.5, 0, Math.PI * 2);
+        rctx.fill();
+      }
+      const bGrad = rbctx.createLinearGradient(x0, y0, x0 + cw, y0);
+      bGrad.addColorStop(0.0, '#303030');
+      bGrad.addColorStop(0.5, '#e0e0e0');
+      bGrad.addColorStop(1.0, '#282828');
+      rbctx.fillStyle = bGrad;
+      rbctx.fillRect(x0, y0, cw, rh - 2);
+      rbctx.fillStyle = '#1a1a1a';
+      rbctx.fillRect(x0, y0 + rh - 2, cw, 2);
+    }
+  }
+  const c44RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c44RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 4. Horizontal-planked warm weathered olive-ochre/honey timber door
+  const wc = makeCanvas(256, 256);
+  const wctx = wc.getContext('2d');
+  wctx.fillStyle = '#7b6a3b';
+  wctx.fillRect(0, 0, 256, 256);
+  const plankCount = 12;
+  const ph = 256 / plankCount;
+  const plankColors = ['#7b6a3b', '#8b7844', '#6a5b31'];
+  for (let i = 0; i < plankCount; i++) {
+    const py = i * ph;
+    wctx.fillStyle = plankColors[(i + Math.floor(rng() * 3)) % plankColors.length];
+    wctx.fillRect(0, py, 256, ph - 2);
+    // Subtle horizontal wood grain streaks
+    for (let g = 0; g < 10; g++) {
+      wctx.fillStyle = rng() > 0.5 ? 'rgba(42, 34, 18, 0.16)' : 'rgba(176, 158, 96, 0.14)';
+      wctx.fillRect(0, py + rng() * (ph - 3), 256, 1.0 + rng() * 1.4);
+    }
+    // Dark horizontal groove between planks
+    wctx.fillStyle = 'rgba(28, 22, 12, 0.72)';
+    wctx.fillRect(0, py + ph - 2, 256, 2);
+  }
+  const c44DoorMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+
+  // 5. Weathered pale pinkish-grey lime-plaster dado band (avoids flat untextured strip)
+  const dc = makeCanvas(256, 256);
+  const dctx = dc.getContext('2d');
+  dctx.fillStyle = '#b4a29a';
+  dctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 65; i++) {
+    const px = rng() * 256;
+    const py = rng() * 256;
+    const pr = 14 + rng() * 44;
+    const dg = dctx.createRadialGradient(px, py, 2, px, py, pr);
+    dg.addColorStop(0, rng() > 0.5 ? 'rgba(202, 186, 178, 0.24)' : 'rgba(138, 122, 114, 0.24)');
+    dg.addColorStop(1, 'rgba(180, 162, 154, 0)');
+    dctx.fillStyle = dg;
+    for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0]]) {
+      dctx.fillRect(px + ox - pr, py + oy - pr, pr * 2, pr * 2);
+    }
+  }
+  for (let i = 0; i < 1100; i++) {
+    const px = rng() * 256;
+    const py = rng() * 256;
+    dctx.fillStyle = rng() > 0.5 ? 'rgba(218, 206, 198, 0.16)' : 'rgba(110, 96, 88, 0.16)';
+    dctx.fillRect(px, py, 1.5 + rng() * 2.5, 1.2 + rng() * 2.0);
+  }
+  // Subtle top drip shadow & bottom plinth joint
+  dctx.fillStyle = 'rgba(220, 210, 202, 0.35)';
+  dctx.fillRect(0, 0, 256, 4);
+  dctx.fillStyle = 'rgba(92, 82, 76, 0.38)';
+  dctx.fillRect(0, 252, 256, 4);
+  const c44DadoMap = configureRepeat(new THREE.CanvasTexture(dc), true);
+
+  return {
+    c44Stone,
+    c44PlinthStone,
+    c44Roof: { map: c44RoofMap, bumpMap: c44RoofBump },
+    c44DadoBand: new THREE.MeshStandardMaterial({ map: c44DadoMap, roughness: 0.92, metalness: 0.0 }),
+    c44TrimStone: new THREE.MeshStandardMaterial({ color: 0xbdb4aa, roughness: 0.88, metalness: 0.02 }),
+    c44DarkTimber: new THREE.MeshStandardMaterial({ color: 0x63432f, roughness: 0.78, metalness: 0.02 }),
+    c44WindowGlass: new THREE.MeshStandardMaterial({
+      color: 0x2d3c47,
+      roughness: 0.22,
+      metalness: 0.28,
+      side: THREE.DoubleSide,
+    }),
+    c44WarmWoodDoor: new THREE.MeshStandardMaterial({ map: c44DoorMap, roughness: 0.82, metalness: 0.02 }),
   };
 }
 
