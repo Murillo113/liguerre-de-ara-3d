@@ -545,11 +545,8 @@ export function buildHouseC06(group, b, getElevation, materials, clickableMeshes
   addBox(doorH, 1.62, 0.08, 0.92, materials.c06BenchTop, 0, -0.02, 0.46, false, true);
   frontDec.add(doorH);
 
-  // Left wall details: bright green "CR" Casa Rural plaque, grey utility box, white electrical box + cables
+  // Left wall details: grey utility box, white electrical box + cables
   const leftG = frontPlacer.groundAtS(0.095);
-  const crH = frontPlacer.placeOnFacade(0.095, leftG + 1.82, 0.02);
-  addBox(crH, 0.42, 0.42, 0.04, materials.c06CRPlaque, 0, 0, 0.02);
-  frontDec.add(crH);
 
   const utilH = frontPlacer.placeOnFacade(0.095, leftG + 1.24, 0.02);
   addBox(utilH, 0.30, 0.30, 0.06, materials.iron, 0, 0, 0.008);

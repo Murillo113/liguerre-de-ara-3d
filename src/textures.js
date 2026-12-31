@@ -3034,7 +3034,7 @@ function createC13Materials() {
 /**
  * Generates procedural architectural textures for Casa C-06 (C/ Única, nº 9 — Casa Rural):
  * weathered Sobrarbe grey-ochre irregular rubble stone, warm chestnut vertical-plank
- * shutters, green Aragón "CR" Casa Rural plaque, weathered cream limestone inscription
+ * shutters, weathered cream limestone inscription
  * plaque, dark slate roof tiles, and solid cut-stone/bench/door/kickplate materials.
  */
 function createC06Materials() {
@@ -3086,26 +3086,7 @@ function createC06Materials() {
   c06ShutterTex.colorSpace = THREE.SRGBColorSpace;
   c06ShutterTex.anisotropy = 8;
 
-  // 3. Crisp green Aragón "CR" Casa Rural plaque
-  const crCanvas = makeCanvas(256, 256);
-  const crCtx = crCanvas.getContext('2d');
-  crCtx.fillStyle = '#67b34e';
-  crCtx.fillRect(0, 0, 256, 256);
-  crCtx.strokeStyle = '#f4f8f2';
-  crCtx.lineWidth = 10;
-  crCtx.strokeRect(14, 14, 228, 228);
-  crCtx.fillStyle = '#ffffff';
-  crCtx.font = 'bold 116px "Instrument Sans", Arial, sans-serif';
-  crCtx.textAlign = 'center';
-  crCtx.textBaseline = 'middle';
-  crCtx.fillText('CR', 128, 114);
-  crCtx.font = 'bold 26px "Instrument Sans", Arial, sans-serif';
-  crCtx.fillText('CASA RURAL', 128, 186);
-  const c06CRTex = new THREE.CanvasTexture(crCanvas);
-  c06CRTex.colorSpace = THREE.SRGBColorSpace;
-  c06CRTex.anisotropy = 8;
-
-  // 4. Weathered pale cream-limestone horizontal inscription plaque
+  // 3. Weathered pale cream-limestone horizontal inscription plaque
   const wpCanvas = makeCanvas(384, 180);
   const wpCtx = wpCanvas.getContext('2d');
   wpCtx.fillStyle = '#e5dfd0';
@@ -3127,7 +3108,7 @@ function createC06Materials() {
   const c06WallPlaqueTex = new THREE.CanvasTexture(wpCanvas);
   c06WallPlaqueTex.colorSpace = THREE.SRGBColorSpace;
 
-  // 5. Weathered dark slate-grey Pyrenean roof tiles
+  // 4. Weathered dark slate-grey Pyrenean roof tiles
   const c06RoofSlate = generateRoofPair(609, 'slate');
 
   return {
@@ -3137,11 +3118,6 @@ function createC06Materials() {
       map: c06ShutterTex,
       roughness: 0.82,
       metalness: 0.02,
-    }),
-    c06CRPlaque: new THREE.MeshStandardMaterial({
-      map: c06CRTex,
-      roughness: 0.42,
-      metalness: 0.08,
     }),
     c06WallPlaque: new THREE.MeshStandardMaterial({
       map: c06WallPlaqueTex,
