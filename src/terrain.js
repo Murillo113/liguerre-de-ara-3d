@@ -103,20 +103,32 @@ export async function createTerrain(scene, materials) {
     }
   }
 
-  // Flatten the 4x3 DEM grid nodes covering Casa C-45's extended South front patio and lawn
-  // (x in [27, 43], z in [-149, -137.5]) directly in innerGrid.heights to y = -0.72 m so the
-  // 15.6 m front terrace, curved stone walkway, and lawn sit completely level without affecting
-  // C-34, C-44, or northern road 1C.
+  // Two-tier DEM grading in Casa C-45's local (u, v) frame (p3=[29.01,-147.70] -> p2=[37.56,-142.14]):
+  // - South front lawn (v >= 0.2): flat at y = -0.72 m
+  // - North lower garage level & driveway (u in [2.0, 19.0], v in [-12.5, -0.5]): excavated flat at y = -4.85 m
+  //   so the full 3-story North facade & both garage doors sit cleanly at Road 1C level with zero earth mound.
   {
+    const p3x = 29.01;
+    const p3z = -147.70;
+    const ux = 0.838275;
+    const uz = 0.545248;
+    const nx = -uz;
+    const nz = ux;
     const stepX = innerGrid.width / (innerGrid.cols - 1);
     const stepZ = innerGrid.depth / (innerGrid.rows - 1);
     for (let r = 0; r < innerGrid.rows; r++) {
       const vz = innerGrid.minZ + r * stepZ;
-      if (vz < -149.0 || vz > -137.5) continue;
+      if (vz < -160.0 || vz > -132.0) continue;
       for (let c = 0; c < innerGrid.cols; c++) {
         const vx = innerGrid.minX + c * stepX;
-        if (vx < 27.0 || vx > 43.0) continue;
-        innerGrid.heights[r * innerGrid.cols + c] = -0.72;
+        if (vx < 24.0 || vx > 52.0) continue;
+        const u = (vx - p3x) * ux + (vz - p3z) * uz;
+        const v = (vx - p3x) * nx + (vz - p3z) * nz;
+        if (u >= -1.6 && u <= 17.2 && v >= 0.2 && v <= 9.2) {
+          innerGrid.heights[r * innerGrid.cols + c] = -0.72;
+        } else if (u >= 2.0 && u <= 19.0 && v >= -12.5 && v <= -0.5) {
+          innerGrid.heights[r * innerGrid.cols + c] = -4.85;
+        }
       }
     }
   }

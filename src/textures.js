@@ -9755,18 +9755,18 @@ function createC07Materials() {
 function createC45Materials() {
   const rng = mulberry32(450219);
 
-  // 1. Grey-olive weathered Sobrarbe rubble limestone masonry
+  // 1. Daylight weathered grey-taupe Sobrarbe rubble limestone masonry
   const c45Stone = generateStonePair(
     45021,
     {
-      mortar: '#59554d',
+      mortar: '#878278',
       stones: [
-        [138, 134, 122],
-        [116, 113, 103],
-        [156, 149, 134],
-        [96, 95, 88],
-        [166, 158, 142],
-        [126, 120, 108],
+        [176, 170, 160],
+        [158, 152, 142],
+        [192, 185, 172],
+        [140, 136, 128],
+        [202, 196, 184],
+        [168, 162, 150],
       ],
     },
     { rows: 16, gap: 3.2, ashlar: false }
@@ -9779,9 +9779,9 @@ function createC45Materials() {
     const fy = rng() * sSz;
     const fr = 1.4 + rng() * 4.8;
     const pick = rng();
-    if (pick < 0.42) sCtx.fillStyle = `rgba(196, 188, 168, ${0.10 + rng() * 0.14})`;
-    else if (pick < 0.76) sCtx.fillStyle = `rgba(138, 128, 108, ${0.09 + rng() * 0.13})`;
-    else sCtx.fillStyle = `rgba(68, 66, 58, ${0.11 + rng() * 0.13})`;
+    if (pick < 0.42) sCtx.fillStyle = `rgba(224, 218, 204, ${0.10 + rng() * 0.14})`;
+    else if (pick < 0.76) sCtx.fillStyle = `rgba(165, 156, 140, ${0.09 + rng() * 0.13})`;
+    else sCtx.fillStyle = `rgba(98, 94, 86, ${0.10 + rng() * 0.12})`;
     sCtx.beginPath();
     sCtx.arc(fx, fy, fr, 0, Math.PI * 2);
     sCtx.fill();
@@ -9937,6 +9937,98 @@ function createC45Materials() {
   }
   const c45LawnMap = configureRepeat(new THREE.CanvasTexture(gc), true);
 
+  // 5. Dark warm-brown horizontal sectional garage doors (plain + inset pedestrian door)
+  const paintGaragePanels = (ctx) => {
+    ctx.fillStyle = '#52433d';
+    ctx.fillRect(0, 0, 256, 256);
+    const panels = 8;
+    const ph = 256 / panels;
+    for (let i = 0; i < panels; i++) {
+      const y0 = i * ph;
+      ctx.fillStyle = i % 2 === 0 ? '#52433d' : '#473a34';
+      ctx.fillRect(0, y0, 256, ph - 2);
+      // Subtle horizontal micro-rib
+      ctx.fillStyle = 'rgba(255, 240, 230, 0.05)';
+      ctx.fillRect(0, y0 + 2, 256, 2);
+      ctx.fillStyle = 'rgba(24, 18, 14, 0.58)';
+      ctx.fillRect(0, y0 + ph - 2.5, 256, 2.5);
+    }
+    // Outer frame shadow
+    ctx.strokeStyle = 'rgba(22, 16, 13, 0.65)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 250, 250);
+  };
+  const gd1 = makeCanvas(256, 256);
+  paintGaragePanels(gd1.getContext('2d'));
+  const c45GarageDoorTex = new THREE.CanvasTexture(gd1);
+  c45GarageDoorTex.colorSpace = THREE.SRGBColorSpace;
+
+  const gd2 = makeCanvas(256, 256);
+  const gd2Ctx = gd2.getContext('2d');
+  paintGaragePanels(gd2Ctx);
+  // Centered inset pedestrian door (puerta peatonal integrada)
+  gd2Ctx.strokeStyle = '#241c19';
+  gd2Ctx.lineWidth = 4.5;
+  gd2Ctx.strokeRect(76, 44, 104, 212);
+  gd2Ctx.strokeStyle = 'rgba(220, 200, 188, 0.14)';
+  gd2Ctx.lineWidth = 1.5;
+  gd2Ctx.strokeRect(80, 48, 96, 206);
+  // Slim horizontal handle on left edge of pedestrian door
+  gd2Ctx.fillStyle = '#1e1a18';
+  gd2Ctx.fillRect(85, 160, 18, 5);
+  gd2Ctx.fillStyle = '#6c625c';
+  gd2Ctx.fillRect(86, 159, 6, 7);
+  const c45GarageDoorInsetTex = new THREE.CanvasTexture(gd2);
+  c45GarageDoorInsetTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 6. North driveway weathered concrete/stone surface
+  const dc = makeCanvas(256, 256);
+  const dctx = dc.getContext('2d');
+  dctx.fillStyle = '#a8a098';
+  dctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 36; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const r = 14 + rng() * 34;
+    const g = dctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(192, 185, 176, 0.28)' : 'rgba(128, 121, 114, 0.24)');
+    g.addColorStop(1, 'rgba(168, 160, 152, 0)');
+    dctx.fillStyle = g;
+    dctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 1800; i++) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    dctx.fillStyle = rng() > 0.5 ? 'rgba(220,214,205,0.14)' : 'rgba(84,78,72,0.15)';
+    dctx.fillRect(x, y, 2, 2);
+  }
+  const c45DrivewayMap = configureRepeat(new THREE.CanvasTexture(dc), true);
+
+  // 7. North compacted earthy gravel/dirt forecourt
+  const grc = makeCanvas(256, 256);
+  const grctx = grc.getContext('2d');
+  grctx.fillStyle = '#9d8f84';
+  grctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 40; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const r = 16 + rng() * 36;
+    const g = grctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    g.addColorStop(0, rng() > 0.45 ? 'rgba(135, 122, 112, 0.36)' : 'rgba(176, 164, 152, 0.26)');
+    g.addColorStop(1, 'rgba(157, 143, 132, 0)');
+    grctx.fillStyle = g;
+    grctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  const pebCols = ['#c2b8ac', '#7d7268', '#b0a496', '#695f56', '#8a8c6c'];
+  for (let i = 0; i < 2200; i++) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    const sz = rng() < 0.08 ? 3.2 : 1.6;
+    grctx.fillStyle = pebCols[Math.floor(rng() * (rng() < 0.05 ? 5 : 4))];
+    grctx.fillRect(x, y, sz, sz);
+  }
+  const c45GravelMap = configureRepeat(new THREE.CanvasTexture(grc), true);
+
   return {
     c45Stone,
     c45TerracottaRoof: { map: c45RoofMap, bumpMap: c45RoofBump },
@@ -9951,6 +10043,28 @@ function createC45Materials() {
     c45LawnGrass: new THREE.MeshStandardMaterial({
       map: c45LawnMap,
       roughness: 0.95,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c45GarageDoor: new THREE.MeshStandardMaterial({
+      map: c45GarageDoorTex,
+      roughness: 0.76,
+      metalness: 0.14,
+    }),
+    c45GarageDoorInset: new THREE.MeshStandardMaterial({
+      map: c45GarageDoorInsetTex,
+      roughness: 0.76,
+      metalness: 0.14,
+    }),
+    c45NorthDriveway: new THREE.MeshStandardMaterial({
+      map: c45DrivewayMap,
+      roughness: 0.92,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    }),
+    c45NorthGravel: new THREE.MeshStandardMaterial({
+      map: c45GravelMap,
+      roughness: 0.96,
       metalness: 0.0,
       side: THREE.DoubleSide,
     }),

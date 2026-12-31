@@ -282,17 +282,32 @@ function buildTerrainCoonsPatch(topPts, botPts, leftPts, rightPts, segU, segV, y
 }
 
 /**
+ * Helper to create a bounding-boxed walkable quad surface for elevated patios/terraces.
+ */
+function makeWalkQuad(ring, heightAt) {
+  return {
+    ring,
+    minX: Math.min(...ring.map((p) => p[0])),
+    maxX: Math.max(...ring.map((p) => p[0])),
+    minZ: Math.min(...ring.map((p) => p[1])),
+    maxZ: Math.max(...ring.map((p) => p[1])),
+    heightAt,
+  };
+}
+
+/**
  * Casa C-45 (SIGPAC-Norte-2):
  * vivienda de piedra rehabilitada ampliada a 15,6 m reales en dos volúmenes:
  * - ala baja Oeste de 1 planta (5,0 m) con ventanal acristalado de cocina, cubierta de teja y aplique,
- * - cuerpo principal de 2 plantas (10,6 m) con 16 canecillos claros bajo el alero, chimenea pirenaica,
- *   balconera acristalada, hornacina, puerta principal oscura, 4 ventanas y 3 apliques arriba/abajo,
- * - terraza delantera de losas en L, césped verde, camino curvo de losas desde el portón y valla de forja.
+ * - cuerpo principal de 2 plantas Sur / 3 plantas Norte (10,6 m) con 16 canecillos claros, chimenea pirenaica,
+ *   puertas acristaladas, 4 apliques de luz y fachada Norte excavada con 2 garajes y ventanas escalonadas,
+ * - terraza delantera de losas en L con muro de contención, césped verde, camino curvo y valla de forja.
  */
 export function buildHouseC45(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
   const wallsMap = new Map();
   let mainFacadeInfo = null;
   const lanternRefs = [];
+  const walkSurfaces = [];
 
   // Anchor frame on Catastro/SIGPAC front South edge: p3=[29.01, -147.70] -> p2=[37.56, -142.14]
   const p3 = [29.01, -147.70];
@@ -513,10 +528,10 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
   const ridgeHM = 1.85;
   const mainRoofY = (v) => mainEaveY + ridgeHM * (1 - Math.abs(v - vMidM) / halfSpanM);
 
-  const mNorthWall = addWall(`${b.id}_main_e0`, null, mNW, mNE, vMidM, mainRoofY, false);
+  const mNorthWall = addWall(`${b.id}_main_e0`, 'Fachada Norte (garajes · 3 plantas) · 10,6 m', mNW, mNE, vMidM, mainRoofY, false);
   const mEastWall = addWall(`${b.id}_main_e1`, null, mNE, mSE, vMidM, mainRoofY, false);
   const mFrontWall = addWall(`${b.id}_main_e2`, 'Fachada principal (Sur) · 10,6 m', mSE, mSW, vMidM, mainRoofY, true);
-  addWall(`${b.id}_main_e3`, null, mSW, mNW, vMidM, mainRoofY, false);
+  const mWestWall = addWall(`${b.id}_main_e3`, null, mSW, mNW, vMidM, mainRoofY, false);
 
   const mRoofPts = addGableRoof(4.60, 16.04, -6.12, 0.54, vMidM, mainRoofY, ridgeHM, mainEaveY);
   addVergeStrip(group, mRoofPts.wFront, mRoofPts.wMid, 0.10, 0.16, materials.darkTimber);
@@ -641,7 +656,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     }
   }
 
-  // Secondary facades: East gable (2 windows) & Rear North wall (2 upper + 1 lower)
+  // Secondary facades: East gable (2 windows), upper West gable window, & 3-story North garage facade
   {
     const ePlacer = createFacadePlacer(mNE, mSE, ux, uz, getElevation);
     for (const wy of [terraceY + 1.56, terraceY + 4.18]) {
@@ -650,36 +665,167 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
       mEastWall.decGroup.add(ew);
     }
 
+    // Upper narrow vertical window on West gable above the 1-story wing roof (image.png upper-right)
+    const mwPlacer = createFacadePlacer(mSW, mNW, -ux, -uz, getElevation);
+    const mwWin = mwPlacer.placeOnFacade(0.35, terraceY + 4.30, 0.02);
+    addRecessedWindow(mwWin, 0.56, 1.05, materials, { doublePane: false });
+    mWestWall.decGroup.add(mwWin);
+
+    // North eaves gutter & vertical rainwater downspout tucked in inside seam with 1-story wing
+    const driveY = -4.85;
+    const driveFloorY = -4.81;
+    const [ngx, ngz] = toWorld(10.32, -6.14);
+    const nGut = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 11.44, 8), materials.iron);
+    nGut.rotation.z = Math.PI * 0.5;
+    nGut.rotation.y = ridgeRotY;
+    nGut.position.set(ngx, mainRoofY(-6.12) - 0.05, ngz);
+    nGut.castShadow = true;
+    group.add(nGut);
+
+    const [ndx, ndz] = toWorld(5.06, -5.66);
+    const ndsTop = mainRoofY(-6.12) - 0.08;
+    const ndsH = Math.max(0.5, ndsTop - driveY);
+    const ndsPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, ndsH, 8), materials.iron);
+    ndsPipe.position.set(ndx, driveY + ndsH * 0.5, ndz);
+    ndsPipe.castShadow = true;
+    group.add(ndsPipe);
+
+    // Reusable deeply recessed sectional garage door helper (jambs buried -0.20 m into driveway)
+    const addGarageDoor = (holder, w, h, panelMat) => {
+      const revealD = 0.24;
+      const revMat = new THREE.MeshStandardMaterial({ color: 0x625d54, roughness: 0.94 });
+      addBox(holder, w, h, 0.06, panelMat, 0, 0, 0.03, true, true);
+      const cheekH = h + 0.24;
+      addBox(holder, 0.095, cheekH, revealD, revMat, -w * 0.5 - 0.03, -0.08, revealD * 0.5, true, true);
+      addBox(holder, 0.095, cheekH, revealD, revMat, w * 0.5 + 0.03, -0.08, revealD * 0.5, true, true);
+      addBox(holder, w + 0.16, 0.095, revealD, revMat, 0, h * 0.5 + 0.02, revealD * 0.5, true, true);
+      addBox(holder, w + 0.24, 0.14, 0.20, materials.lintelStone, 0, h * 0.5 + 0.08, revealD * 0.5 + 0.02, true, true);
+      addBox(holder, w + 0.16, 0.08, 0.26, materials.lintelStone, 0, -h * 0.5 - 0.02, 0.11, true, true);
+    };
+
+    // North facade (s=0 East / viewer LEFT mNE .. s=1 West seam / viewer RIGHT mNW)
     const nPlacer = createFacadePlacer(mNW, mNE, -nx, -nz, getElevation);
-    for (const s of [0.30, 0.70]) {
-      const nw = nPlacer.placeOnFacade(s, terraceY + 4.18, 0.02);
-      addRecessedWindow(nw, 0.96, 1.14, materials);
-      mNorthWall.decGroup.add(nw);
+
+    // 1. Left recessed brown sectional garage door (s=0.175)
+    const gLeft = nPlacer.placeOnFacade(0.175, driveFloorY + 1.20, 0.02);
+    addGarageDoor(gLeft, 2.20, 2.40, materials.c45GarageDoor);
+    mNorthWall.decGroup.add(gLeft);
+
+    // 2. Right recessed wider brown sectional garage door with inset pedestrian door (s=0.72)
+    const gRight = nPlacer.placeOnFacade(0.72, driveFloorY + 1.275, 0.02);
+    addGarageDoor(gRight, 2.65, 2.55, materials.c45GarageDoorInset);
+    mNorthWall.decGroup.add(gRight);
+
+    // 3–5. Middle story (South garden level): left, center-left staggered stairwell, right wider
+    const midSpecs = [
+      [0.175, terraceY + 1.54, 0.94, 1.22],
+      [0.405, terraceY + 0.58, 0.82, 1.06],
+      [0.715, terraceY + 1.54, 1.18, 1.28],
+    ];
+    for (const [s, wy, ww, wh] of midSpecs) {
+      const mh = nPlacer.placeOnFacade(s, wy, 0.02);
+      addRecessedWindow(mh, ww, wh, materials, { revealD: 0.18 });
+      mNorthWall.decGroup.add(mh);
     }
-    const nLow = nPlacer.placeOnFacade(0.50, terraceY + 1.56, 0.02);
-    addRecessedWindow(nLow, 0.90, 1.10, materials);
-    mNorthWall.decGroup.add(nLow);
+
+    // 6–8. Upper story (2nd floor above garage): left, center-left staggered stairwell, right wider
+    const topSpecs = [
+      [0.175, terraceY + 4.24, 0.94, 1.18],
+      [0.405, terraceY + 3.32, 0.82, 1.06],
+      [0.715, terraceY + 4.24, 1.20, 1.24],
+    ];
+    for (const [s, wy, ww, wh] of topSpecs) {
+      const th = nPlacer.placeOnFacade(s, wy, 0.02);
+      addRecessedWindow(th, ww, wh, materials, { revealD: 0.18 });
+      mNorthWall.decGroup.add(th);
+    }
+
+    // North driveway concrete apron (right garage -> Road 1C) + central drainage groove + gravel forecourt (left)
+    group.add(
+      buildTerrainCoonsPatch(
+        [toWorld(6.2, -10.8), toWorld(9.8, -10.8)],
+        [toWorld(6.2, -5.55), toWorld(9.8, -5.55)],
+        [toWorld(6.2, -10.8), toWorld(6.2, -5.55)],
+        [toWorld(9.8, -10.8), toWorld(9.8, -5.55)],
+        8,
+        8,
+        0.042,
+        getElevation,
+        materials.c45NorthDriveway,
+        3.5
+      )
+    );
+    group.add(
+      buildTerrainCoonsPatch(
+        [toWorld(7.13, -10.8), toWorld(7.27, -10.8)],
+        [toWorld(7.13, -5.55), toWorld(7.27, -5.55)],
+        [toWorld(7.13, -10.8), toWorld(7.13, -5.55)],
+        [toWorld(7.27, -10.8), toWorld(7.27, -5.55)],
+        2,
+        6,
+        0.048,
+        getElevation,
+        materials.iron,
+        1.0
+      )
+    );
+    group.add(
+      buildTerrainCoonsPatch(
+        [toWorld(9.8, -10.6), toWorld(16.4, -10.6)],
+        [toWorld(9.8, -5.55), toWorld(16.4, -5.55)],
+        [toWorld(9.8, -10.6), toWorld(9.8, -5.55)],
+        [toWorld(16.4, -10.6), toWorld(16.4, -5.55)],
+        8,
+        8,
+        0.036,
+        getElevation,
+        materials.c45NorthGravel,
+        4.2
+      )
+    );
   }
 
   // =========================================================================
   // 3. STEPPED-L PATIO APRON, GREEN LAWN, STEPPING-STONE PATH & EAST FENCE
   // =========================================================================
-  // Stepped-L limestone flagstone patio apron (top flush at terraceY = -0.66)
+  // Stepped-L limestone flagstone patio apron (0.16 m slab atop solid stone retaining base down to -5.50 m)
   {
-    const leftPatio = new THREE.Mesh(new THREE.BoxGeometry(5.20, 0.62, 2.75), materials.c45PatioFlagstone);
+    const baseBotY = -5.50;
+    const baseTopY = terraceY - 0.16;
+    const baseH = baseTopY - baseBotY;
+    const baseMidY = (baseTopY + baseBotY) * 0.5;
+
     const [lpx, lpz] = toWorld(2.45, 1.375);
-    leftPatio.position.set(lpx, terraceY - 0.31, lpz);
+    const leftBase = new THREE.Mesh(new THREE.BoxGeometry(5.20, baseH, 2.75), stoneMat);
+    leftBase.position.set(lpx, baseMidY, lpz);
+    leftBase.rotation.y = frontRotY;
+    leftBase.castShadow = true;
+    leftBase.receiveShadow = true;
+    group.add(leftBase);
+
+    const leftPatio = new THREE.Mesh(new THREE.BoxGeometry(5.20, 0.16, 2.75), materials.c45PatioFlagstone);
+    leftPatio.position.set(lpx, terraceY - 0.08, lpz);
     leftPatio.rotation.y = frontRotY;
     leftPatio.receiveShadow = true;
     group.add(leftPatio);
 
-    const rightPatio = new THREE.Mesh(new THREE.BoxGeometry(11.00, 0.62, 1.65), materials.c45PatioFlagstone);
     const [rpx, rpz] = toWorld(10.55, 0.825);
-    rightPatio.position.set(rpx, terraceY - 0.31, rpz);
+    const rightBase = new THREE.Mesh(new THREE.BoxGeometry(11.00, baseH, 1.65), stoneMat);
+    rightBase.position.set(rpx, baseMidY, rpz);
+    rightBase.rotation.y = frontRotY;
+    rightBase.castShadow = true;
+    rightBase.receiveShadow = true;
+    group.add(rightBase);
+
+    const rightPatio = new THREE.Mesh(new THREE.BoxGeometry(11.00, 0.16, 1.65), materials.c45PatioFlagstone);
+    rightPatio.position.set(rpx, terraceY - 0.08, rpz);
     rightPatio.rotation.y = frontRotY;
     rightPatio.receiveShadow = true;
     group.add(rightPatio);
   }
+
+  // Clamped South lawn elevation so the garden stays flat above the excavated North DEM transition
+  const southLawnElev = (x, z) => Math.max(getElevation(x, z) + 0.035, -0.70);
 
   // Lush green front lawn hugging northEastWall2 & NORTH-GATE-C45 (2.5 cm below patio top)
   {
@@ -688,7 +834,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     const leftPts = [[24.9, -146.5], [25.7, -142.0], [26.7, -135.2]];
     const rightPts = [toWorld(16.0, 0.2), toWorld(16.0, 9.2)];
     group.add(
-      buildTerrainCoonsPatch(topPts, botPts, leftPts, rightPts, 16, 12, 0.035, getElevation, materials.c45LawnGrass, 4.5)
+      buildTerrainCoonsPatch(topPts, botPts, leftPts, rightPts, 16, 12, 0.0, southLawnElev, materials.c45LawnGrass, 4.5)
     );
   }
 
@@ -727,7 +873,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
       const sw = 0.68 + rng() * 0.12;
       const sd = 0.39 + rng() * 0.08;
       const slab = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.08, sd), materials.c45PatioFlagstone);
-      slab.position.set(px, getElevation(px, pz) + 0.025, pz);
+      slab.position.set(px, Math.max(getElevation(px, pz) + 0.025, -0.675), pz);
       slab.rotation.y = yaw;
       slab.receiveShadow = true;
       slab.castShadow = true;
@@ -735,7 +881,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     }
   }
 
-  // East wrought-iron perimeter fence (u=16.0, v=0.0 -> 8.8, jumpable collision)
+  // East garden retaining wall + stone coping + wrought-iron perimeter fence (u=16.0, v=0.0 -> 8.8)
   {
     const fStart = toWorld(16.0, 0.0);
     const fEnd = toWorld(16.0, 8.8);
@@ -743,10 +889,27 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     const fdz = fEnd[1] - fStart[1];
     const fLen = Math.hypot(fdx, fdz);
     const fH = 1.05;
+
+    // Retaining stone wall directly beneath the fence
+    const [rwX, rwZ] = toWorld(16.0, 4.4);
+    const retWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.82, fLen), stoneMat);
+    retWall.position.set(rwX, -3.09, rwZ); // top -0.68, bottom -5.50
+    retWall.rotation.y = frontRotY;
+    retWall.castShadow = true;
+    retWall.receiveShadow = true;
+    group.add(retWall);
+
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.08, fLen + 0.04), materials.lintelStone);
+    coping.position.set(rwX, -0.68, rwZ); // top -0.64
+    coping.rotation.y = frontRotY;
+    coping.castShadow = true;
+    coping.receiveShadow = true;
+    group.add(coping);
+
     const ptAt = (t) => {
       const x = fStart[0] + fdx * t;
       const z = fStart[1] + fdz * t;
-      return [x, getElevation(x, z), z];
+      return [x, Math.max(getElevation(x, z), -0.66), z];
     };
 
     const nPosts = 5;
@@ -795,13 +958,26 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     );
   }
 
+  // Walkable surfaces keeping player feet flush on the South terrace & clamped lawn above the DEM split
+  walkSurfaces.push(
+    makeWalkQuad(
+      [toWorld(-0.15, 0.0), toWorld(16.05, 0.0), toWorld(16.05, 2.85), toWorld(-0.15, 2.85)],
+      () => terraceY
+    ),
+    makeWalkQuad(
+      [toWorld(-0.4, 0.2), toWorld(16.0, 0.2), toWorld(16.0, 6.5), toWorld(-0.4, 6.5)],
+      southLawnElev
+    )
+  );
+
   return {
     walls: wallsMap,
     mainFacade: mainFacadeInfo,
     buildingMaxY: mainEaveY + ridgeHM + 1.8,
     lanternRefs,
+    walkSurfaces,
     customStyleLabel:
-      'Arquitectura real modelada en 3D (ampliada a 15,6 m con ala baja de 1 planta, cubierta de teja con 16 canecillos claros, chimenea pirenaica, puertas acristaladas, 4 apliques de luz, terraza de losas, césped y sendero curvo)',
+      'Arquitectura real modelada en 3D (ampliada a 15,6 m con ala baja de 1 planta, cubierta de teja con 16 canecillos claros, chimenea pirenaica, puertas acristaladas, 4 apliques de luz, fachada Norte excavada de 3 plantas con 2 garajes y ventanas escalonadas, terraza de losas, césped y sendero curvo)',
     customFocus: {
       x: 28.7,
       z: -133.0,
