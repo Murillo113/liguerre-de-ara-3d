@@ -594,6 +594,58 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+    // Smooth grade for northern limestone footpath ([44.4,-167.8] -> [103.0,-268.2])
+    if (x >= 38.0 && x <= 110.0 && z >= -275.0 && z <= -164.0) {
+      const pax = 44.4;
+      const paz = -167.8;
+      const pdx = 103.0 - pax;
+      const pdz = -268.2 - paz;
+      const pLen = Math.hypot(pdx, pdz);
+      const pux = pdx / pLen;
+      const puz = pdz / pLen;
+      const s = Math.max(0, Math.min(pLen, (x - pax) * pux + (z - paz) * puz));
+      const d = Math.hypot(x - (pax + pux * s), z - (paz + puz * s));
+      const core = 2.35;
+      const feather = 2.5;
+      if (d < core + feather) {
+        let w = 1.0 - smoothstep(core, core + feather, d);
+        if (s < 3.0) w *= smoothstep(0.0, 3.0, s);
+        if (s > 113.0) w *= 1.0 - smoothstep(113.0, pLen, s);
+        const pathY = -6.85 + (-7.45 - -6.85) * (s / pLen);
+        rawY = rawY + (pathY - rawY) * w;
+      }
+    }
+
+    // Level park lawn pad (P_NE=[97.3,-264.8], P_NW=[70.2,-287.8], P_SW=[48.8,-261.2], P_SE=[79.3,-233.6])
+    if (x >= 43.0 && x <= 103.0 && z >= -294.0 && z <= -228.0) {
+      const pQuad = [
+        [97.3, -264.8],
+        [70.2, -287.8],
+        [48.8, -261.2],
+        [79.3, -233.6],
+      ];
+      let outDist = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        const a = pQuad[i];
+        const b = pQuad[(i + 1) % 4];
+        const ex = b[0] - a[0];
+        const ez = b[1] - a[1];
+        const el = Math.hypot(ex, ez);
+        let nx = -ez / el;
+        let nz = ex / el;
+        // Ensure inward normal toward centroid (73.9, -261.85)
+        if ((73.9 - a[0]) * nx + (-261.85 - a[1]) * nz < 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        const outside = -((x - a[0]) * nx + (z - a[1]) * nz);
+        if (outside > outDist) outDist = outside;
+      }
+      if (outDist < 4.5) {
+        const wp = 1.0 - smoothstep(0.0, 4.5, Math.max(0, outDist));
+        rawY = rawY + (-7.42 - rawY) * wp;
+      }
+    }
     return rawY;
   }
 
@@ -673,6 +725,47 @@ export async function createTerrain(scene, materials) {
         ) {
           const w = 1.0 - smoothstep(ch.hw * 0.30, ch.hw * 0.55, ch.dist);
           vy = vy + (Math.min(vy, ch.waterY - 0.45) - vy) * w;
+        }
+      }
+    }
+    // Depress covered 5m terrain vertices underneath northern stone footpath & park lawn
+    if (vx >= 40.0 && vx <= 108.0 && vz >= -292.0 && vz <= -166.0) {
+      const pax = 44.4;
+      const paz = -167.8;
+      const pdx = 103.0 - pax;
+      const pdz = -268.2 - paz;
+      const pLen = Math.hypot(pdx, pdz);
+      const pux = pdx / pLen;
+      const puz = pdz / pLen;
+      const s = Math.max(0, Math.min(pLen, (vx - pax) * pux + (vz - paz) * puz));
+      const d = Math.hypot(vx - (pax + pux * s), vz - (paz + puz * s));
+      if (s >= 2.0 && s <= 115.0 && d <= 1.95) {
+        vy -= 0.24;
+      } else {
+        const pQuad = [
+          [97.3, -264.8],
+          [70.2, -287.8],
+          [48.8, -261.2],
+          [79.3, -233.6],
+        ];
+        let outDist = -Infinity;
+        for (let k = 0; k < 4; k++) {
+          const a = pQuad[k];
+          const b = pQuad[(k + 1) % 4];
+          const ex = b[0] - a[0];
+          const ez = b[1] - a[1];
+          const el = Math.hypot(ex, ez);
+          let nx = -ez / el;
+          let nz = ex / el;
+          if ((73.9 - a[0]) * nx + (-261.85 - a[1]) * nz < 0) {
+            nx = -nx;
+            nz = -nz;
+          }
+          const outside = -((vx - a[0]) * nx + (vz - a[1]) * nz);
+          if (outside > outDist) outDist = outside;
+        }
+        if (outDist <= -0.5) {
+          vy -= 0.18;
         }
       }
     }

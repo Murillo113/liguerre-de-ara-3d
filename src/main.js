@@ -7,6 +7,7 @@ import { buildVillageStreetsAndEntrancePlot } from './streets.js';
 import { buildVegetationAndProps } from './vegetation.js';
 import { buildForageFieldsWallsAndTrees } from './fields.js';
 import { buildRioAraBridgeAndRiverbank } from './bridge_river.js';
+import { buildNorthStonePathAndPark } from './park.js';
 import { createExplorerController } from './controls.js';
 import { createPyreneanHiker } from './character.js';
 import { createMinimap } from './minimap.js';
@@ -214,6 +215,7 @@ async function init() {
   scene.add(sunLight);
 
   let vegApi = null;
+  let parkApi = null;
 
   function applyTimePreset(key) {
     const p = TIME_PRESETS[key] || TIME_PRESETS.morning;
@@ -236,6 +238,7 @@ async function init() {
 
     renderer.toneMappingExposure = p.exposure;
     if (vegApi) vegApi.setLanternGlow(p.lantern);
+    if (parkApi) parkApi.setLanternGlow(p.lantern);
     if (buildingsApi && buildingsApi.setLanternGlow) buildingsApi.setLanternGlow(p.lantern);
   }
 
@@ -271,6 +274,7 @@ async function init() {
     buildingsApi.collisionPolys,
     buildingsApi.walkSurfaces
   );
+  parkApi = buildNorthStonePathAndPark(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
 
   ui.setProgress(92, 'Plantando pinares y quejigales reales…');
   vegApi = buildVegetationAndProps(scene, villageData, terrain.getElevation, buildingsApi.isBlocked);
@@ -602,6 +606,7 @@ async function init() {
 
     explorer.update(dt);
     if (riverBridgeApi) riverBridgeApi.update(dt);
+    if (parkApi) parkApi.update(dt);
     if (streetsApi && streetsApi.interactiveGates) {
       for (const g of streetsApi.interactiveGates) g.update(dt);
     }

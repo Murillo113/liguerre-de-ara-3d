@@ -1865,6 +1865,39 @@ export function buildVillageStreetsAndEntrancePlot(
     )
   );
 
+  // 1C-North-Paseo: straight limestone flagstone footpath from C-44/1C north end to the riverbank track & park
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [43.8, -166.5, 1.80, 1.80],
+        [45.8, -171.0, 1.75, 1.75],
+        [50.2, -178.8, 1.75, 1.75],
+        [56.8, -190.0, 1.75, 1.75],
+        [64.5, -203.0, 1.75, 1.75],
+        [72.2, -216.2, 1.75, 1.75],
+        [79.8, -229.2, 1.75, 1.75],
+        [87.4, -242.2, 1.75, 1.75],
+        [94.8, -254.8, 1.75, 1.75],
+        [100.2, -264.2, 1.85, 1.85],
+        [103.0, -268.2, 2.30, 2.10],
+      ],
+      getElevation,
+      plazaMat,
+      {
+        spacing: 1.0,
+        crossSegs: 6,
+        vTile: 3.6,
+        edgeDrop: 0.020,
+        yOffsetFn: (arcLen) => {
+          if (arcLen <= 2.2) return 0.062;
+          if (arcLen >= 5.0) return 0.074;
+          const t = (arcLen - 2.2) / 2.8;
+          return 0.062 + (0.074 - 0.062) * (t * t * (3 - 2 * t));
+        },
+      }
+    )
+  );
+
   // 1C-Church Branch: crossroads past Iglesia East porch & crucero to cemetery gate & SE murete corner
   group.add(
     buildStoneStreetRibbon(

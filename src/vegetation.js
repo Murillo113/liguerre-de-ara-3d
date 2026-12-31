@@ -35,6 +35,16 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
   group.name = 'vegetation_and_props';
   scene.add(group);
 
+  const distToNorthPaseo = (px, pz) => {
+    const ax = 44.4;
+    const az = -167.8;
+    const dx = 103.0 - ax;
+    const dz = -268.2 - az;
+    const l2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
+    return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+  };
+
   const trees = (villageData.trees || []).filter(
     (t) =>
       Math.hypot(t.x - 71.5, t.z - 3.5) >= 10.5 &&
@@ -43,6 +53,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       Math.hypot(t.x + 62.3, t.z - 110.7) >= 13.0 &&
       !(t.x >= -340 && t.x <= 60 && t.z <= -438) &&
       !(t.x >= -260 && t.x <= -95 && t.z >= -445 && t.z <= -388) &&
+      !(t.x >= 46 && t.x <= 102 && t.z >= -292 && t.z <= -231) &&
+      distToNorthPaseo(t.x, t.z) >= 4.2 &&
       !isInsideForageField(t.x, t.z) &&
       !isInsideRioAraChannel(t.x, t.z, 2.0)
   );
