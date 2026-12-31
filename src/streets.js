@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
+import { EAST_ROAD_WAYPOINTS } from './east_road.js';
 
 function samplePolyline(pts, t) {
   const ct = Math.max(0, Math.min(1, t));
@@ -1761,26 +1762,15 @@ export function buildVillageStreetsAndEntrancePlot(
     )
   );
 
-  // 1A-Riverbank-East: Beginning of the East riverbank road along Río Ara (river on left, dense bushes on right)
+  // 1A-Riverbank-East: Full Eastern riverbank & hillside asphalt road along Río Ara -> East border x = 500
   group.add(
     buildStoneStreetRibbon(
-      [
-        [-218.5, -437.5, 2.40, 2.50],
-        [-212.0, -438.8, 2.35, 2.35],
-        [-203.0, -436.6, 2.25, 2.25],
-        [-192.0, -433.0, 2.20, 2.20],
-        [-180.0, -429.8, 2.20, 2.20],
-        [-166.0, -425.0, 2.20, 2.20],
-        [-150.0, -419.0, 2.20, 2.20],
-        [-134.0, -411.5, 2.20, 2.20],
-        [-118.0, -403.5, 2.20, 2.20],
-        [-104.0, -395.5, 2.15, 2.15],
-      ],
+      EAST_ROAD_WAYPOINTS,
       getElevation,
       materials.villageAsphaltRoad,
       {
-        spacing: 1.0,
-        crossSegs: 10,
+        spacing: 1.5,
+        crossSegs: 8,
         yOffset: 0.150,
         edgeDrop: 0.018,
         vTile: 6.0,

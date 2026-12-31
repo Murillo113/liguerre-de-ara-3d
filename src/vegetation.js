@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isInsideForageField } from './fields.js';
 import { isInsideRioAraChannel } from './river_course.js';
+import { isOnEastRoad, buildEastRoadWoodland } from './east_road.js';
 
 function mergeBufferGeometries(geos) {
   let totalVerts = 0;
@@ -56,7 +57,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       !(t.x >= 46 && t.x <= 102 && t.z >= -292 && t.z <= -231) &&
       distToNorthPaseo(t.x, t.z) >= 4.2 &&
       !isInsideForageField(t.x, t.z) &&
-      !isInsideRioAraChannel(t.x, t.z, 2.0)
+      !isInsideRioAraChannel(t.x, t.z, 2.0) &&
+      !isOnEastRoad(t.x, t.z, 3.0)
   );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);
@@ -157,6 +159,15 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
     group.add(trunkInst);
     group.add(crownInst);
   }
+
+  // 2B. Satellite-verified woodland & roadside bushes flanking extended East road
+  buildEastRoadWoodland(
+    group,
+    getElevation,
+    isInsideForageField,
+    isInsideRioAraChannel,
+    (x, z) => (x >= 46 && x <= 102 && z >= -292 && z <= -231) || distToNorthPaseo(x, z) < 4.2
+  );
 
   // 3. Rustic Pyrenean streetlamps along village core
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x242628, roughness: 0.55, metalness: 0.7 });

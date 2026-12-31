@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { queryRioAraChannel } from './river_course.js';
+import { getEastRoadSamples, queryEastRoad } from './east_road.js';
 
 function decodeBase64Uint16(b64) {
   const bin = atob(b64);
@@ -135,6 +136,27 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+  }
+
+  // Precompute Gaussian-smoothed centerline elevations for the extended East asphalt road (1A-Riverbank-East)
+  const eastRoadSamples = getEastRoadSamples(2.0);
+  const eastRoadRawY = new Float32Array(eastRoadSamples.length);
+  for (let i = 0; i < eastRoadSamples.length; i++) {
+    eastRoadRawY[i] = innerGrid.sample(eastRoadSamples[i].vals[0], eastRoadSamples[i].vals[1]);
+  }
+  const eastRoadSmoothY = new Float32Array(eastRoadSamples.length);
+  for (let i = 0; i < eastRoadSamples.length; i++) {
+    let wSum = 0;
+    let vSum = 0;
+    const k0 = Math.max(0, i - 6);
+    const k1 = Math.min(eastRoadSamples.length - 1, i + 6);
+    for (let k = k0; k <= k1; k++) {
+      const dk = (k - i) / 3.2;
+      const wk = Math.exp(-dk * dk);
+      wSum += wk;
+      vSum += wk * eastRoadRawY[k];
+    }
+    eastRoadSmoothY[i] = vSum / wSum;
   }
 
   const outerGrid = buildElevGrid(outerJson);
@@ -594,6 +616,20 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+    // Cross-level grading along extended East asphalt road (1A-Riverbank-East: x > -104 -> East border x = 500)
+    if (x >= -115.0 && x <= 500.0 && z >= -405.0 && z <= 205.0) {
+      const er = queryEastRoad(x, z);
+      if (er && er.arcLen > 122.0 && er.dist < er.hw + 7.5) {
+        const cy =
+          eastRoadSmoothY[er.segIdx] +
+          er.t * (eastRoadSmoothY[er.segIdx + 1] - eastRoadSmoothY[er.segIdx]);
+        let w = 1.0 - smoothstep(er.hw + 2.4, er.hw + 7.5, er.dist);
+        if (er.arcLen < 136.0) {
+          w *= smoothstep(122.0, 136.0, er.arcLen);
+        }
+        rawY = rawY + (cy - rawY) * w;
+      }
+    }
     // Smooth grade for northern limestone footpath ([44.4,-167.8] -> [103.0,-268.2])
     if (x >= 38.0 && x <= 110.0 && z >= -275.0 && z <= -164.0) {
       const pax = 44.4;
@@ -766,6 +802,28 @@ export async function createTerrain(scene, materials) {
         }
         if (outDist <= -0.5) {
           vy -= 0.18;
+        }
+      }
+    }
+    // Depress 5m terrain vertices beneath the opaque extended East asphalt road & clamp uphill hillside spikes
+    if (vx >= -112.0 && vx <= 500.0 && vz >= -402.0 && vz <= 202.0) {
+      const er = queryEastRoad(vx, vz);
+      if (er && er.arcLen > 126.0) {
+        const inParkMargin = vx >= 44.0 && vx <= 106.0 && vz >= -293.0 && vz <= -256.0;
+        if (inParkMargin) {
+          if (er.dist <= er.hw + 0.35) {
+            vy -= 0.24;
+          }
+        } else {
+          const cy =
+            eastRoadSmoothY[er.segIdx] +
+            er.t * (eastRoadSmoothY[er.segIdx + 1] - eastRoadSmoothY[er.segIdx]);
+          if (er.dist <= er.hw + 1.55) {
+            vy -= 0.65;
+          } else if (er.dist <= er.hw + 5.4 && vy > cy) {
+            const t = (er.dist - (er.hw + 1.55)) / (5.4 - 1.55);
+            vy = Math.min(vy, cy - 0.18 + 0.40 * t);
+          }
         }
       }
     }

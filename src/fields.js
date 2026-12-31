@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
+import { EAST_ROAD_WAYPOINTS } from './east_road.js';
 
 /**
  * Agricultural forage field exclusion polygons used to strip misplaced
@@ -150,12 +151,12 @@ const FIELD_WALL_POLYLINES = [
   // W_E_E02_Track: East roadside border of E02 along West side of SE track
   [[282, -56], [258, -36], [242, -14]],
   // W_E_LoopRoad: Curved West roadside walls of E03 & E04 along East side of SE track (gateway gap at z=46)
-  [[294, -44], [266, -20], [258, 2], [272, 22], [292, 42]],
-  [[297, 52], [297, 68], [306, 82], [340, 98], [372, 124]],
+  [[296.5, -40.5], [279.0, -30.5], [267.5, -19.0], [261.2, 0.8], [272, 22], [292, 42]],
+  [[299.4, 51.8], [300.6, 67.4], [309.0, 79.0], [340, 98], [372, 124]],
   // W_E_E03_E04: Dividing wall between E03 and E04
   [[295, 46], [336, 52]],
   // W_E_LoopEast: East hedgerow border wall along E03 & E04
-  [[294, -44], [312, -28], [316, 4], [338, 34], [336, 52], [364, 86], [372, 124]],
+  [[296.5, -40.5], [312, -28], [316, 4], [338, 34], [336, 52], [364, 86], [372, 124]],
   // W_E_SouthTop: North hedgerow border wall of E05 & E07
   [[156, 32], [198, 16], [234, 14], [248, 18], [280, 54]],
   // W_E_E05_E06: Dividing wall between E05 and E06
@@ -612,19 +613,6 @@ const WEST_ASPHALT_SPUR_WAYPOINTS = [
   [-308.0, -113.5],
   [-335.0, -131.0],
   [-362.0, -155.0],
-];
-
-const RIVERBANK_EAST_ROAD_WAYPOINTS = [
-  [-218.5, -437.5],
-  [-212.0, -438.8],
-  [-203.0, -436.6],
-  [-192.0, -433.0],
-  [-180.0, -429.8],
-  [-166.0, -425.0],
-  [-150.0, -419.0],
-  [-134.0, -411.5],
-  [-118.0, -403.5],
-  [-104.0, -395.5],
 ];
 
 function buildRoadCenterlineSegments(wps) {
@@ -1192,17 +1180,17 @@ const FORAGE_FIELD_PARCELS = [
     right: [[282, -56], [258, -36], [242, -14]],
   },
   {
-    name: 'E03_EastRoadLoop', shade: 'forageBrightMeadow', nx: 12, nz: 14,
-    top: [[294, -44], [312, -28]],
+    name: 'E03_EastRoadLoop', shade: 'forageBrightMeadow', nx: 12, nz: 14, roadside: true,
+    top: [[296.5, -40.5], [312, -28]],
     bot: [[295, 46], [336, 52]],
-    left: [[294, -44], [266, -20], [258, 2], [272, 22], [295, 46]],
+    left: [[296.5, -40.5], [279.0, -30.5], [267.5, -19.0], [261.2, 0.8], [272, 22], [295, 46]],
     right: [[312, -28], [316, 4], [338, 34], [336, 52]],
   },
   {
-    name: 'E04_SE_LowerSloped', shade: 'forageSoftOlive', nx: 12, nz: 12,
+    name: 'E04_SE_LowerSloped', shade: 'forageSoftOlive', nx: 12, nz: 12, roadside: true,
     top: [[295, 46], [336, 52]],
-    bot: [[306, 82], [340, 98], [372, 124]],
-    left: [[295, 46], [297, 68], [306, 82]],
+    bot: [[309.0, 79.0], [340, 98], [372, 124]],
+    left: [[295, 46], [299.4, 51.8], [300.6, 67.4], [309.0, 79.0]],
     right: [[336, 52], [364, 86], [372, 124]],
   },
   {
@@ -1473,7 +1461,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
   const westRoadSegs = [
     ...buildRoadCenterlineSegments(WEST_ASPHALT_ROAD_WAYPOINTS),
     ...buildRoadCenterlineSegments(WEST_ASPHALT_SPUR_WAYPOINTS),
-    ...buildRoadCenterlineSegments(RIVERBANK_EAST_ROAD_WAYPOINTS),
+    ...buildRoadCenterlineSegments(EAST_ROAD_WAYPOINTS),
   ];
   for (const p of FORAGE_FIELD_PARCELS) {
     const mat = forageMats[p.shade];
