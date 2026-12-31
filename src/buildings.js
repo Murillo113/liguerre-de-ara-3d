@@ -885,15 +885,17 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
     buildingsMap,
     clickableMeshes,
     collisionPolys,
+    walkSurfaces,
     getSurfaceElevation(px, pz, refGroundY = null) {
       const baseY = getElevation(px, pz);
-      if (refGroundY === null || walkSurfaces.length === 0) return baseY;
+      if (walkSurfaces.length === 0) return baseY;
       let bestY = baseY;
       for (const s of walkSurfaces) {
+        if (refGroundY === null && !s.alwaysSnap) continue;
         if (px < s.minX || px > s.maxX || pz < s.minZ || pz > s.maxZ) continue;
         if (!pointInRing(px, pz, s.ring)) continue;
         const sy = s.heightAt(px, pz);
-        if (sy <= refGroundY + 0.78 && sy > bestY) {
+        if ((s.alwaysSnap || sy <= refGroundY + 0.78) && sy > bestY) {
           bestY = sy;
         }
       }

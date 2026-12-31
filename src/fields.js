@@ -9,7 +9,7 @@ import { registerCollisionPoly } from './houses/helpers.js';
 const FORAGE_FIELD_EXCLUSION_POLYS = [
   // 1. Main NW / North / West forage valley (farms C-36..C-42 -> village edge -> Río Ara road)
   [
-    [-440, -440], [-125, -440], [-115, -395], [-65, -350], [-15, -305],
+    [-440, -465], [-100, -465], [-115, -395], [-65, -350], [-15, -305],
     [30, -275], [78, -245], [82, -210], [54, -162], [32, -125],
     [22, -98], [35, -66], [5, -44], [-18, -22], [-25, 10], [-50, 38], [-58, 46],
     [-125, 45], [-164, 18], [-198, -8], [-248, -32], [-310, -52],
@@ -47,15 +47,15 @@ const FIELD_WALL_POLYLINES = [
   // W_FNW1: Zig-zag furrow East of northern farm track (top of drone screenshot)
   [[-260, -204], [-232, -226], [-212, -248], [-194, -268], [-200, -296], [-202, -318], [-192, -342]],
   // W_FNW2: Inner rectangular furrow NW of C-36
-  [[-278, -306], [-242, -274], [-266, -248]],
+  [[-286.0, -304.5], [-242, -274], [-266, -248]],
   // W_FNW2b: Connecting furrow SE from inner rectangle to W_FNW1
   [[-242, -274], [-212, -248]],
   // W_FNW3a: Northern border West of upper-center tan field
-  [[-262, -354], [-226, -354], [-192, -342]],
+  [[-263.5, -354.0], [-226, -354], [-192, -342]],
   // W_FNW3b: Diagonal furrow along SE edge of upper-center tan field
   [[-132, -334], [-114, -356], [-98, -376]],
   // W_FNW4: Dividing furrows West of northern farm track
-  [[-374, -242], [-346, -256], [-317.8, -261.0]],
+  [[-374, -242], [-346, -256], [-315.4, -260.5]],
   [[-346, -214], [-322, -196], [-296, -218]],
   // W_W1: Tree-lined N-S wall between West green pasture and Central big tan field
   [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48], [-142.0, -40.1]],
@@ -438,10 +438,39 @@ const WEST_ASPHALT_ROAD_WAYPOINTS = [
   [-271.5, -189.5],
   [-287.5, -211.0],
   [-302.5, -234.0],
-  [-313.5, -256.0],
-  [-314.0, -276.0],
-  [-304.0, -301.0],
-  [-290.0, -332.0],
+  [-312.5, -250.0],
+  [-311.5, -260.0],
+  [-305.7, -270.0],
+  [-301.3, -280.0],
+  [-296.4, -290.0],
+  [-291.5, -300.0],
+  [-286.6, -310.0],
+  [-281.7, -320.0],
+  [-277.3, -330.0],
+  [-272.5, -340.0],
+  [-267.6, -350.0],
+  [-263.2, -360.0],
+  [-258.8, -370.0],
+  [-253.9, -380.0],
+  [-248.5, -390.0],
+  [-242.7, -400.0],
+  [-235.4, -410.0],
+  [-229.5, -420.0],
+  [-223.1, -430.0],
+  [-216.2, -440.5],
+];
+
+const RIVERBANK_EAST_ROAD_WAYPOINTS = [
+  [-218.5, -437.5],
+  [-212.0, -438.8],
+  [-203.0, -436.6],
+  [-192.0, -433.0],
+  [-180.0, -429.8],
+  [-166.0, -425.0],
+  [-150.0, -419.0],
+  [-134.0, -411.5],
+  [-118.0, -403.5],
+  [-104.0, -395.5],
 ];
 
 function buildRoadCenterlineSegments(wps) {
@@ -782,24 +811,24 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-80, -342], [-93, -330], [-86, -314], [-68, -296], [-82, -274], [-86, -252]],
   },
   {
-    name: 'P14_FarNW_UpperGreen', shade: 'forageLushDeep', nx: 14, nz: 12,
-    top: [[-262, -354], [-226, -354], [-192, -342]],
-    bot: [[-278, -306], [-242, -274], [-212, -248], [-194, -268]],
-    left: [[-262, -354], [-270, -330], [-278, -306]],
+    name: 'P14_FarNW_UpperGreen', shade: 'forageLushDeep', nx: 14, nz: 12, roadside: true,
+    top: [[-266.0, -354.0], [-226, -354], [-192, -342]],
+    bot: [[-289.5, -304.0], [-242, -274], [-212, -248], [-194, -268]],
+    left: [[-266.0, -354.0], [-277.3, -330.0], [-289.5, -304.0]],
     right: [[-192, -342], [-202, -318], [-200, -296], [-194, -268]],
   },
   {
-    name: 'P15_FarNW_InnerRect', shade: 'forageFreshSpring', nx: 10, nz: 10,
-    top: [[-278, -306], [-242, -274]],
-    bot: [[-304, -264], [-286, -256], [-266, -248]],
-    left: [[-278, -306], [-292, -284], [-304, -264]],
+    name: 'P15_FarNW_InnerRect', shade: 'forageFreshSpring', nx: 10, nz: 10, roadside: true,
+    top: [[-289.5, -304.0], [-242, -274]],
+    bot: [[-311.5, -260.0], [-288, -254], [-266, -248]],
+    left: [[-289.5, -304.0], [-301.3, -280.0], [-311.5, -260.0]],
     right: [[-242, -274], [-266, -248]],
   },
   {
-    name: 'P16_FarNW_LowerC36', shade: 'forageYellowingMix', nx: 10, nz: 10,
-    top: [[-304, -264], [-266, -248], [-242, -274], [-212, -248]],
-    bot: [[-260, -204], [-232, -226], [-212, -248]],
-    left: [[-304, -264], [-298, -242], [-280, -220], [-260, -204]],
+    name: 'P16_FarNW_LowerC36', shade: 'forageYellowingMix', nx: 10, nz: 10, roadside: true,
+    top: [[-311.5, -260.0], [-288, -254], [-266, -248], [-242, -274], [-212, -248]],
+    bot: [[-287.5, -211.0], [-260, -204], [-232, -226], [-212, -248]],
+    left: [[-311.5, -260.0], [-302.5, -234.0], [-287.5, -211.0]],
     right: [[-212, -248], [-212, -248]],
   },
   {
@@ -811,17 +840,17 @@ const FORAGE_FIELD_PARCELS = [
   },
   {
     name: 'P17a_WestUpper', shade: 'forageEmeraldClover', nx: 10, nz: 10, roadside: true,
-    top: [[-376, -296], [-344, -286], [-318, -272]],
-    bot: [[-374, -242], [-346, -256], [-315.5, -261.4]],
+    top: [[-376, -296], [-344, -286], [-307.5, -272.0]],
+    bot: [[-374, -242], [-346, -256], [-312.5, -260.0]],
     left: [[-376, -296], [-374, -242]],
-    right: [[-318, -272], [-315.5, -261.4]],
+    right: [[-307.5, -272.0], [-312.5, -260.0]],
   },
   {
     name: 'P17b_WestLower', shade: 'forageSunAgostado', nx: 10, nz: 10, roadside: true,
-    top: [[-374, -242], [-346, -256], [-315.5, -261.4]],
+    top: [[-374, -242], [-346, -256], [-312.5, -260.0]],
     bot: [[-346, -214], [-322, -196], [-296, -218]],
     left: [[-374, -242], [-346, -214]],
-    right: [[-315.5, -261.4], [-308, -240], [-296, -218]],
+    right: [[-312.5, -260.0], [-308, -240], [-296, -218]],
   },
   {
     name: 'P18_SWTriangularTan', shade: 'forageSunAgostado', nx: 12, nz: 10, roadside: true,
@@ -866,10 +895,10 @@ const FORAGE_FIELD_PARCELS = [
     right: [[30.8, -86.3], [35.9, -80.7], [41.3, -74.8], [46.1, -69.1], [50.1, -63.8], [47.1, -58.7], [44.8, -56.0], [39.8, -51.2]],
   },
   {
-    name: 'P24_TopCenterTan', shade: 'forageSunAgostado', nx: 14, nz: 12,
-    top: [[-224, -394], [-166, -394], [-98, -376]],
-    bot: [[-262, -354], [-226, -354], [-192, -342], [-162, -340], [-132, -334]],
-    left: [[-224, -394], [-244, -374], [-262, -354]],
+    name: 'P24_TopCenterTan', shade: 'forageSunAgostado', nx: 14, nz: 12, roadside: true,
+    top: [[-246.0, -394.0], [-166, -394], [-98, -376]],
+    bot: [[-266.0, -354.0], [-226, -354], [-192, -342], [-162, -340], [-132, -334]],
+    left: [[-246.0, -394.0], [-258.8, -370.0], [-266.0, -354.0]],
     right: [[-98, -376], [-114, -356], [-132, -334]],
   },
   {
@@ -878,6 +907,13 @@ const FORAGE_FIELD_PARCELS = [
     bot: [[-326, -62], [-290, -58], [-260, -58]],
     left: [[-316, -116], [-322, -88], [-326, -62]],
     right: [[-252, -104], [-260, -88], [-260, -58]],
+  },
+  {
+    name: 'P26_NorthBridgeTan', shade: 'forageSunAgostado', nx: 14, nz: 12, roadside: true,
+    top: [[-216.0, -438.5], [-195.0, -433.5], [-175.0, -428.0], [-150.0, -419.0], [-125.0, -407.0], [-105.0, -396.0]],
+    bot: [[-246.0, -394.0], [-166, -394], [-98, -376]],
+    left: [[-216.0, -438.5], [-223.1, -430.0], [-235.4, -410.0], [-246.0, -394.0]],
+    right: [[-105.0, -396.0], [-98, -376]],
   },
 ];
 
@@ -1073,7 +1109,10 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
   const forageMats = createForageFieldMaterials();
   const forageGroup = new THREE.Group();
   forageGroup.name = 'forage_mosaic_grass';
-  const westRoadSegs = buildRoadCenterlineSegments(WEST_ASPHALT_ROAD_WAYPOINTS);
+  const westRoadSegs = [
+    ...buildRoadCenterlineSegments(WEST_ASPHALT_ROAD_WAYPOINTS),
+    ...buildRoadCenterlineSegments(RIVERBANK_EAST_ROAD_WAYPOINTS),
+  ];
   for (const p of FORAGE_FIELD_PARCELS) {
     const mat = forageMats[p.shade];
     const patch = buildForageCoonsPatch(

@@ -40,6 +40,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       !(t.x >= -55 && t.x <= -24 && t.z >= -10 && t.z <= 16) &&
       Math.hypot(t.x + 24.6, t.z - 77.5) >= 3.5 &&
       Math.hypot(t.x + 62.3, t.z - 110.7) >= 13.0 &&
+      !(t.x >= -340 && t.x <= 60 && t.z <= -438) &&
+      !(t.x >= -260 && t.x <= -95 && t.z >= -445 && t.z <= -388) &&
       !isInsideForageField(t.x, t.z)
   );
   const pines = trees.filter((t) => t.t === 0);

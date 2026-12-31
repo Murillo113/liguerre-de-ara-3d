@@ -6,6 +6,7 @@ import { buildVillageBuildings } from './buildings.js';
 import { buildVillageStreetsAndEntrancePlot } from './streets.js';
 import { buildVegetationAndProps } from './vegetation.js';
 import { buildForageFieldsWallsAndTrees } from './fields.js';
+import { buildRioAraBridgeAndRiverbank } from './bridge_river.js';
 import { createExplorerController } from './controls.js';
 import { createPyreneanHiker } from './character.js';
 import { createMinimap } from './minimap.js';
@@ -257,6 +258,13 @@ async function init() {
 
   buildVillageStreetsAndEntrancePlot(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
   buildForageFieldsWallsAndTrees(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
+  const riverBridgeApi = buildRioAraBridgeAndRiverbank(
+    scene,
+    terrain.getElevation,
+    materials,
+    buildingsApi.collisionPolys,
+    buildingsApi.walkSurfaces
+  );
 
   ui.setProgress(92, 'Plantando pinares y quejigales reales…');
   vegApi = buildVegetationAndProps(scene, villageData, terrain.getElevation, buildingsApi.isBlocked);
@@ -376,6 +384,37 @@ async function init() {
     }
   );
 
+  // Optional direct camera/view placement via ?tp=x,z[,yaw[,pitch[,mode[,y]]]]
+  const tpParam = new URLSearchParams(window.location.search).get('tp');
+  if (tpParam) {
+    const parts = tpParam.split(',');
+    const tx = parseFloat(parts[0]);
+    const tz = parseFloat(parts[1]);
+    const tyaw = parts[2] !== undefined && parts[2] !== '' ? parseFloat(parts[2]) : null;
+    const tpitch = parts[3] !== undefined && parts[3] !== '' ? parseFloat(parts[3]) : null;
+    const tmode = parts[4] || null;
+    const talt = parts[5] !== undefined && parts[5] !== '' ? parseFloat(parts[5]) : null;
+    if (Number.isFinite(tx) && Number.isFinite(tz)) {
+      if (tmode === 'third' || tmode === 'first' || tmode === 'drone') {
+        explorer.setMode(tmode);
+        ui.setModeActive(explorer.state.mode);
+      }
+      explorer.teleport(tx, tz, Number.isFinite(tyaw) ? tyaw : null, Number.isFinite(tpitch) ? tpitch : null, false);
+      if (explorer.state.transition) {
+        explorer.state.pos.copy(explorer.state.transition.toPos);
+        explorer.state.yaw = explorer.state.transition.toYaw;
+        explorer.state.pitch = explorer.state.transition.toPitch;
+        if (explorer.state.transition.toCharYaw !== undefined) {
+          explorer.state.charYaw = explorer.state.transition.toCharYaw;
+        }
+        explorer.state.transition = null;
+      }
+      if (explorer.state.mode === 'drone' && Number.isFinite(talt)) {
+        explorer.state.pos.y = talt;
+      }
+    }
+  }
+
   // Minimap
   const minimapCanvas = document.getElementById('minimap-canvas');
   minimap = createMinimap(minimapCanvas, villageData, (wx, wz) => {
@@ -457,6 +496,7 @@ async function init() {
     lastTime = now;
 
     explorer.update(dt);
+    if (riverBridgeApi) riverBridgeApi.update(dt);
     sky.mesh.position.copy(camera.position);
 
     hudAccum += dt;

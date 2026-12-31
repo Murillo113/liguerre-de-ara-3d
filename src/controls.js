@@ -133,15 +133,19 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     return outObj;
   }
 
+  function minGroundZ(x) {
+    return x >= -235 && x <= -175 ? -526 : -465;
+  }
+
   function findNearestFreePoint(x, z, radius = 0.85) {
     let tx = Math.max(-460, Math.min(460, x));
-    let tz = Math.max(-460, Math.min(460, z));
+    let tz = Math.max(minGroundZ(tx), Math.min(460, z));
     if (!isBlocked(tx, tz, radius)) return { x: tx, z: tz };
     for (let r = 2; r <= 24; r += 2) {
       for (let i = 0; i < 12; i++) {
         const ang = (i / 12) * Math.PI * 2;
         const cx = Math.max(-460, Math.min(460, tx + Math.cos(ang) * r));
-        const cz = Math.max(-460, Math.min(460, tz + Math.sin(ang) * r));
+        const cz = Math.max(minGroundZ(cx), Math.min(460, tz + Math.sin(ang) * r));
         if (!isBlocked(cx, cz, radius)) return { x: cx, z: cz };
       }
     }
@@ -239,7 +243,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     if (prevMode === 'drone') {
       // Descend from drone back onto ground outside any building
       const clampedX = Math.max(-440, Math.min(440, state.pos.x));
-      const clampedZ = Math.max(-440, Math.min(440, state.pos.z));
+      const clampedZ = Math.max(minGroundZ(clampedX), Math.min(440, state.pos.z));
       const safe = findNearestFreePoint(clampedX, clampedZ, 0.9);
       const groundY = getElevation(safe.x, safe.z, null);
       state.currentGroundY = groundY;
@@ -308,7 +312,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     }
 
     const clampedX = Math.max(-460, Math.min(460, x));
-    const clampedZ = Math.max(-460, Math.min(460, z));
+    const clampedZ = Math.max(minGroundZ(clampedX), Math.min(460, z));
     const safe =
       state.mode === 'drone' ? { x: clampedX, z: clampedZ } : findNearestFreePoint(clampedX, clampedZ, 0.85);
     const groundY = getElevation(safe.x, safe.z, null);
@@ -558,7 +562,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
 
       if (isGroundMode) {
         const nextX = Math.max(-465, Math.min(465, state.pos.x + mx));
-        const nextZ = Math.max(-465, Math.min(465, state.pos.z + mz));
+        const nextZ = Math.max(minGroundZ(nextX), Math.min(465, state.pos.z + mz));
         const walkRefY = Math.max(state.currentGroundY, state.footY);
         const isOverlappingJumpableWall =
           !isBlocked(state.pos.x, state.pos.z, 0.7, { ignoreJumpable: true, refGroundY: walkRefY }) &&
