@@ -84,6 +84,25 @@ export async function createTerrain(scene, materials) {
   ]);
 
   const innerGrid = buildElevGrid(innerJson);
+
+  // Flatten the 3x3 DEM grid nodes covering Casa C-10's East forecourt and Calle de San Ramón
+  // (x in [-18, -7], z in [22, 33]) directly in innerGrid.heights so the 5m terrain mesh,
+  // stone flagstone sheets, C-05 garden wall, and C-10's arched main doorway share an exact
+  // level surface at y = 13.95 m (zero slope cutting across the door, zero terrain poke-through).
+  {
+    const stepX = innerGrid.width / (innerGrid.cols - 1);
+    const stepZ = innerGrid.depth / (innerGrid.rows - 1);
+    for (let r = 0; r < innerGrid.rows; r++) {
+      const vz = innerGrid.minZ + r * stepZ;
+      if (vz < 22.0 || vz > 33.0) continue;
+      for (let c = 0; c < innerGrid.cols; c++) {
+        const vx = innerGrid.minX + c * stepX;
+        if (vx < -18.0 || vx > -7.0) continue;
+        innerGrid.heights[r * innerGrid.cols + c] = 13.95;
+      }
+    }
+  }
+
   const outerGrid = buildElevGrid(outerJson);
 
   const texLoader = new THREE.TextureLoader();

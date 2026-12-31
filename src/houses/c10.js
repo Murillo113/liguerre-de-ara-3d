@@ -509,17 +509,52 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   eastDec.add(b3Top);
 
   // Bay 2 (s=0.62): segmental-arched main entrance portal + stacked wrought-iron balconies
-  const b2Door = ePlacer.placeOnFacade(0.62, 13.7, 0.02);
-  addBox(b2Door, 1.38, 2.18, 0.07, materials.c10MainDoor, 0, 1.09, 0.03, true);
+  const doorFloorY = ePlacer.groundAtS(0.62) + 0.052; // flush with flat flagstone pavement (~14.00 m)
+  const b2Door = ePlacer.placeOnFacade(0.62, doorFloorY, 0.02);
+
+  // Cut-stone threshold doorstep (umbral) anchored into pavement so door sits cleanly at street level
+  addBox(b2Door, 1.78, 0.18, 0.24, sillStoneMat, 0, -0.05, 0.09, true, true);
+
+  // Segmental-arched chestnut wooden entrance door (full height visible from threshold to arch crown)
+  const doorW = 1.40;
+  const doorHalfW = doorW * 0.5;
+  const doorBotY = 0.04;
+  const doorSpringY = 1.86;
+  const doorCtrlY = 2.30; // quadratic apex = 0.5 * (1.86 + 2.30) = 2.08 m (2.04 m visible height)
+  const doorApexY = 0.5 * (doorSpringY + doorCtrlY);
+  const doorSh = new THREE.Shape();
+  doorSh.moveTo(-doorHalfW, doorBotY);
+  doorSh.lineTo(doorHalfW, doorBotY);
+  doorSh.lineTo(doorHalfW, doorSpringY);
+  doorSh.quadraticCurveTo(0, doorCtrlY, -doorHalfW, doorSpringY);
+  doorSh.closePath();
+  const doorGeo = new THREE.ExtrudeGeometry(doorSh, { depth: 0.07, bevelEnabled: false, curveSegments: 14 });
+  const dPos = doorGeo.attributes.position;
+  const dUv = doorGeo.attributes.uv;
+  for (let i = 0; i < dPos.count; i++) {
+    dUv.setXY(
+      i,
+      (dPos.getX(i) + doorHalfW) / doorW,
+      (dPos.getY(i) - doorBotY) / (doorApexY - doorBotY)
+    );
+  }
+  dUv.needsUpdate = true;
+  const doorMesh = new THREE.Mesh(doorGeo, materials.c10MainDoor);
+  doorMesh.position.z = 0.005;
+  doorMesh.castShadow = true;
+  doorMesh.receiveShadow = true;
+  b2Door.add(doorMesh);
+
+  // Segmental-arched dressed-stone portal surround (jambs buried -0.14 m into pavement)
   const archSh = new THREE.Shape();
-  archSh.moveTo(-0.88, 0);
-  archSh.lineTo(-0.88, 1.85);
-  archSh.quadraticCurveTo(0, 2.45, 0.88, 1.85);
-  archSh.lineTo(0.88, 0);
-  archSh.lineTo(0.68, 0);
-  archSh.lineTo(0.68, 1.8);
-  archSh.quadraticCurveTo(0, 2.24, -0.68, 1.8);
-  archSh.lineTo(-0.68, 0);
+  archSh.moveTo(-0.88, -0.14);
+  archSh.lineTo(-0.88, 1.90);
+  archSh.quadraticCurveTo(0, 2.48, 0.88, 1.90);
+  archSh.lineTo(0.88, -0.14);
+  archSh.lineTo(0.68, -0.14);
+  archSh.lineTo(0.68, 1.84);
+  archSh.quadraticCurveTo(0, 2.26, -0.68, 1.84);
+  archSh.lineTo(-0.68, -0.14);
   archSh.closePath();
   const archMesh = new THREE.Mesh(
     new THREE.ExtrudeGeometry(archSh, { depth: 0.16, bevelEnabled: false, curveSegments: 14 }),
@@ -527,11 +562,12 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
   );
   archMesh.position.z = -0.02;
   archMesh.castShadow = true;
+  archMesh.receiveShadow = true;
   b2Door.add(archMesh);
   eastDec.add(b2Door);
 
   // Small pale meter niche + faded wooden plaque next to main door
-  const meterH = ePlacer.placeOnFacade(0.695, 15.65, 0.04);
+  const meterH = ePlacer.placeOnFacade(0.708, 15.65, 0.04);
   addBox(meterH, 0.38, 0.44, 0.12, new THREE.MeshStandardMaterial({ color: 0xd4cfc5, roughness: 0.78 }), 0, 0, 0);
   eastDec.add(meterH);
   const plaqueH = ePlacer.placeOnFacade(0.71, 16.55, 0.04);
