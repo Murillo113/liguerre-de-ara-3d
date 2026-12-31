@@ -256,7 +256,13 @@ async function init() {
   ui.setProgress(82, 'Levantando casas tradicionales e Iglesia de la Asunción…');
   buildingsApi = buildVillageBuildings(scene, villageData, terrain.getElevation, materials);
 
-  buildVillageStreetsAndEntrancePlot(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
+  const streetsApi = buildVillageStreetsAndEntrancePlot(
+    scene,
+    terrain.getElevation,
+    materials,
+    buildingsApi.collisionPolys,
+    buildingsApi.clickableMeshes
+  );
   buildForageFieldsWallsAndTrees(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
   const riverBridgeApi = buildRioAraBridgeAndRiverbank(
     scene,
@@ -294,6 +300,12 @@ async function init() {
     if (hits.length > 0) {
       const hit = hits[0];
       if (hit.distance < 280) {
+        const gate = hit.object.userData && hit.object.userData.interactiveGate;
+        if (gate) {
+          const opened = gate.toggle();
+          ui.showToast(opened ? 'Puerta metálica abierta' : 'Puerta metálica cerrada');
+          return;
+        }
         const bid = hit.object.userData && hit.object.userData.buildingId;
         const wk = hit.object.userData && hit.object.userData.wallKey;
         if (bid) {
@@ -485,7 +497,38 @@ async function init() {
         selectedBuildingId,
       };
     },
+    getGates() {
+      return (streetsApi.interactiveGates || []).map((g) => ({
+        id: g.id,
+        label: g.label,
+        isOpen: g.isOpen,
+        curAngle: Math.round(g.curAngle * 1000) / 1000,
+      }));
+    },
+    toggleGate(id = 'ENTRANCE-FIELD-GATE', forceState = null) {
+      const gate = (streetsApi.interactiveGates || []).find((g) => g.id === id);
+      if (!gate) return null;
+      const opened = gate.toggle(forceState);
+      ui.showToast(opened ? 'Puerta metálica abierta' : 'Puerta metálica cerrada');
+      return opened;
+    },
   };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyE' || e.repeat) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (!streetsApi || !streetsApi.interactiveGates) return;
+    const px = explorer.state.pos.x;
+    const pz = explorer.state.pos.z;
+    for (const g of streetsApi.interactiveGates) {
+      const gp = g.getPosition();
+      if (Math.hypot(px - gp.x, pz - gp.z) <= 4.8) {
+        const opened = g.toggle();
+        ui.showToast(opened ? 'Puerta metálica abierta' : 'Puerta metálica cerrada');
+        break;
+      }
+    }
+  });
 
   let lastTime = performance.now();
   let hudAccum = 0;
@@ -497,6 +540,9 @@ async function init() {
 
     explorer.update(dt);
     if (riverBridgeApi) riverBridgeApi.update(dt);
+    if (streetsApi && streetsApi.interactiveGates) {
+      for (const g of streetsApi.interactiveGates) g.update(dt);
+    }
     sky.mesh.position.copy(camera.position);
 
     hudAccum += dt;

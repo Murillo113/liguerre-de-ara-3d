@@ -1793,12 +1793,38 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     group.add(ivyCardInst);
   }
 
-  // --- GARDEN RETAINING WALL (part3, lush ivy & flowers, NO woodpile!) ---
+  // Shared orthonormal (u, v) frame anchored at part4 SE corner p4b -> +v North along part4_e5, +u East into courtyard
+  const c02Frame = (() => {
+    if (!part4) return null;
+    const p4b = part4.exterior[0]; // [-11.84, -4.77]
+    const p4a = part4.exterior[5]; // [-8.32, -17.61]
+    const L4 = Math.hypot(p4a[0] - p4b[0], p4a[1] - p4b[1]);
+    const vx = (p4a[0] - p4b[0]) / L4;
+    const vz = (p4a[1] - p4b[1]) / L4;
+    const ux = -vz;
+    const uz = vx;
+    const toW = (u, v) => [p4b[0] + u * ux + v * vx, p4b[1] + u * uz + v * vz];
+    const toUV = (x, z) => {
+      const dx = x - p4b[0];
+      const dz = z - p4b[1];
+      return [dx * ux + dz * uz, dx * vx + dz * vz];
+    };
+    return { p4b, p4a, L4, vx, vz, ux, uz, toW, toUV };
+  })();
+
+  // --- GARDEN RETAINING WALL (part3, repositioned into blue rectangle against ramp inner wall) ---
   if (part3) {
-    const ext = part3.exterior;
+    const ext = c02Frame
+      ? [
+          c02Frame.toW(9.05, 1.05), // v0 SE (flush with ramp inner corner)
+          c02Frame.toW(5.95, 1.05), // v1 SW (flush against ramp inner wall)
+          c02Frame.toW(5.95, 7.65), // v2 NW (courtyard inner corner)
+          c02Frame.toW(9.05, 7.65), // v3 NE (facing Plaza Central NW)
+        ]
+      : part3.exterior;
     const minG = Math.min(...ext.map(([x, z]) => getElevation(x, z)));
     const part3TopY = 12.6;
-    registerCollisionPoly(collisionPolys, b.id, part3);
+    registerCollisionPoly(collisionPolys, b.id, { exterior: ext, holes: [] });
 
     for (let i = 0; i < ext.length; i++) {
       const p1 = ext[i];
@@ -1853,23 +1879,24 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     gCap.receiveShadow = true;
     group.add(gCap);
 
-    // Dense cascading ivy & bushes hugging crown of South/East stone garden wall
+    // Dense cascading ivy & bushes hugging crown of East plaza-facing edge (e3, clear of ramp railing on e0)
     const gRng = seededRng(33007);
-    for (let gi = 0; gi < 54; gi++) {
-      const edgeIdx = gi < 34 ? 3 : 0; // e3 = East side facing courtyard, e0 = South front
+    for (let gi = 0; gi < 36; gi++) {
+      const edgeIdx = 3;
       const epA = ext[edgeIdx];
       const epB = ext[(edgeIdx + 1) % ext.length];
-      const t = edgeIdx === 0 ? gRng() * 0.84 : gRng();
+      const t = 0.08 + gRng() * 0.84;
       const bx = epA[0] + (epB[0] - epA[0]) * t + (gRng() - 0.5) * 0.28;
       const bz = epA[1] + (epB[1] - epA[1]) * t + (gRng() - 0.5) * 0.28;
       const by = part3TopY - 0.06 + gRng() * 0.42;
       addLeafyTuft(group, bx, by, bz, 0.68 + gRng() * 0.46, materials.c02IvyMat, gRng() * Math.PI);
     }
 
-    // Vibrant orange-red trumpet vine (bignonia) flowers on left/NE corner of garden wall
+    // Vibrant orange-red trumpet vine (bignonia) flowers on new NE corner of garden wall
     for (let fi = 0; fi < 16; fi++) {
-      const fx = 1.65 + (gRng() - 0.5) * 1.3;
-      const fz = -7.8 + (gRng() - 0.5) * 1.7;
+      const [fx, fz] = c02Frame
+        ? c02Frame.toW(8.75 + (gRng() - 0.5) * 0.9, 6.95 + (gRng() - 0.5) * 1.4)
+        : [1.65 + (gRng() - 0.5) * 1.3, -7.8 + (gRng() - 0.5) * 1.7];
       const fy = part3TopY + 0.35 + gRng() * 1.05;
       addLeafyTuft(group, fx, fy, fz, 0.66 + gRng() * 0.34, materials.c02IvyMat, gRng() * Math.PI);
       const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.08 + gRng() * 0.04, 1), materials.c02TrumpetRedMat);
@@ -1882,9 +1909,9 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       const p3IvyGeo = createVolumetricCardGeo(false);
       const p3IvyRng = seededRng(33199);
       const patches = [
-        { edgeIdx: 1, t: 0.34 },
-        { edgeIdx: 1, t: 0.62 },
-        { edgeIdx: 1, t: 0.86 },
+        { edgeIdx: 1, t: 0.22 },
+        { edgeIdx: 1, t: 0.52 },
+        { edgeIdx: 1, t: 0.82 },
         { edgeIdx: 2, t: 0.28 },
         { edgeIdx: 2, t: 0.72 },
       ];
@@ -2137,31 +2164,19 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
   }
 
   // --- C-02 INTERIOR STONE COURTYARD, ACCESS RAMP, BLACK RAILINGS & SUBTLE WALL IVY ---
-  if (part4 && part3) {
-    const p4b = part4.exterior[0]; // [-11.84, -4.77] SE corner of borda
-    const p4a = part4.exterior[5]; // [-8.32, -17.61] NE corner of borda
-    const L4 = Math.hypot(p4a[0] - p4b[0], p4a[1] - p4b[1]);
-    const vx = (p4a[0] - p4b[0]) / L4; // +v = North along part4_e5
-    const vz = (p4a[1] - p4b[1]) / L4;
-    const ux = -vz; // +u = East into courtyard
-    const uz = vx;
-    const toW = (u, v) => [p4b[0] + u * ux + v * vx, p4b[1] + u * uz + v * vz];
-    const toUV = (x, z) => {
-      const dx = x - p4b[0];
-      const dz = z - p4b[1];
-      return [dx * ux + dz * uz, dx * vx + dz * vz];
-    };
+  if (c02Frame && part3) {
+    const { vx, vz, ux, uz, toW, toUV } = c02Frame;
 
     const vOut = -1.35;
     const vIn = 1.05;
     const vLand = 3.05;
-    const uBotOut = 8.05;
-    const uBotIn = 8.52;
+    const uBotOut = 8.85; // [-3.662, -1.128], meets the openable field gate latch post
+    const uBotIn = 9.05; // [-2.834, -3.390], flush with moved part3 platform SE corner
     const uElb = 1.75;
-    const yBot = 12.18;
+    const yBot = 12.14;
     const yTop = 12.75;
     const rampYAt = (u) => {
-      const t = Math.max(0, Math.min(1, (8.30 - u) / (8.30 - uElb)));
+      const t = Math.max(0, Math.min(1, (8.95 - u) / (8.95 - uElb)));
       return yBot + (yTop - yBot) * t;
     };
 
@@ -2170,13 +2185,13 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     group.add(rampGroup);
 
     // 1. Interior courtyard stone paving (villageStonePlaza, +Y upward winding guaranteed by +u x -v)
-    // Patch 1: West pocket between part4, ramp, part3 West wall & part7
+    // Patch 1: West pocket between part4, ramp, moved part3 platform & part7
     rampGroup.add(
       buildCoonsTerrainSheet(
-        [toW(-0.15, 13.38), toW(8.65, 13.38)],
-        [toW(-0.15, 0.95), toW(8.65, 0.95)],
+        [toW(-0.15, 13.38), toW(9.15, 13.38)],
+        [toW(-0.15, 0.95), toW(9.15, 0.95)],
         [toW(-0.15, 13.38), toW(-0.15, 0.95)],
-        [toW(8.65, 13.38), toW(8.65, 0.95)],
+        [toW(9.15, 13.38), toW(9.15, 0.95)],
         14,
         16,
         0.056,
@@ -2185,13 +2200,13 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
         3.8
       )
     );
-    // Patch 2: East connector between part3 North wall, Plaza Central NW & part7 5-arch arcade
+    // Patch 2: East connector between moved part3 North edge, Plaza Central NW & part7 5-arch arcade
     rampGroup.add(
       buildCoonsTerrainSheet(
-        [toW(8.45, 13.38), toW(19.65, 13.38)],
-        [toW(8.45, 7.15), toW(19.65, 7.15)],
-        [toW(8.45, 13.38), toW(8.45, 7.15)],
-        [toW(19.65, 13.38), toW(19.65, 7.15)],
+        [toW(8.95, 13.38), toW(19.65, 13.38)],
+        [toW(8.95, 7.55), toW(19.65, 7.55)],
+        [toW(8.95, 13.38), toW(8.95, 7.55)],
+        [toW(19.65, 13.38), toW(19.65, 7.55)],
         14,
         10,
         0.050,
@@ -2222,18 +2237,12 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       return [wx, y, wz];
     };
 
-    // Sloped ramp deck (u: 8.05 -> 1.75) + angled SE entry wedge tucked flush to Plaza Central
+    // Sloped ramp deck across full 2.40 m unobstructed width flush with Plaza Central at bottom entry
     const entryOutY = Math.max(rampYAt(uBotOut), getElevation(...toW(uBotOut, vOut)) + 0.056);
-    const entryMidY = Math.max(rampYAt(uBotIn), getElevation(...toW(uBotIn, 0.0)) + 0.056);
+    const entryInY = Math.max(rampYAt(uBotIn), getElevation(...toW(uBotIn, vIn)) + 0.056);
     pushDeckQuad(
       w3(uBotOut, vOut, entryOutY),
-      w3(uBotIn, 0.0, entryMidY),
-      w3(uBotIn, vIn, rampYAt(uBotIn)),
-      w3(uBotOut, vIn, rampYAt(uBotOut))
-    );
-    pushDeckQuad(
-      w3(uBotOut, vOut, entryOutY),
-      w3(uBotOut, vIn, rampYAt(uBotOut)),
+      w3(uBotIn, vIn, entryInY),
       w3(uElb, vIn, yTop),
       w3(uElb, vOut, yTop)
     );
@@ -2271,9 +2280,9 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     addRetWall(toW(0.0, vOut), toW(0.0, 0.0), yTop, yTop); // West end at barn corner
     addRetWall(toW(0.0, vLand), toW(uElb, vLand), yTop, yTop); // North landing
     addRetWall(toW(uElb, vLand), toW(uElb, vIn), yTop, yTop); // East landing
-    addRetWall(toW(uElb, vIn), toW(uBotIn, vIn), yTop, rampYAt(uBotIn)); // inner North sloped
-    // Small closing end cheek along street mouth from entryOut to part3 SW corner
-    addRetWall(toW(uBotIn, 0.0), toW(uBotOut, vOut), entryMidY, entryOutY);
+    addRetWall(toW(uElb, vIn), toW(uBotIn, vIn), yTop, entryInY); // inner North sloped
+    // Closing bottom threshold skirt flush across full 2.40 m street mouth
+    addRetWall(toW(uBotIn, vIn), toW(uBotOut, vOut), entryInY, entryOutY);
 
     // Dressed limestone coping cap along top edge of both retaining walls
     const addCopingBar = (pA, pB) => {
@@ -2295,7 +2304,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     addCopingBar(w3(uBotOut, vOut + 0.06, entryOutY), w3(uElb, vOut + 0.06, yTop));
     addCopingBar(w3(uElb, vOut + 0.06, yTop), w3(0.0, vOut + 0.06, yTop));
     addCopingBar(w3(0.06, vOut + 0.06, yTop), w3(0.06, 0.0, yTop));
-    addCopingBar(w3(uBotIn, vIn - 0.06, rampYAt(uBotIn)), w3(uElb - 0.06, vIn - 0.06, yTop));
+    addCopingBar(w3(uBotIn, vIn - 0.06, entryInY), w3(uElb - 0.06, vIn - 0.06, yTop));
     addCopingBar(w3(uElb - 0.06, vIn - 0.06, yTop), w3(uElb - 0.06, vLand - 0.06, yTop));
     addCopingBar(w3(uElb - 0.06, vLand - 0.06, yTop), w3(0.0, vLand - 0.06, yTop));
 
@@ -2316,7 +2325,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     addRampBlackRailing(
       rampGroup,
       [
-        w3(uBotIn - 0.06, vIn - 0.06, rampYAt(uBotIn - 0.06) + 0.03),
+        w3(uBotIn - 0.06, vIn - 0.06, entryInY + 0.03),
         w3(uElb - 0.06, vIn - 0.06, yTop + 0.03),
         w3(uElb - 0.06, vLand - 0.06, yTop + 0.03),
         w3(0.06, vLand - 0.06, yTop + 0.03),
@@ -2327,13 +2336,13 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       b.id
     );
 
-    // 5. Subtle, restrained climbing ivy on the ramp's inner courtyard retaining walls (~75-80% stone visible)
+    // 5. Subtle, restrained climbing ivy on the exposed courtyard portion of the ramp's inner retaining walls (~75-80% stone visible)
     const rIvyGeo = createVolumetricCardGeo(false);
     const rIvyRng = seededRng(20299);
     const rIvyClusters = [
-      { pos: toW(7.1, vIn), top: rampYAt(7.1), nx: vx, nz: vz, tx: ux, tz: uz },
-      { pos: toW(5.2, vIn), top: rampYAt(5.2), nx: vx, nz: vz, tx: ux, tz: uz },
-      { pos: toW(3.1, vIn), top: rampYAt(3.1), nx: vx, nz: vz, tx: ux, tz: uz },
+      { pos: toW(5.1, vIn), top: rampYAt(5.1), nx: vx, nz: vz, tx: ux, tz: uz },
+      { pos: toW(3.8, vIn), top: rampYAt(3.8), nx: vx, nz: vz, tx: ux, tz: uz },
+      { pos: toW(2.5, vIn), top: rampYAt(2.5), nx: vx, nz: vz, tx: ux, tz: uz },
       { pos: toW(uElb, 2.2), top: yTop, nx: ux, nz: uz, tx: vx, tz: vz },
       { pos: toW(0.85, vLand), top: yTop, nx: vx, nz: vz, tx: ux, tz: uz },
     ];
@@ -2359,7 +2368,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     // 6. Walkable surfaces so player smoothly walks up the ramp to the barn door landing
     walkSurfaces.push(
       makeWalkQuad(
-        [toW(uBotOut, vOut), toW(0.0, vOut), toW(0.0, vIn), toW(uBotIn, vIn), toW(uBotIn, 0.0)],
+        [toW(uBotOut, vOut), toW(0.0, vOut), toW(0.0, vIn), toW(uBotIn, vIn)],
         (x, z) => rampYAt(toUV(x, z)[0]),
         true
       ),

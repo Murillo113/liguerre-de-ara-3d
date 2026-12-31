@@ -911,6 +911,7 @@ export function buildVillageBuildings(scene, villageData, getElevation, material
       const ignoreJumpable = Boolean(options && options.ignoreJumpable);
       const refGroundY = options && options.refGroundY !== undefined ? options.refGroundY : null;
       for (const poly of collisionPolys) {
+        if (poly.disabled) continue;
         if (ignoreJumpable && poly.jumpable) continue;
         if (refGroundY !== null && poly.maxY !== undefined) {
           const limY = typeof poly.maxY === 'function' ? poly.maxY(px, pz) : poly.maxY;

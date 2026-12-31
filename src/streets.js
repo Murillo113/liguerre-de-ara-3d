@@ -498,6 +498,184 @@ function addWroughtIronFence(group, fencePts, getElevation, fenceMat, footingMat
 }
 
 /**
+ * Adds an interactive wrought-iron swinging field gate matching addWroughtIronFence.
+ * Clicking the gate or pressing E nearby smoothly swings it +92 deg inward into the meadow
+ * and toggles its dynamic collision polygon so the player can walk straight through.
+ */
+function addOpenableMetalFieldGate(
+  group,
+  pHinge,
+  pLatch,
+  getElevation,
+  fenceMat,
+  collisionPolys,
+  clickableMeshes,
+  opts = {}
+) {
+  const dx = pLatch[0] - pHinge[0];
+  const dz = pLatch[1] - pHinge[1];
+  const gateSpan = Math.hypot(dx, dz);
+  const yHinge = getElevation(pHinge[0], pHinge[1]);
+  const baseYaw = Math.atan2(-dz, dx);
+  const openDelta = Math.PI * 0.51; // ~92 deg inward into meadow (-u)
+
+  // Anchored hinge & latch steel posts with finial caps
+  const postGeo = new THREE.BoxGeometry(0.068, 1.32, 0.068);
+  const capGeo = new THREE.BoxGeometry(0.092, 0.028, 0.092);
+  for (const pt of [pHinge, pLatch]) {
+    const py = getElevation(pt[0], pt[1]);
+    const post = new THREE.Mesh(postGeo, fenceMat);
+    post.position.set(pt[0], py + 0.48, pt[1]);
+    post.castShadow = true;
+    group.add(post);
+    const cap = new THREE.Mesh(capGeo, fenceMat);
+    cap.position.set(pt[0], py + 1.15, pt[1]);
+    group.add(cap);
+    registerCollisionPoly(
+      collisionPolys,
+      opts.id || 'ENTRANCE-FIELD-GATE-POST',
+      {
+        exterior: [
+          [pt[0] - 0.08, pt[1] - 0.08],
+          [pt[0] + 0.08, pt[1] - 0.08],
+          [pt[0] + 0.08, pt[1] + 0.08],
+          [pt[0] - 0.08, pt[1] + 0.08],
+        ],
+        holes: [],
+      },
+      { jumpable: true }
+    );
+  }
+
+  // Dynamic leaf collision strip (disabled while open)
+  const cNx = (-dz / gateSpan) * 0.14;
+  const cNz = (dx / gateSpan) * 0.14;
+  registerCollisionPoly(
+    collisionPolys,
+    opts.id || 'ENTRANCE-FIELD-GATE',
+    {
+      exterior: [
+        [pHinge[0] + cNx, pHinge[1] + cNz],
+        [pLatch[0] + cNx, pLatch[1] + cNz],
+        [pLatch[0] - cNx, pLatch[1] - cNz],
+        [pHinge[0] - cNx, pHinge[1] - cNz],
+      ],
+      holes: [],
+    },
+    { jumpable: true }
+  );
+  const gateCollisionPoly = collisionPolys[collisionPolys.length - 1];
+
+  // Pivoting wrought-iron gate leaf (local +X spans 0.06 .. gateSpan-0.06, bottom rail at +0.20 clears grass slope)
+  const pivotGroup = new THREE.Group();
+  pivotGroup.name = opts.id || 'entrance_field_gate_pivot';
+  pivotGroup.position.set(pHinge[0], yHinge, pHinge[1]);
+  pivotGroup.rotation.y = baseYaw;
+  group.add(pivotGroup);
+
+  const leafStart = 0.06;
+  const leafEnd = gateSpan - 0.06;
+  const leafW = Math.max(0.4, leafEnd - leafStart);
+  const railBotY = 0.20;
+  const railTopY = 1.06;
+  const leafH = railTopY - railBotY;
+
+  // Outer vertical stiles
+  const stileGeo = new THREE.BoxGeometry(0.042, leafH + 0.04, 0.042);
+  for (const sx of [leafStart + 0.02, leafEnd - 0.02]) {
+    const stile = new THREE.Mesh(stileGeo, fenceMat);
+    stile.position.set(sx, (railBotY + railTopY) * 0.5, 0);
+    stile.castShadow = true;
+    pivotGroup.add(stile);
+  }
+  // Top & bottom horizontal bars
+  const hRailGeo = new THREE.BoxGeometry(leafW, 0.036, 0.040);
+  for (const ry of [railBotY, railTopY]) {
+    const rail = new THREE.Mesh(hRailGeo, fenceMat);
+    rail.position.set((leafStart + leafEnd) * 0.5, ry, 0);
+    rail.castShadow = true;
+    pivotGroup.add(rail);
+  }
+  // Vertical iron pickets every ~0.13 m
+  const picketCount = Math.max(3, Math.floor(leafW / 0.13));
+  const picketGeo = new THREE.BoxGeometry(0.018, leafH - 0.02, 0.018);
+  for (let i = 1; i < picketCount; i++) {
+    const px = leafStart + (leafW * i) / picketCount;
+    const picket = new THREE.Mesh(picketGeo, fenceMat);
+    picket.position.set(px, (railBotY + railTopY) * 0.5, 0);
+    picket.castShadow = true;
+    pivotGroup.add(picket);
+  }
+  // Matching double-C / S-scroll wrought-iron filigree ornament centered in gate
+  const scrollGeo = new THREE.TorusGeometry(0.055, 0.009, 6, 12);
+  for (const sOff of [-0.052, 0.052]) {
+    const ring = new THREE.Mesh(scrollGeo, fenceMat);
+    ring.position.set((leafStart + leafEnd) * 0.5 + sOff, 0.58 + (sOff > 0 ? 0.04 : -0.04), 0);
+    pivotGroup.add(ring);
+  }
+  // Hinge knuckles
+  const knuckleGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.08, 8);
+  for (const ky of [0.30, 0.96]) {
+    const knuckle = new THREE.Mesh(knuckleGeo, fenceMat);
+    knuckle.position.set(0.03, ky, 0);
+    pivotGroup.add(knuckle);
+  }
+  // Metallic slide-latch & small ring handle near latch stile
+  const latchBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.028, 0.058), fenceMat);
+  latchBar.position.set(leafEnd - 0.06, 0.88, 0);
+  pivotGroup.add(latchBar);
+  const handleRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 6, 12), fenceMat);
+  handleRing.position.set(leafEnd - 0.14, 0.88, 0.042);
+  pivotGroup.add(handleRing);
+
+  let isOpen = false;
+  let curAngle = 0;
+  const controller = {
+    id: opts.id || 'ENTRANCE-FIELD-GATE',
+    label: opts.label || 'Puerta de la finca',
+    get isOpen() {
+      return isOpen;
+    },
+    get curAngle() {
+      return curAngle;
+    },
+    getPosition() {
+      return { x: (pHinge[0] + pLatch[0]) * 0.5, z: (pHinge[1] + pLatch[1]) * 0.5 };
+    },
+    toggle(forceState = null) {
+      isOpen = forceState !== null ? Boolean(forceState) : !isOpen;
+      gateCollisionPoly.disabled = isOpen;
+      return isOpen;
+    },
+    update(dt) {
+      const target = isOpen ? openDelta : 0;
+      const diff = target - curAngle;
+      if (Math.abs(diff) < 0.001) {
+        curAngle = target;
+      } else {
+        const step = Math.sign(diff) * Math.min(Math.abs(diff), dt * 4.2);
+        curAngle += step;
+      }
+      pivotGroup.rotation.y = baseYaw + curAngle;
+    },
+  };
+
+  // Slightly wider invisible raycast hitbox attached to pivotGroup so clicking is effortless
+  const hitbox = new THREE.Mesh(
+    new THREE.BoxGeometry(gateSpan, 1.15, 0.32),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  hitbox.position.set(gateSpan * 0.5, 0.62, 0);
+  hitbox.userData = { interactiveGate: controller };
+  pivotGroup.add(hitbox);
+  if (clickableMeshes) {
+    clickableMeshes.push(hitbox);
+  }
+
+  return controller;
+}
+
+/**
  * Adds a rustic round-post wooden garden fence (valla de madera) atop a low stone base wall,
  * with sloped garden-side rails and a dark-green metal mailbox on the Northernmost post (image_4.png).
  */
@@ -945,8 +1123,15 @@ function addNorthParcelMetalGate(group, pA, pB, getElevation, materials, collisi
  * Builds the fenced short-grass entrance meadow (finca de la entrada) and the
  * village-wide Pyrenean limestone flagstone streets (with central cobble rigola) and plazas.
  */
-export function buildVillageStreetsAndEntrancePlot(scene, getElevation, materials, collisionPolys) {
+export function buildVillageStreetsAndEntrancePlot(
+  scene,
+  getElevation,
+  materials,
+  collisionPolys,
+  clickableMeshes = null
+) {
   const group = new THREE.Group();
+  const interactiveGates = [];
   group.name = 'village_streets_and_entrance';
   scene.add(group);
 
@@ -961,8 +1146,8 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     [-23.5, 13.1],
     [-18.5, 10.5],
     [-13.5, 7.0],
-    [-8.5, 3.3],
-    [-4.50, -1.25],
+    [-8.1, 3.55],
+    [-4.30, 1.19],
   ];
   const westWallBorder = [
     [-53.2, 12.6],
@@ -977,11 +1162,11 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     [-26.5, -15.2],
     [-21.2, -7.6],
     [-12.20, -3.47],
-    [-4.43, -1.34],
+    [-3.66, -1.13],
   ];
   const eastCornerBorder = [
-    [-4.43, -1.34],
-    [-4.50, -1.25],
+    [-3.66, -1.13],
+    [-4.30, 1.19],
   ];
 
   // Short-grass mowed meadow Coons patch (40 x 28, no tall grass tufts!)
@@ -1035,6 +1220,20 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // Wrought-iron vertical-bar fence with bay scroll ornaments along South/East road border
   addWroughtIronFence(group, fenceBorder, getElevation, materials.fenceIronMat, footingMat, collisionPolys);
 
+  // Openable metal field gate closing the East mouth between enlarged meadow corner and C-02 ramp outer corner
+  interactiveGates.push(
+    addOpenableMetalFieldGate(
+      group,
+      [-4.30, 1.19],
+      [-3.66, -1.13],
+      getElevation,
+      materials.fenceIronMat,
+      collisionPolys,
+      clickableMeshes,
+      { id: 'ENTRANCE-FIELD-GATE', label: 'Puerta metálica de la finca' }
+    )
+  );
+
   // =========================================================================
   // 2. STONE PLAZAS (borderless pale limestone flagstones, yOffset = +0.054)
   // =========================================================================
@@ -1043,9 +1242,9 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // Plaza Central (wall-to-wall: C-02 SE, C-01 North, C-07 NW, C-04 West & C-08 West)
   group.add(
     buildCoonsTerrainSheet(
-      [[-4.9, -1.8], [19.8, -3.6]],
+      [[-3.66, -1.13], [19.8, -3.6]],
       [[-3.2, 9.6], [13.2, 13.1], [15.6, 13.4]],
-      [[-4.9, -1.8], [-4.0, 4.5], [-3.2, 9.6]],
+      [[-3.66, -1.13], [-4.30, 1.19], [-4.0, 4.5], [-3.2, 9.6]],
       [[19.8, -3.6], [19.0, 10.6], [15.6, 13.4]],
       18,
       14,
@@ -1088,15 +1287,15 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // Plaza Central NW (courtyard in front of C-02's double-arch gallery, between C-02 part3 & C-06)
+  // Plaza Central NW (courtyard in front of C-02's double-arch gallery, covering vacated old platform footprint)
   group.add(
     buildCoonsTerrainSheet(
-      [[1.75, -11.0], [14.2, -10.5]],
-      [[-0.35, -1.6], [15.0, -2.8]],
-      [[1.75, -11.0], [-0.35, -1.6]],
+      [[-1.35, -10.6], [14.2, -10.5]],
+      [[-3.85, -1.8], [15.0, -2.8]],
+      [[-1.35, -10.6], [-3.85, -1.8]],
       [[14.2, -10.5], [15.0, -2.8]],
-      12,
-      8,
+      14,
+      10,
       0.052,
       getElevation,
       plazaMat,
@@ -1445,7 +1644,7 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
         [-18.5, 14.0, 3.22, 3.2],
         [-14.5, 10.6, 2.52, 2.9],
         [-9.0, 7.1, 2.88, 3.2],
-        [-2.5, 3.5, 3.85, 3.8],
+        [-2.5, 3.5, 2.85, 3.8],
         [5.5, 2.0, 4.2, 4.2],
         [12.0, 1.5, 4.2, 4.2],
       ],
@@ -3034,5 +3233,5 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     group.add(grateGroup);
   }
 
-  return { group };
+  return { group, interactiveGates };
 }
