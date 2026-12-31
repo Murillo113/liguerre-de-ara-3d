@@ -15,6 +15,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-03` | Borda / Nave (C/ Única, nº 20) | Modelada en 3D (mampostería del Sobrarbe, teja árabe, portón metálico Norte, cartel *Ligüerre de Ara*, *Camino de Santiago* y farol de forja) | [`src/houses/c03.js`](src/houses/c03.js) |
 | `C-04` | Borda / Cobertizo (C/ Única, nº 25) | Modelada en 3D (mampostería gris, cubierta de losa, terraza de piedra y portón elevado de madera) | [`src/houses/c04.js`](src/houses/c04.js) |
 | `C-06` | C/ Única, nº 9 (*Casa Rural*) | Modelada en 3D (piedra del Sobrarbe, balcones de forja panzuda, banco corrido, placa CR y chimenea *espantabrujas*) | [`src/houses/c06.js`](src/houses/c06.js) |
+| `C-07` | C/ Única, nº 24 | Modelada en 3D (mampostería pirenaica clara, cubierta de losa con 16 canecillos, portada en arco de medio punto, balconeras con dinteles claros y forja, ventana superior enmarcada en blanco, farol de forja y bajante metálica) | [`src/houses/c07.js`](src/houses/c07.js) |
 | `C-08` | C/ Única, nº 23 | Modelada en 3D (revoco tirolés, esquinales rojo/crema, frisos esgrafiados, portada "23", frente Norte ocre con portón, lateral y cobertizo de piedra con escalera exterior y fuente metálica en la plaza) | [`src/houses/c08.js`](src/houses/c08.js) |
 | `C-10` | C/ Única, nº 6 | Modelada en 3D (4 volúmenes: casona caliza dorada con balcones y terraza verde, galería Sur con canecillos, terraza Norte, farol y garaje Oeste) | [`src/houses/c10.js`](src/houses/c10.js) |
 | `C-12` | C/ Única, nº 11 | Modelada en 3D (fachada Sur ocre con esquinales rojo/blanco, galería en arco y buhardillas; fachada Norte de piedra con 14 ventanas escalonadas, 2 buhardillas y borda trasera con gran cristalera pentagonal) | [`src/houses/c12.js`](src/houses/c12.js) |
@@ -34,7 +35,7 @@ Paseo 3D interactivo por **Ligüerre de Ara** (Fiscal, Huesca, comarca del Sobra
 | `C-32` | Borda / Nave (C/ Única, nº 4A) | Modelada en 3D (mampostería gris-beige, hastial Norte a dos aguas con 6 huecos, balcón de forja, persianas marrones, chimenea *espantabrujas*, muro lateral y borda trasera) | [`src/houses/c32.js`](src/houses/c32.js) |
 | `C-33` | Borda / Nave (Afueras, nº 1) | Modelada en 3D (caliza miel, tejado claro crema-arena, balcones gemelos, puerta con vidrio lateral, *espantabrujas*, terraza plana Sur/Sureste de grava, patio empedrado, césped con vallas y gran nogal) | [`src/houses/c33.js`](src/houses/c33.js) |
 | `C-34` | Borda en Afueras | Modelada en 3D (piedra gris-beige suave, cubierta de losa de pizarra gris plateada envejecida con alero de madera y portalón bajo en arco de piedra) | [`src/houses/c34.js`](src/houses/c34.js) |
-| Resto (`C-07`, `C-09`, `C-11`…) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
+| Resto (`C-09`, `C-11`…) | Casas, bordas y naves | Arquitectura pirenaica procedural sobre huellas reales (abiertas a colaboración) | [`src/houses/_template.js`](src/houses/_template.js) |
 
 ## Controles
 

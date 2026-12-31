@@ -364,6 +364,7 @@ export function createMaterialLibrary() {
     ...createC02Materials(),
     ...createC13Materials(),
     ...createC06Materials(),
+    ...createC07Materials(),
     ...createC03Materials(),
     ...createPlazaNorthMaterials(),
     ...createC26Materials(),
@@ -9605,6 +9606,140 @@ function createC18Materials() {
     c18IrisPetalBrightMat: new THREE.MeshStandardMaterial({
       color: 0x7c56cc,
       roughness: 0.70,
+      side: THREE.DoubleSide,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural materials for Casa C-07 (C/ Única, nº 24):
+ * bright weathered Pyrenean rubble limestone, pale dressed limestone trim,
+ * warm weathered chestnut timber, and an aged lime-render wall patch.
+ */
+function createC07Materials() {
+  const rng = mulberry32(702410);
+
+  // 1. Bright weathered warm grey-beige Pyrenean rubble limestone
+  const c07Stone = generateStonePair(
+    70241,
+    {
+      mortar: '#7c786e',
+      stones: [
+        [194, 186, 176],
+        [176, 168, 155],
+        [155, 148, 136],
+        [207, 199, 184],
+        [134, 128, 117],
+      ],
+    },
+    { rows: 15, gap: 3.0, ashlar: false }
+  );
+  const sImg = c07Stone.map.image;
+  const sCtx = sImg.getContext('2d');
+  const sSz = sImg.width;
+  // Subtle pale mortar flecks & warm mineral variation
+  for (let i = 0; i < 420; i++) {
+    const fx = rng() * sSz;
+    const fy = rng() * sSz;
+    const fr = 1.5 + rng() * 5.0;
+    const pick = rng();
+    if (pick < 0.45) sCtx.fillStyle = `rgba(226, 220, 208, ${0.12 + rng() * 0.16})`;
+    else if (pick < 0.78) sCtx.fillStyle = `rgba(176, 162, 140, ${0.10 + rng() * 0.14})`;
+    else sCtx.fillStyle = `rgba(104, 98, 88, ${0.10 + rng() * 0.12})`;
+    sCtx.beginPath();
+    sCtx.arc(fx, fy, fr, 0, Math.PI * 2);
+    sCtx.fill();
+  }
+  c07Stone.map.needsUpdate = true;
+
+  // 2. Pale cream-white dressed limestone (lintels, white window frame, arch voussoirs, quoins)
+  const wc = makeCanvas(256, 256);
+  const wb = makeCanvas(256, 256);
+  const wctx = wc.getContext('2d');
+  const wbctx = wb.getContext('2d');
+  wctx.fillStyle = '#e6e1d5';
+  wctx.fillRect(0, 0, 256, 256);
+  wbctx.fillStyle = '#808080';
+  wbctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 36; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const r = 12 + rng() * 34;
+    const g = wctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    g.addColorStop(0, rng() > 0.5 ? 'rgba(244, 240, 230, 0.28)' : 'rgba(182, 175, 162, 0.22)');
+    g.addColorStop(1, 'rgba(230, 225, 213, 0)');
+    wctx.fillStyle = g;
+    wctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 1800; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    const a = 0.05 + rng() * 0.08;
+    wctx.fillStyle = rng() > 0.5 ? `rgba(255, 252, 245, ${a})` : `rgba(128, 120, 108, ${a})`;
+    wctx.fillRect(gx, gy, 1.5, 1.5);
+    const bv = rng() > 0.5 ? 136 + Math.floor(rng() * 36) : 92 + Math.floor(rng() * 30);
+    wbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    wbctx.fillRect(gx, gy, 1.5, 1.5);
+  }
+  const c07WhiteMap = configureRepeat(new THREE.CanvasTexture(wc), true);
+  const c07WhiteBump = configureRepeat(new THREE.CanvasTexture(wb), false);
+
+  // 3. Weathered medium-warm chestnut vertical wood planks (arched doorway & balcony casements)
+  const tc = makeCanvas(256, 256);
+  const tb = makeCanvas(256, 256);
+  const tctx = tc.getContext('2d');
+  const tbctx = tb.getContext('2d');
+  tctx.fillStyle = '#5f422b';
+  tctx.fillRect(0, 0, 256, 256);
+  tbctx.fillStyle = '#808080';
+  tbctx.fillRect(0, 0, 256, 256);
+  const plankCount = 8;
+  const plankW = 256 / plankCount;
+  for (let p = 0; p < plankCount; p++) {
+    const x0 = p * plankW;
+    const shade = (rng() - 0.5) * 18;
+    const r = Math.max(0, Math.min(255, Math.round(95 + shade)));
+    const g = Math.max(0, Math.min(255, Math.round(66 + shade * 0.72)));
+    const b = Math.max(0, Math.min(255, Math.round(43 + shade * 0.5)));
+    tctx.fillStyle = `rgb(${r},${g},${b})`;
+    tctx.fillRect(x0, 0, plankW - 1.5, 256);
+    for (let s = 0; s < 38; s++) {
+      const gx = x0 + 1 + rng() * (plankW - 3);
+      tctx.strokeStyle = rng() > 0.45 ? 'rgba(54, 34, 20, 0.22)' : 'rgba(130, 94, 64, 0.16)';
+      tctx.lineWidth = 0.8 + rng() * 1.1;
+      tctx.beginPath();
+      tctx.moveTo(gx, 0);
+      tctx.lineTo(gx + (rng() - 0.5) * 3, 256);
+      tctx.stroke();
+    }
+    tctx.fillStyle = 'rgba(28, 18, 10, 0.65)';
+    tctx.fillRect(x0 + plankW - 2, 0, 2, 256);
+    tbctx.fillStyle = '#282828';
+    tbctx.fillRect(x0 + plankW - 2, 0, 2, 256);
+  }
+  const c07TimberMap = configureRepeat(new THREE.CanvasTexture(tc), true);
+  const c07TimberBump = configureRepeat(new THREE.CanvasTexture(tb), false);
+
+  return {
+    c07Stone,
+    c07WhiteStone: new THREE.MeshStandardMaterial({
+      map: c07WhiteMap,
+      bumpMap: c07WhiteBump,
+      bumpScale: 0.04,
+      roughness: 0.86,
+      metalness: 0.01,
+    }),
+    c07WarmTimber: new THREE.MeshStandardMaterial({
+      map: c07TimberMap,
+      bumpMap: c07TimberBump,
+      bumpScale: 0.06,
+      roughness: 0.86,
+      metalness: 0.02,
+    }),
+    c07OldPlasterPatch: new THREE.MeshStandardMaterial({
+      color: 0xb2a896,
+      roughness: 0.95,
+      metalness: 0.0,
       side: THREE.DoubleSide,
     }),
   };

@@ -4,6 +4,7 @@ import { buildHouseC03 } from './c03.js';
 import { buildHouseC04 } from './c04.js';
 import { buildHouseC05 } from './c05.js';
 import { buildHouseC06 } from './c06.js';
+import { buildHouseC07 } from './c07.js';
 import { buildHouseC08 } from './c08.js';
 import { buildHouseC10 } from './c10.js';
 import { buildHouseC12 } from './c12.js';
@@ -36,6 +37,7 @@ const CUSTOM_HOUSES = {
   'C-04': buildHouseC04,
   'C-05': buildHouseC05,
   'C-06': buildHouseC06,
+  'C-07': buildHouseC07,
   'C-08': buildHouseC08,
   'C-10': buildHouseC10,
   'C-12': buildHouseC12,
