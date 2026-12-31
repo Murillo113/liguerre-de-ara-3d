@@ -372,6 +372,31 @@ export async function createTerrain(scene, materials) {
         return rawY + (targetY - rawY) * w;
       }
     }
+
+    // Flatten Casa C-02's stone courtyard pocket (between part4 borda, ramp/landing, part3 platform, and main house part7)
+    // to a uniform level floor at y = 10.35 m, with hidden wall-interior feathers and a smooth apron north of part3.
+    if (x >= -17.0 && x <= 10.0 && z >= -23.0 && z <= -1.0) {
+      const c02Dx = x - -11.84;
+      const c02Dz = z - -4.77;
+      const c02U = c02Dx * 0.96441632 + c02Dz * 0.26438828;
+      const c02V = c02Dx * 0.26438828 - c02Dz * 0.96441632;
+      if (c02U >= -1.40 && c02U <= 11.50 && c02V >= 0.10 && c02V <= 15.50) {
+        const wWest = smoothstep(-1.40, -0.25, c02U);
+        const wSouth = smoothstep(0.10, 0.90, c02V);
+        const wNorth = 1.0 - smoothstep(13.45, 15.50, c02V);
+        const wEastPocket = 1.0 - smoothstep(6.20, 8.35, c02U);
+        const wPocket = wWest * wSouth * wNorth * wEastPocket;
+        const wApron =
+          smoothstep(2.0, 8.2, c02V) *
+          wNorth *
+          wWest *
+          (1.0 - smoothstep(6.0, 11.5, c02U));
+        const w = Math.max(wPocket, wApron);
+        if (w > 0) {
+          return rawY + (10.35 - rawY) * w;
+        }
+      }
+    }
     return rawY;
   }
 
@@ -401,6 +426,16 @@ export async function createTerrain(scene, materials) {
       if (p1c.s >= 1.5 && p1c.d <= p1c.hw + margin) {
         vy -= 0.55;
       }
+    }
+    // Depress the 6 covered 5m terrain vertices inside/framing C-02's flattened courtyard pocket
+    // (all 100% under opaque stone paving, buildings, ramp or entrance meadow) so coarse 5m triangles
+    // never poke through the flat 10.35 m courtyard floor.
+    if (
+      (vx >= -13.0 && vx <= -2.0 && vz >= -8.0 && vz <= -7.0) ||
+      (vx >= -13.0 && vx <= -7.0 && vz >= -3.0 && vz <= -2.0) ||
+      (vx >= -3.0 && vx <= -2.0 && vz >= -13.0 && vz <= -12.0)
+    ) {
+      vy = Math.min(vy, 9.80);
     }
     iPos.setY(i, vy);
   }
