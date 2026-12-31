@@ -91,6 +91,7 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
   const spacing = options.spacing ?? 1.1;
   const crossSegs = options.crossSegs ?? 6;
   const yOffset = options.yOffset ?? 0.068;
+  const yOffsetFn = typeof options.yOffsetFn === 'function' ? options.yOffsetFn : null;
   const edgeDrop = options.edgeDrop ?? 0.026;
   const vTile = options.vTile ?? 4.6;
 
@@ -109,9 +110,10 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
     const lx = tz / tl;
     const lz = -tx / tl;
     const cur = samples[j].vals;
+    const segArc = samples[j].arcLen;
     const hwL = Math.max(0.5, cur[2]);
     const hwR = Math.max(0.5, cur[3]);
-    const vCoord = samples[j].arcLen / vTile;
+    const vCoord = segArc / vTile;
 
     for (let i = 0; i <= crossSegs; i++) {
       const u = i / crossSegs; // 0 = left edge, 1 = right edge
@@ -122,7 +124,8 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
       // When u=0, off = -hwL, so wx = cur[0] + lx*hwL (LEFT). When u=1, off = +hwR, wx = cur[0] - lx*hwR (RIGHT).
       const edgeT = Math.min(u, 1 - u) * 2; // 0 at outer edges, 1 at center
       const feather = edgeDrop * (1 - Math.min(1, edgeT * 2.2));
-      const wy = getElevation(wx, wz) + yOffset - feather;
+      const rowYOff = yOffsetFn ? yOffsetFn(segArc, u) : yOffset;
+      const wy = getElevation(wx, wz) + rowYOff - feather;
       verts.push(wx, wy, wz);
       uvs.push(u, vCoord);
     }
@@ -1365,15 +1368,11 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // =========================================================================
   const streetMat = materials.villageStoneStreet;
 
-  // 1A: Entrance -> Plaza Central (curves NW onto real entry road; exact hwL to fence footing)
+  // 1A: Village Entrance (C-15 / ENT-WALL threshold) -> Plaza Central (exact hwL to fence footing)
   group.add(
     buildStoneStreetRibbon(
       [
-        [-84.0, 3.5, 3.0, 3.0],
-        [-77.0, 8.5, 3.0, 3.0],
-        [-70.0, 12.2, 3.0, 3.0],
-        [-61.5, 14.3, 3.1, 3.0],
-        [-53.5, 15.1, 2.7, 3.1],
+        [-53.8, 15.1, 2.7, 3.0],
         [-45.0, 15.8, 2.55, 3.1],
         [-36.5, 16.5, 2.65, 3.0],
         [-29.0, 16.9, 2.85, 3.0],
@@ -1387,6 +1386,72 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
       ],
       getElevation,
       streetMat
+    )
+  );
+
+  // 1A-Asphalt: Western rural asphalt access road (village entrance -> C-36 farms -> NW valley)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-52.6,   15.20, 2.35, 2.45],
+        [-54.8,   15.02, 2.55, 2.60],
+        [-61.5,   13.6, 2.60, 2.60],
+        [-69.5,    9.5, 2.60, 2.60],
+        [-78.5,    3.2, 2.60, 2.60],
+        [-89.5,   -4.0, 2.60, 2.60],
+        [-103.0, -12.4, 2.60, 2.60],
+        [-118.5, -21.8, 2.60, 2.60],
+        [-134.5, -31.5, 2.60, 2.60],
+        [-150.5, -41.5, 2.60, 2.60],
+        [-167.5, -52.8, 2.60, 2.60],
+        [-182.5, -65.2, 2.60, 2.60],
+        [-195.5, -81.5, 2.60, 2.60],
+        [-207.0,-100.5, 2.60, 2.60],
+        [-218.5,-119.0, 2.60, 2.60],
+        [-230.0,-134.5, 2.65, 2.65],
+        [-243.0,-151.5, 2.60, 2.60],
+        [-257.0,-170.5, 2.60, 2.60],
+        [-271.5,-189.5, 2.60, 2.60],
+        [-287.5,-211.0, 2.60, 2.60],
+        [-302.5,-234.0, 2.60, 2.60],
+        [-313.5,-256.0, 2.60, 2.60],
+        [-314.0,-276.0, 2.60, 2.60],
+        [-304.0,-301.0, 2.60, 2.60],
+        [-290.0,-332.0, 2.60, 2.60],
+      ],
+      getElevation,
+      materials.villageAsphaltRoad,
+      {
+        spacing: 1.0,
+        crossSegs: 10,
+        yOffset: 0.155,
+        edgeDrop: 0.018,
+        vTile: 6.0,
+        yOffsetFn: (arcLen) => {
+          if (arcLen <= 2.2) return 0.048;
+          if (arcLen >= 11.0) return 0.155;
+          const t = (arcLen - 2.2) / 8.8;
+          return 0.048 + (0.155 - 0.048) * (t * t * (3 - 2 * t));
+        },
+      }
+    )
+  );
+
+  // 1A-Asphalt-Spur: Short West farm branch at C-36 crossroads
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-226.5, -128.5, 2.4, 2.4],
+        [-240.0, -118.0, 2.2, 2.2],
+        [-258.0, -108.5, 2.2, 2.2],
+        [-282.0, -108.5, 2.2, 2.2],
+        [-308.0, -113.5, 2.2, 2.2],
+        [-335.0, -131.0, 2.2, 2.2],
+        [-362.0, -155.0, 2.2, 2.2],
+      ],
+      getElevation,
+      materials.villageAsphaltRoad,
+      { spacing: 1.0, crossSegs: 8, yOffset: 0.140, edgeDrop: 0.020, vTile: 6.0 }
     )
   );
 

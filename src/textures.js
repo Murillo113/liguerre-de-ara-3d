@@ -6984,6 +6984,154 @@ function createVillageGroundMaterials() {
               polygonOffsetUnits: -2,
               side: THREE.DoubleSide,
             }),
+            ...(() => {
+              // 6. Weathered rural Pyrenean asphalt access road (villageAsphaltRoad)
+              // u in [0..1] across width, v repeats lengthwise (wrapped seamlessly in Y)
+              const asRng = mulberry32(190421);
+              const asSz = 512;
+              const asC = makeCanvas(asSz, asSz);
+              const asB = makeCanvas(asSz, asSz);
+              const asCtx = asC.getContext('2d');
+              const asBCtx = asB.getContext('2d');
+
+              // Aged charcoal-slate tarmac base
+              asCtx.fillStyle = '#53565a';
+              asCtx.fillRect(0, 0, asSz, asSz);
+              asBCtx.fillStyle = '#808080';
+              asBCtx.fillRect(0, 0, asSz, asSz);
+
+              // ~320 broad subtle weathered tonal clouds
+              const asClouds = ['#4a4d52', '#5e6166', '#45484c', '#66696d'];
+              for (let i = 0; i < 320; i++) {
+                const cx = asRng() * asSz;
+                const cy = asRng() * asSz;
+                const r = 16 + asRng() * 44;
+                asCtx.fillStyle = asClouds[Math.floor(asRng() * asClouds.length)];
+                asCtx.globalAlpha = 0.22 + asRng() * 0.10;
+                for (const oy of [0, -asSz, asSz]) {
+                  if (cy + oy + r < 0 || cy + oy - r > asSz) continue;
+                  asCtx.beginPath();
+                  asCtx.arc(cx, cy + oy, r, 0, Math.PI * 2);
+                  asCtx.fill();
+                }
+              }
+              asCtx.globalAlpha = 1.0;
+
+              // Two subtle darker/smoother tire-wear tracks (rodadas) around u=0.30 & u=0.70
+              for (const uCenter of [0.30, 0.70]) {
+                const grad = asCtx.createLinearGradient((uCenter - 0.11) * asSz, 0, (uCenter + 0.11) * asSz, 0);
+                grad.addColorStop(0.0, 'rgba(38,40,44,0)');
+                grad.addColorStop(0.5, 'rgba(38,40,44,0.22)');
+                grad.addColorStop(1.0, 'rgba(38,40,44,0)');
+                asCtx.fillStyle = grad;
+                asCtx.fillRect((uCenter - 0.11) * asSz, 0, 0.22 * asSz, asSz);
+
+                const bGrad = asBCtx.createLinearGradient((uCenter - 0.10) * asSz, 0, (uCenter + 0.10) * asSz, 0);
+                bGrad.addColorStop(0.0, 'rgba(110,110,110,0)');
+                bGrad.addColorStop(0.5, 'rgba(92,92,92,0.35)');
+                bGrad.addColorStop(1.0, 'rgba(110,110,110,0)');
+                asBCtx.fillStyle = bGrad;
+                asBCtx.fillRect((uCenter - 0.10) * asSz, 0, 0.20 * asSz, asSz);
+              }
+
+              // ~12 fine weathered hairline tar-crack streaks
+              asCtx.strokeStyle = 'rgba(28,30,33,0.45)';
+              asCtx.lineWidth = 1.2;
+              for (let i = 0; i < 12; i++) {
+                let x = (0.14 + asRng() * 0.72) * asSz;
+                let y = asRng() * asSz;
+                const segs = 5 + Math.floor(asRng() * 6);
+                const pts = [[x, y]];
+                for (let k = 0; k < segs; k++) {
+                  x += (asRng() - 0.5) * 26;
+                  y += (asRng() - 0.25) * 34;
+                  pts.push([x, y]);
+                }
+                for (const oy of [0, -asSz, asSz]) {
+                  asCtx.beginPath();
+                  pts.forEach(([px, py], idx) => {
+                    if (idx === 0) asCtx.moveTo(px, py + oy);
+                    else asCtx.lineTo(px, py + oy);
+                  });
+                  asCtx.stroke();
+                }
+              }
+
+              // ~6500 fine mineral aggregate chips (pale grey & dark basalt) + granular bump
+              for (let i = 0; i < 6500; i++) {
+                const sx = (0.06 + asRng() * 0.88) * asSz;
+                const sy = asRng() * asSz;
+                const chip = asRng() > 0.45;
+                asCtx.fillStyle = chip ? 'rgba(159,162,166,0.28)' : 'rgba(43,45,48,0.34)';
+                const cw = 1.1 + asRng() * 1.4;
+                asCtx.fillRect(sx, sy, cw, cw);
+                const bv = chip ? 148 + Math.floor(asRng() * 48) : 82 + Math.floor(asRng() * 42);
+                asBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                asBCtx.fillRect(sx, sy, cw, cw);
+              }
+
+              // Feathered dusty gravel/earth shoulders (u in [0..0.09] and [0.91..1.0], organic transition 0.07..0.12 / 0.88..0.93)
+              for (const isLeft of [true, false]) {
+                const x0 = isLeft ? 0 : asSz * 0.88;
+                const x1 = isLeft ? asSz * 0.12 : asSz;
+                const sGrad = asCtx.createLinearGradient(x0, 0, x1, 0);
+                if (isLeft) {
+                  sGrad.addColorStop(0.0, 'rgba(143,135,120,0.98)');
+                  sGrad.addColorStop(0.55, 'rgba(125,118,105,0.88)');
+                  sGrad.addColorStop(0.82, 'rgba(136,128,114,0.32)');
+                  sGrad.addColorStop(1.0, 'rgba(136,128,114,0.0)');
+                } else {
+                  sGrad.addColorStop(0.0, 'rgba(136,128,114,0.0)');
+                  sGrad.addColorStop(0.18, 'rgba(136,128,114,0.32)');
+                  sGrad.addColorStop(0.45, 'rgba(125,118,105,0.88)');
+                  sGrad.addColorStop(1.0, 'rgba(143,135,120,0.98)');
+                }
+                asCtx.fillStyle = sGrad;
+                asCtx.fillRect(x0, 0, x1 - x0, asSz);
+              }
+
+              const shCols = ['#8f8778', '#7d7669', '#a09788'];
+              for (let i = 0; i < 620; i++) {
+                const leftSide = i % 2 === 0;
+                const t = Math.pow(asRng(), 1.35) * 0.115;
+                const wave = 0.012 * Math.sin((i / 620) * Math.PI * 12);
+                const u = Math.max(0, Math.min(1, leftSide ? t + wave : 1.0 - t - wave));
+                const gx = u * asSz;
+                const gy = asRng() * asSz;
+                const gr = 2.0 + asRng() * 5.2;
+                asCtx.fillStyle = shCols[Math.floor(asRng() * shCols.length)];
+                asCtx.globalAlpha = 0.72;
+                const bv = 132 + Math.floor(asRng() * 68);
+                for (const oy of [0, -asSz, asSz]) {
+                  if (gy + oy + gr < 0 || gy + oy - gr > asSz) continue;
+                  asCtx.beginPath();
+                  asCtx.arc(gx, gy + oy, gr, 0, Math.PI * 2);
+                  asCtx.fill();
+                  asBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                  asBCtx.beginPath();
+                  asBCtx.arc(gx, gy + oy, gr * 0.85, 0, Math.PI * 2);
+                  asBCtx.fill();
+                }
+              }
+              asCtx.globalAlpha = 1.0;
+
+              const asphaltMap = configureRepeat(new THREE.CanvasTexture(asC), true);
+              const asphaltBump = configureRepeat(new THREE.CanvasTexture(asB), false);
+
+              return {
+                villageAsphaltRoad: new THREE.MeshStandardMaterial({
+                  map: asphaltMap,
+                  bumpMap: asphaltBump,
+                  bumpScale: 0.06,
+                  roughness: 0.88,
+                  metalness: 0.02,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -2,
+                  polygonOffsetUnits: -2,
+                  side: THREE.DoubleSide,
+                }),
+              };
+            })(),
           };
         })(),
       };

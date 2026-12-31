@@ -55,14 +55,14 @@ const FIELD_WALL_POLYLINES = [
   // W_FNW3b: Diagonal furrow along SE edge of upper-center tan field
   [[-132, -334], [-114, -356], [-98, -376]],
   // W_FNW4: Dividing furrows West of northern farm track
-  [[-374, -242], [-346, -256], [-312, -262]],
+  [[-374, -242], [-346, -256], [-317.8, -261.0]],
   [[-346, -214], [-322, -196], [-296, -218]],
   // W_W1: Tree-lined N-S wall between West green pasture and Central big tan field
-  [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48]],
+  [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48], [-142.0, -40.1]],
   // W_W2: North wall of big central tan field
   [[-118, -124], [-96, -122], [-78, -118], [-64, -114]],
   // W_W3: N-S wall dividing big central tan field from East tan fields
-  [[-74, -117], [-72, -96], [-69, -81], [-61, -76], [-66, -54], [-74, -36], [-84, -22], [-92, -13]],
+  [[-74, -117], [-72, -96], [-69, -81], [-61, -76], [-66, -54], [-74, -36], [-84, -22], [-89.5, -8.0]],
   // W_W4: E-W dividing wall connecting cleanly into existing FIELD-DIV-WALL at [-8, -66]
   [[-69, -81], [-44, -76], [-22, -71], [-8, -66]],
   // W_W4b: West boundary wall of C-27 lower orchard down to W_W4
@@ -71,18 +71,18 @@ const FIELD_WALL_POLYLINES = [
   [[-70, -46], [-50, -44], [-30, -42], [-16, -42]],
   // W_W5b: Upper boundary of terraced green huertos North of entry road
   [[-86, -18], [-66, -21], [-46, -22], [-28, -22]],
-  // W_W5c: Dividing wall between left & right terraced huertos (stops clear of entry road)
-  [[-52, -22], [-56, -1]],
-  // W_W6a: Roadside stone wall along NE edge of rural access road (with 2 natural 5m farm openings)
-  [[-222, -122], [-202, -90], [-182, -70]],
-  [[-175, -64], [-142, -44]],
-  [[-134, -39], [-96, -15]],
+  // W_W5c: Dividing wall between left & right terraced huertos (meets ENT-WALL North corner)
+  [[-52, -22], [-45.8, -13.0]],
+  // W_W6a: Roadside stone wall along NE shoulder of asphalt access road (with 2 natural farm openings)
+  [[-218.1, -124.3], [-206.7, -106.4], [-196.0, -88.4], [-185.8, -74.1]],
+  [[-181.1, -68.6], [-169.1, -58.2], [-154.6, -48.1], [-142.0, -40.1]],
+  [[-134.3, -35.3], [-119.0, -26.0], [-103.6, -16.7], [-89.5, -8.0]],
   // W_W6b: SW hillside furrow wall separating lower triangular field from green slope
-  [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-148, -38]],
+  [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-150.6, -37.6]],
   // W_W6c: Tree-lined dividing wall between the two green meadows South of entry road
-  [[-148, -32], [-158, -14], [-168, 4]],
+  [[-150.6, -37.6], [-158, -14], [-168, 4]],
   // W_W6d: South border wall of green meadow above C-32
-  [[-124, 34], [-96, 35], [-62, 35]],
+  [[-124, 34], [-96, 35], [-60.2, 35]],
   // W_E1: West stone border wall of East forage pasture
   [[112, -52], [96, -30], [84, -18], [92, 0], [84, 22]],
   // W_E2: NE stone border wall of East forage pasture
@@ -105,12 +105,12 @@ const FIELD_LEAFY_TREES = [
   // West & Near-Village fields
   [-121, -121, 0.96], [-124, -104, 0.76], [-128, -88, 0.74], [-132, -68, 0.86],
   [-136, -50, 1.08], [-77, -117, 0.94], [-64, -77, 0.65], [-74, -40, 0.72],
-  [-80, -25, 1.02], [-93, -15, 0.98], [-105, -24, 0.90], [-82, 4, 1.10],
+  [-80, -25, 1.02], [-93, -15, 0.98], [-105, -24, 0.90], [-83.2, 5.4, 1.10],
   [-30, -32, 1.06], [-22, -41, 0.86], [-148, -32, 1.02], [-156, -16, 0.84],
   [-164, 0, 0.78], [-158, 12, 0.88], [-124, 24, 0.84], [-202, -52, 0.72],
   [-224, -62, 0.76], [-244, -74, 0.86],
   // Far-NW fields around farms
-  [-249, -172, 0.96], [-292, -214, 1.04], [-319, -269, 0.86], [-344, -296, 1.10],
+  [-249, -172, 0.96], [-294.5, -215.5, 1.04], [-319, -269, 0.86], [-344, -296, 1.10],
   // East forage pasture
   [108, -21, 0.68], [132, -32, 0.72], [142, -16, 0.88], [118, 34, 0.90],
   [88, -12, 1.02], [96, -34, 0.74], [146, -42, 1.10], [154, -28, 1.06],
@@ -416,11 +416,81 @@ function samplePolyline(pts, t) {
   return [pts[pts.length - 1][0], pts[pts.length - 1][1]];
 }
 
+const WEST_ASPHALT_ROAD_WAYPOINTS = [
+  [-52.6, 15.20],
+  [-54.8, 15.02],
+  [-61.5, 13.6],
+  [-69.5, 9.5],
+  [-78.5, 3.2],
+  [-89.5, -4.0],
+  [-103.0, -12.4],
+  [-118.5, -21.8],
+  [-134.5, -31.5],
+  [-150.5, -41.5],
+  [-167.5, -52.8],
+  [-182.5, -65.2],
+  [-195.5, -81.5],
+  [-207.0, -100.5],
+  [-218.5, -119.0],
+  [-230.0, -134.5],
+  [-243.0, -151.5],
+  [-257.0, -170.5],
+  [-271.5, -189.5],
+  [-287.5, -211.0],
+  [-302.5, -234.0],
+  [-313.5, -256.0],
+  [-314.0, -276.0],
+  [-304.0, -301.0],
+  [-290.0, -332.0],
+];
+
+function buildRoadCenterlineSegments(wps) {
+  const pts = [];
+  for (let i = 0; i < wps.length - 1; i++) {
+    const p0 = wps[Math.max(0, i - 1)];
+    const p1 = wps[i];
+    const p2 = wps[i + 1];
+    const p3 = wps[Math.min(wps.length - 1, i + 2)];
+    for (const t of [0.0, 0.5]) {
+      const t2 = t * t;
+      const t3 = t2 * t;
+      pts.push([
+        0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+      ]);
+    }
+  }
+  pts.push([wps[wps.length - 1][0], wps[wps.length - 1][1]]);
+  const segs = [];
+  for (let k = 0; k < pts.length - 1; k++) {
+    segs.push([pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]]);
+  }
+  return segs;
+}
+
+function distToRoadSegments(x, z, segs) {
+  let minD2 = Infinity;
+  for (let i = 0; i < segs.length; i++) {
+    const [ax, az, bx, bz] = segs[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
+    if (d2 < minD2) minD2 = d2;
+  }
+  return Math.sqrt(minD2);
+}
+
 /**
  * Terrain-conforming Coons patch with mowing-swath UVs rotated to match the
  * parcel orientation (or a shared explicit angle) and guaranteed +Y normals.
+ * When `roadSegs` is supplied, roadside parcels auto-densify to ~2.2 m cells,
+ * tuck beneath the asphalt ribbon, and lift interior triangles over convex ridges.
  */
-function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 14.0, uvAngle = null) {
+function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 14.0, uvAngle = null, roadSegs = null) {
   const c00 = topPoly[0];
   const c10 = topPoly[topPoly.length - 1];
   const c01 = botPoly[0];
@@ -429,32 +499,79 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
   const cosA = Math.cos(ang);
   const sinA = Math.sin(ang);
 
+  const coonsXZ = (u, v) => {
+    const tu = samplePolyline(topPoly, u);
+    const bu = samplePolyline(botPoly, u);
+    const lv = samplePolyline(leftPoly, v);
+    const rv = samplePolyline(rightPoly, v);
+    return [
+      (1 - v) * tu[0] + v * bu[0] + (1 - u) * lv[0] + u * rv[0] -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]),
+      (1 - v) * tu[1] + v * bu[1] + (1 - u) * lv[1] + u * rv[1] -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]),
+    ];
+  };
+
+  let effNx = nx;
+  let effNz = nz;
+  if (roadSegs) {
+    const spanU = (v) => {
+      let sum = 0;
+      let prev = coonsXZ(0, v);
+      for (let k = 1; k <= 10; k++) {
+        const cur = coonsXZ(k / 10, v);
+        sum += Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+        prev = cur;
+      }
+      return sum;
+    };
+    const spanV = (u) => {
+      let sum = 0;
+      let prev = coonsXZ(u, 0);
+      for (let k = 1; k <= 10; k++) {
+        const cur = coonsXZ(u, k / 10);
+        sum += Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+        prev = cur;
+      }
+      return sum;
+    };
+    const maxU = Math.max(spanU(0), spanU(0.5), spanU(1));
+    const maxV = Math.max(spanV(0), spanV(0.5), spanV(1));
+    effNx = Math.max(nx, Math.min(52, Math.ceil(maxU / 2.2)));
+    effNz = Math.max(nz, Math.min(52, Math.ceil(maxV / 2.2)));
+  }
+
   const verts = [];
   const uvs = [];
   const indices = [];
+  const baseElevs = roadSegs ? [] : null;
+  const roadDists = roadSegs ? [] : null;
 
-  for (let j = 0; j <= nz; j++) {
-    const v = j / nz;
-    const lv = samplePolyline(leftPoly, v);
-    const rv = samplePolyline(rightPoly, v);
-    for (let i = 0; i <= nx; i++) {
-      const u = i / nx;
-      const tu = samplePolyline(topPoly, u);
-      const bu = samplePolyline(botPoly, u);
-      const x =
-        (1 - v) * tu[0] + v * bu[0] + (1 - u) * lv[0] + u * rv[0] -
-        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
-      const z =
-        (1 - v) * tu[1] + v * bu[1] + (1 - u) * lv[1] + u * rv[1] -
-        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
-      verts.push(x, getElevation(x, z) + yOff, z);
+  for (let j = 0; j <= effNz; j++) {
+    const v = j / effNz;
+    for (let i = 0; i <= effNx; i++) {
+      const u = i / effNx;
+      const [x, z] = coonsXZ(u, v);
+      const e = getElevation(x, z);
+      let y = e + yOff;
+      if (roadSegs) {
+        const d = distToRoadSegments(x, z, roadSegs);
+        if (d < 1.95) {
+          y = e - 0.09;
+        } else if (d < 2.55) {
+          y = e - 0.09 + ((d - 1.95) / 0.60) * (0.09 + yOff);
+        }
+        baseElevs.push(e);
+        roadDists.push(d);
+      }
+      verts.push(x, y, z);
       uvs.push((x * cosA + z * sinA) / uvScale, (-x * sinA + z * cosA) / uvScale);
     }
   }
 
-  const stride = nx + 1;
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
+  const stride = effNx + 1;
+  for (let j = 0; j < effNz; j++) {
+    for (let i = 0; i < effNx; i++) {
       const i00 = j * stride + i;
       const i10 = i00 + 1;
       const i01 = i00 + stride;
@@ -468,6 +585,77 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
         indices.push(i00, i01, i11, i00, i11, i10);
       } else {
         indices.push(i00, i11, i01, i00, i10, i11);
+      }
+    }
+  }
+
+  if (roadSegs) {
+    const vertCount = baseElevs.length;
+    const barySamples = [
+      [1 / 3, 1 / 3, 1 / 3],
+      [0.5, 0.5, 0],
+      [0.5, 0, 0.5],
+      [0, 0.5, 0.5],
+    ];
+    for (let pass = 0; pass < 3; pass++) {
+      const lifts = new Float32Array(vertCount);
+      for (let t = 0; t < indices.length; t += 3) {
+        const i0 = indices[t];
+        const i1 = indices[t + 1];
+        const i2 = indices[t + 2];
+        let worstPoke = 0;
+        for (let s = 0; s < barySamples.length; s++) {
+          const [w0, w1, w2] = barySamples[s];
+          const px = w0 * verts[i0 * 3] + w1 * verts[i1 * 3] + w2 * verts[i2 * 3];
+          const py = w0 * verts[i0 * 3 + 1] + w1 * verts[i1 * 3 + 1] + w2 * verts[i2 * 3 + 1];
+          const pz = w0 * verts[i0 * 3 + 2] + w1 * verts[i1 * 3 + 2] + w2 * verts[i2 * 3 + 2];
+          if (distToRoadSegments(px, pz, roadSegs) < 2.62) continue;
+          const poke = (getElevation(px, pz) + 0.034) - py;
+          if (poke > worstPoke) worstPoke = poke;
+        }
+        if (worstPoke > 0) {
+          for (const idx of [i0, i1, i2]) {
+            const d = roadDists[idx];
+            if (d >= 2.75) {
+              const cap = d < 6.5 ? ((d - 2.75) / 3.75) * 0.35 : 0.55;
+              const curOff = verts[idx * 3 + 1] - baseElevs[idx];
+              const allowed = Math.max(0, (cap + yOff) - curOff);
+              const dl = Math.min(worstPoke, allowed);
+              if (dl > lifts[idx]) lifts[idx] = dl;
+            }
+          }
+        }
+      }
+      for (let idx = 0; idx < vertCount; idx++) {
+        if (lifts[idx] > 0) verts[idx * 3 + 1] += lifts[idx];
+      }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const drops = new Float32Array(vertCount);
+      for (let t = 0; t < indices.length; t += 3) {
+        const i0 = indices[t];
+        const i1 = indices[t + 1];
+        const i2 = indices[t + 2];
+        let worstOver = 0;
+        for (let s = 0; s < barySamples.length; s++) {
+          const [w0, w1, w2] = barySamples[s];
+          const px = w0 * verts[i0 * 3] + w1 * verts[i1 * 3] + w2 * verts[i2 * 3];
+          const py = w0 * verts[i0 * 3 + 1] + w1 * verts[i1 * 3 + 1] + w2 * verts[i2 * 3 + 1];
+          const pz = w0 * verts[i0 * 3 + 2] + w1 * verts[i1 * 3 + 2] + w2 * verts[i2 * 3 + 2];
+          if (distToRoadSegments(px, pz, roadSegs) >= 2.65) continue;
+          const over = py - (getElevation(px, pz) + 0.105);
+          if (over > worstOver) worstOver = over;
+        }
+        if (worstOver > 0) {
+          for (const idx of [i0, i1, i2]) {
+            if (roadDists[idx] < 3.6 && worstOver > drops[idx]) {
+              drops[idx] = worstOver;
+            }
+          }
+        }
+      }
+      for (let idx = 0; idx < vertCount; idx++) {
+        if (drops[idx] > 0) verts[idx * 3 + 1] -= drops[idx];
       }
     }
   }
@@ -517,18 +705,18 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-128, -228], [-128, -228]],
   },
   {
-    name: 'P03_WestGreen', shade: 'forageEmeraldClover', nx: 14, nz: 12, uvAngle: -0.35,
+    name: 'P03_WestGreen', shade: 'forageEmeraldClover', nx: 14, nz: 12, uvAngle: -0.35, roadside: true,
     top: [[-196, -172], [-156, -174], [-144, -148], [-132, -136], [-118, -124]],
-    bot: [[-222, -122], [-202, -90], [-178, -67], [-142, -44], [-137, -48]],
-    left: [[-196, -172], [-218, -148], [-222, -122]],
-    right: [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48]],
+    bot: [[-225.5, -127.0], [-211.0, -104.5], [-196.5, -81.5], [-182.5, -63.8], [-164.0, -49.2], [-141.5, -34.6]],
+    left: [[-196, -172], [-218, -148], [-225.5, -127.0]],
+    right: [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48], [-141.5, -34.6]],
   },
   {
-    name: 'P04_BigCentralTan', shade: 'forageSunAgostado', nx: 14, nz: 12,
+    name: 'P04_BigCentralTan', shade: 'forageSunAgostado', nx: 14, nz: 12, roadside: true,
     top: [[-118, -124], [-96, -122], [-74, -117]],
-    bot: [[-137, -48], [-134, -39], [-115, -27], [-92, -13]],
-    left: [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48]],
-    right: [[-74, -117], [-72, -96], [-69, -81], [-61, -76], [-66, -54], [-74, -36], [-84, -22], [-92, -13]],
+    bot: [[-141.5, -34.6], [-126.0, -25.0], [-108.0, -14.2], [-92.0, -4.4]],
+    left: [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48], [-141.5, -34.6]],
+    right: [[-74, -117], [-72, -96], [-69, -81], [-61, -76], [-66, -54], [-74, -36], [-84, -22], [-92.0, -4.4]],
   },
   {
     name: 'P05_UpperEastTan', shade: 'forageYellowingMix', nx: 10, nz: 10,
@@ -552,18 +740,18 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-16, -42], [-22, -32], [-28, -22]],
   },
   {
-    name: 'P08_HuertosLeft', shade: 'forageSoftOlive', nx: 10, nz: 10,
-    top: [[-86, -18], [-66, -21], [-52, -22]],
-    bot: [[-92, -13], [-72, -1], [-56, 7]],
-    left: [[-86, -18], [-92, -13]],
-    right: [[-52, -22], [-56, 7]],
+    name: 'P08_HuertosLeft', shade: 'forageSoftOlive', nx: 12, nz: 10, roadside: true,
+    top: [[-86, -18], [-66, -21], [-52, -22], [-45.8, -13.0]],
+    bot: [[-92.0, -4.4], [-78.0, 4.4], [-68.5, 10.6], [-61.0, 14.0], [-53.2, 12.6]],
+    left: [[-86, -18], [-92.0, -4.4]],
+    right: [[-45.8, -13.0], [-47.8, -6.2], [-49.8, 0.5], [-51.8, 7.2], [-53.2, 12.6]],
   },
   {
-    name: 'P09_HuertosRight', shade: 'forageLushDeep', nx: 10, nz: 10,
+    name: 'P09_HuertosRight', shade: 'forageLushDeep', nx: 10, nz: 8, roadside: true,
     top: [[-52, -22], [-28, -22]],
-    bot: [[-56, 7], [-38, 10], [-24, 5]],
-    left: [[-52, -22], [-56, 7]],
-    right: [[-28, -22], [-24, 5]],
+    bot: [[-45.8, -13.0], [-36.0, -14.5], [-26.5, -15.2]],
+    left: [[-52, -22], [-45.8, -13.0]],
+    right: [[-28, -22], [-26.5, -15.2]],
   },
   {
     name: 'P10_NorthTriangle', shade: 'forageYellowingMix', nx: 10, nz: 10,
@@ -622,39 +810,39 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-232, -226], [-204, -198]],
   },
   {
-    name: 'P17a_WestUpper', shade: 'forageEmeraldClover', nx: 10, nz: 10,
+    name: 'P17a_WestUpper', shade: 'forageEmeraldClover', nx: 10, nz: 10, roadside: true,
     top: [[-376, -296], [-344, -286], [-318, -272]],
-    bot: [[-374, -242], [-346, -256], [-312, -262]],
+    bot: [[-374, -242], [-346, -256], [-315.5, -261.4]],
     left: [[-376, -296], [-374, -242]],
-    right: [[-318, -272], [-312, -262]],
+    right: [[-318, -272], [-315.5, -261.4]],
   },
   {
-    name: 'P17b_WestLower', shade: 'forageSunAgostado', nx: 10, nz: 10,
-    top: [[-374, -242], [-346, -256], [-312, -262]],
+    name: 'P17b_WestLower', shade: 'forageSunAgostado', nx: 10, nz: 10, roadside: true,
+    top: [[-374, -242], [-346, -256], [-315.5, -261.4]],
     bot: [[-346, -214], [-322, -196], [-296, -218]],
     left: [[-374, -242], [-346, -214]],
-    right: [[-312, -262], [-308, -240], [-296, -218]],
+    right: [[-315.5, -261.4], [-308, -240], [-296, -218]],
   },
   {
-    name: 'P18_SWTriangularTan', shade: 'forageSunAgostado', nx: 10, nz: 10,
-    top: [[-252, -104], [-228, -114], [-208, -86], [-182, -62], [-148, -38]],
-    bot: [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-148, -38]],
+    name: 'P18_SWTriangularTan', shade: 'forageSunAgostado', nx: 12, nz: 10, roadside: true,
+    top: [[-252, -104], [-227.5, -126.0], [-208.5, -99.5], [-195.5, -79.5], [-182.5, -63.8], [-166.5, -50.8], [-149.0, -39.5]],
+    bot: [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-149.0, -39.5]],
     left: [[-252, -104], [-260, -88]],
-    right: [[-148, -38], [-148, -38]],
+    right: [[-149.0, -39.5], [-149.0, -39.5]],
   },
   {
-    name: 'P19_SWGreenWest', shade: 'forageFreshSpring', nx: 14, nz: 12,
-    top: [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-148, -32]],
+    name: 'P19_SWGreenWest', shade: 'forageFreshSpring', nx: 14, nz: 12, roadside: true,
+    top: [[-260, -88], [-242, -72], [-212, -55], [-180, -45], [-149.0, -39.5]],
     bot: [[-260, -58], [-232, -38], [-198, -18], [-168, 4]],
     left: [[-260, -88], [-260, -58]],
-    right: [[-148, -32], [-158, -14], [-168, 4]],
+    right: [[-149.0, -39.5], [-158, -14], [-168, 4]],
   },
   {
-    name: 'P20_SWGreenEast', shade: 'forageEmeraldClover', nx: 14, nz: 12,
-    top: [[-148, -32], [-126, -18], [-98, -2], [-78, 12], [-62, 16]],
-    bot: [[-168, 4], [-146, 20], [-124, 34], [-96, 35], [-62, 35]],
-    left: [[-148, -32], [-158, -14], [-168, 4]],
-    right: [[-62, 16], [-62, 35]],
+    name: 'P20_SWGreenEast', shade: 'forageEmeraldClover', nx: 14, nz: 12, roadside: true,
+    top: [[-149.0, -39.5], [-132.0, -29.0], [-112.0, -16.8], [-92.0, -4.4], [-78.0, 4.4], [-68.5, 10.6], [-60.0, 15.2]],
+    bot: [[-168, 4], [-146, 20], [-124, 34], [-96, 35], [-60.2, 35]],
+    left: [[-149.0, -39.5], [-158, -14], [-168, 4]],
+    right: [[-60.0, 15.2], [-60.2, 26.5], [-60.2, 35]],
   },
   {
     name: 'P21_EastPasture', shade: 'forageYellowingMix', nx: 14, nz: 12,
@@ -885,6 +1073,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
   const forageMats = createForageFieldMaterials();
   const forageGroup = new THREE.Group();
   forageGroup.name = 'forage_mosaic_grass';
+  const westRoadSegs = buildRoadCenterlineSegments(WEST_ASPHALT_ROAD_WAYPOINTS);
   for (const p of FORAGE_FIELD_PARCELS) {
     const mat = forageMats[p.shade];
     const patch = buildForageCoonsPatch(
@@ -894,11 +1083,12 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
       p.right,
       p.nx,
       p.nz,
-      0.042,
+      p.roadside ? 0.045 : 0.042,
       getElevation,
       mat,
       14.0,
-      p.uvAngle ?? null
+      p.uvAngle ?? null,
+      p.roadside ? westRoadSegs : null
     );
     patch.name = p.name;
     forageGroup.add(patch);
@@ -954,17 +1144,23 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
           const w = 0.58 + tRng() * 0.37;
           const tx = bx + nx * side * off;
           const tz = bz + nz * side * off;
-          tufts.push({
-            x: tx,
-            y: getElevation(tx, tz) + 0.04 + h * 0.38,
-            z: tz,
-            sx: w,
-            sy: h,
-            ry: tRng() * Math.PI * 2,
-            r: 0.72 + tRng() * 0.38,
-            g: 0.96 + tRng() * 0.20,
-            b: 0.45 + tRng() * 0.23,
-          });
+          const ry = tRng() * Math.PI * 2;
+          const r = 0.72 + tRng() * 0.38;
+          const g = 0.96 + tRng() * 0.20;
+          const b = 0.45 + tRng() * 0.23;
+          if (distToRoadSegments(tx, tz, westRoadSegs) >= 2.85) {
+            tufts.push({
+              x: tx,
+              y: getElevation(tx, tz) + 0.04 + h * 0.38,
+              z: tz,
+              sx: w,
+              sy: h,
+              ry,
+              r,
+              g,
+              b,
+            });
+          }
         }
       }
     }
@@ -979,17 +1175,23 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
         const tz = fz + Math.sin(ang) * rad;
         const h = 0.26 + tRng() * 0.20;
         const w = 0.58 + tRng() * 0.37;
-        tufts.push({
-          x: tx,
-          y: getElevation(tx, tz) + 0.04 + h * 0.38,
-          z: tz,
-          sx: w,
-          sy: h,
-          ry: tRng() * Math.PI * 2,
-          r: 0.72 + tRng() * 0.38,
-          g: 0.96 + tRng() * 0.20,
-          b: 0.45 + tRng() * 0.23,
-        });
+        const ry = tRng() * Math.PI * 2;
+        const r = 0.72 + tRng() * 0.38;
+        const g = 0.96 + tRng() * 0.20;
+        const b = 0.45 + tRng() * 0.23;
+        if (distToRoadSegments(tx, tz, westRoadSegs) >= 2.85) {
+          tufts.push({
+            x: tx,
+            y: getElevation(tx, tz) + 0.04 + h * 0.38,
+            z: tz,
+            sx: w,
+            sy: h,
+            ry,
+            r,
+            g,
+            b,
+          });
+        }
       }
     }
 
