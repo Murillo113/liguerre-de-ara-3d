@@ -184,6 +184,7 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.castShadow = false;
+  mesh.userData.isWalkableGround = true;
   return mesh;
 }
 
@@ -253,6 +254,7 @@ function buildCoonsTerrainSheet(topPoly, botPoly, leftPoly, rightPoly, nx, nz, y
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.castShadow = false;
+  mesh.userData.isWalkableGround = true;
   return mesh;
 }
 

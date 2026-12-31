@@ -703,6 +703,7 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.castShadow = false;
+  mesh.userData.isWalkableGround = true;
   return mesh;
 }
 

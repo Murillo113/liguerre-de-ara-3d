@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const EYE_HEIGHT = 1.68;
-const THIRD_PIVOT_HEIGHT = 1.50;
-const THIRD_DEFAULT_DIST = 4.4;
+const THIRD_PIVOT_HEIGHT = 1.20;
+const THIRD_DEFAULT_DIST = 4.7;
 const THIRD_MIN_DIST = 2.2;
 const THIRD_MAX_DIST = 9.5;
 const THIRD_DEFAULT_PITCH = -0.20;
@@ -31,7 +31,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
 
   const startX = spawn.x;
   const startZ = spawn.z;
-  const startGroundY = getElevation(startX, startZ);
+  const startGroundY = getElevation(startX, startZ, null, true);
 
   const state = {
     mode: 'third',
@@ -127,7 +127,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     const look = computeLookDir(yaw, pitch);
     const cx = px - look.x * safeDist;
     const cz = pz - look.z * safeDist;
-    const cy = Math.max(pivotY - look.y * safeDist, getElevation(cx, cz, null) + 0.35);
+    const cy = Math.max(pivotY - look.y * safeDist, getElevation(cx, cz, null) + 0.48);
     outObj.pos.set(cx, cy, cz);
     outObj.safeDist = safeDist;
     return outObj;
@@ -178,7 +178,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     const cx = isDrone ? state.groundPos.x : state.pos.x;
     const cz = isDrone ? state.groundPos.z : state.pos.z;
     const refY = isDrone ? null : state.currentGroundY;
-    const groundY = isDrone ? getElevation(cx, cz, null) : state.currentGroundY;
+    const groundY = isDrone ? getElevation(cx, cz, null, true) : state.currentGroundY;
     computeTerrainNormal(cx, cz, terrainNormal, refY);
     character.setPose(cx, groundY, cz, state.charYaw, terrainNormal);
     character.update(dt, {
@@ -245,7 +245,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
       const clampedX = Math.max(-440, Math.min(440, state.pos.x));
       const clampedZ = Math.max(minGroundZ(clampedX), Math.min(440, state.pos.z));
       const safe = findNearestFreePoint(clampedX, clampedZ, 0.9);
-      const groundY = getElevation(safe.x, safe.z, null);
+      const groundY = getElevation(safe.x, safe.z, null, true);
       state.currentGroundY = groundY;
       const targetPitch = mode === 'third' ? THIRD_DEFAULT_PITCH : -0.02;
       state.groundPos.x = safe.x;
@@ -315,7 +315,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
     const clampedZ = Math.max(minGroundZ(clampedX), Math.min(460, z));
     const safe =
       state.mode === 'drone' ? { x: clampedX, z: clampedZ } : findNearestFreePoint(clampedX, clampedZ, 0.85);
-    const groundY = getElevation(safe.x, safe.z, null);
+    const groundY = getElevation(safe.x, safe.z, null, true);
     if (state.mode !== 'drone') {
       state.currentGroundY = groundY;
     }
@@ -610,7 +610,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
         const midY = getElevation((prevX + state.pos.x) * 0.5, (prevZ + state.pos.z) * 0.5, refY);
         if (midY > refY) refY = midY;
       }
-      const groundY = getElevation(state.pos.x, state.pos.z, refY);
+      const groundY = getElevation(state.pos.x, state.pos.z, refY, true);
       state.currentGroundY = groundY;
       state.landImpact = Math.max(0, state.landImpact - safeDt * 5.2);
 
@@ -680,7 +680,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
         const look = computeLookDir(state.yaw, state.pitch);
         const camX = state.pos.x - look.x * state.currentCamDist;
         const camZ = state.pos.z - look.z * state.currentCamDist;
-        const camY = Math.max(pivotY - look.y * state.currentCamDist, getElevation(camX, camZ, null) + 0.35);
+        const camY = Math.max(pivotY - look.y * state.currentCamDist, getElevation(camX, camZ, null) + 0.48);
         camera.position.set(camX, camY, camZ);
       } else {
         // First-person mode: smoothly pull camera forward to eye height
@@ -692,7 +692,7 @@ export function createExplorerController(camera, canvas, getElevation, isBlocked
           const look = computeLookDir(state.yaw, state.pitch);
           const camX = state.pos.x - look.x * state.currentCamDist;
           const camZ = state.pos.z - look.z * state.currentCamDist;
-          const camY = Math.max(pivotY - look.y * state.currentCamDist, getElevation(camX, camZ, null) + 0.35);
+          const camY = Math.max(pivotY - look.y * state.currentCamDist, getElevation(camX, camZ, null) + 0.48);
           camera.position.set(camX, camY, camZ);
         } else {
           state.currentCamDist = 0;

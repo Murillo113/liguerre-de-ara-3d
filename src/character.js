@@ -51,14 +51,14 @@ export function createPyreneanHiker() {
 
   // Ground contact shadow aligned independently to terrain normal
   const shadowHolder = new THREE.Group();
-  shadowHolder.position.set(0, 0.04, 0);
+  shadowHolder.position.set(0, 0.012, 0);
   const shadowMat = new THREE.MeshBasicMaterial({
     map: createSoftShadowTexture(),
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
   const shadowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), shadowMat);
   shadowDisc.rotation.x = -Math.PI / 2;
@@ -88,9 +88,9 @@ export function createPyreneanHiker() {
   const strapMat = new THREE.MeshStandardMaterial({ color: 0xd19852, roughness: 0.78 });
   const matRollMat = new THREE.MeshStandardMaterial({ color: 0x879997, roughness: 0.9 });
   const canteenMat = new THREE.MeshStandardMaterial({ color: 0x4e83a8, roughness: 0.35, metalness: 0.45 });
-  const bootUpperMat = new THREE.MeshStandardMaterial({ color: 0x63422b, roughness: 0.82 });
-  const bootCuffMat = new THREE.MeshStandardMaterial({ color: 0x996d47, roughness: 0.84 });
-  const bootSoleMat = new THREE.MeshStandardMaterial({ color: 0x1f1d1b, roughness: 0.96 });
+  const bootUpperMat = new THREE.MeshStandardMaterial({ color: 0x7a5032, roughness: 0.82 });
+  const bootCuffMat = new THREE.MeshStandardMaterial({ color: 0xb07e52, roughness: 0.84 });
+  const bootSoleMat = new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.96 });
 
   // Pelvis root (y = 0.89 m)
   const PELVIS_BASE_Y = 0.89;
@@ -437,7 +437,7 @@ export function createPyreneanHiker() {
   const tmpNormal = new THREE.Vector3(0, 1, 0);
 
   function setPose(x, groundY, z, charYaw, terrainNormal) {
-    group.position.set(x, groundY, z);
+    group.position.set(x, groundY + 0.014, z);
     bodyGroup.rotation.y = charYaw;
     if (terrainNormal) {
       tmpNormal.copy(terrainNormal).normalize();

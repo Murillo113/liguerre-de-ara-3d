@@ -149,6 +149,92 @@ export async function createTerrain(scene, materials) {
   const blendStart = Math.min(innerHalfX, innerHalfZ) - 35;
   const blendEnd = Math.min(innerHalfX, innerHalfZ);
 
+  // Pre-sampled Catmull-Rom spine of Road 1C (Plaza Norte -> C-26 -> crucero -> Iglesia -> C-34/C-35 -> ramp entry)
+  const road1CCtrl = [
+    [49.5, -54.0, 4.2],
+    [54.0, -60.5, 4.2],
+    [54.0, -66.0, 3.8],
+    [49.0, -71.5, 3.5],
+    [44.0, -77.0, 3.2],
+    [38.5, -82.8, 3.1],
+    [33.5, -88.2, 3.0],
+    [29.2, -94.5, 2.9],
+    [25.5, -101.5, 2.9],
+    [22.5, -108.0, 3.2],
+    [22.0, -114.5, 2.5],
+    [22.2, -121.0, 2.2],
+    [24.4, -128.0, 2.1],
+    [24.6, -135.0, 2.0],
+    [23.2, -142.0, 2.0],
+    [22.2, -148.5, 1.8],
+    [22.4, -151.2, 1.75],
+  ];
+  const catmull1D = (p0, p1, p2, p3, t) => {
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (
+      0.5 *
+      (2 * p1 +
+        (-p0 + p2) * t +
+        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+        (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+    );
+  };
+  const road1CSpine = [];
+  {
+    let sAcc = 0;
+    for (let i = 1; i <= 14; i++) {
+      const p0 = road1CCtrl[i - 1];
+      const p1 = road1CCtrl[i];
+      const p2 = road1CCtrl[i + 1];
+      const p3 = road1CCtrl[i + 2];
+      for (let k = 0; k < 4; k++) {
+        const t = k / 4;
+        const sx = catmull1D(p0[0], p1[0], p2[0], p3[0], t);
+        const sz = catmull1D(p0[1], p1[1], p2[1], p3[1], t);
+        const shw = catmull1D(p0[2], p1[2], p2[2], p3[2], t);
+        if (road1CSpine.length > 0) {
+          const prev = road1CSpine[road1CSpine.length - 1];
+          sAcc += Math.hypot(sx - prev.x, sz - prev.z);
+        }
+        road1CSpine.push({ x: sx, z: sz, hw: shw, s: sAcc });
+      }
+    }
+    const prev = road1CSpine[road1CSpine.length - 1];
+    sAcc += Math.hypot(22.2 - prev.x, -148.5 - prev.z);
+    road1CSpine.push({ x: 22.2, z: -148.5, hw: 1.8, s: sAcc });
+  }
+
+  function projectRoad1C(x, z) {
+    let bestD2 = Infinity;
+    let bestHw = 0;
+    let bestS = 0;
+    for (let i = 0; i < road1CSpine.length - 1; i++) {
+      const a = road1CSpine[i];
+      const b = road1CSpine[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)) : 0;
+      const px = a.x + t * dx;
+      const pz = a.z + t * dz;
+      const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestHw = a.hw + (b.hw - a.hw) * t;
+        bestS = a.s + (b.s - a.s) * t;
+      }
+    }
+    return { d: Math.sqrt(bestD2), hw: bestHw, s: bestS };
+  }
+
+  function smoothRoad1CY(s) {
+    const yA = 6.24 - 0.0505 * s;
+    const yB = 3.26 - 0.1033 * (s - 58.8);
+    const b = smoothstep(42.0, 74.0, s);
+    return yA * (1.0 - b) + yB * b + 0.25 * (1.0 - smoothstep(0.0, 18.0, s));
+  }
+
   function getElevation(x, z) {
     const d = Math.max(Math.abs(x), Math.abs(z));
     let rawY;
@@ -187,6 +273,36 @@ export async function createTerrain(scene, materials) {
     if (c32Dist < 4.5) {
       const w = 1.0 - smoothstep(0.0, 4.5, c32Dist);
       return rawY + (22.72 - rawY) * w;
+    }
+
+    // Smooth cross-level grading along Road 1C (Plaza Norte -> C-26 -> crucero -> Iglesia -> C-34/C-35 -> ramp entry)
+    if (x >= 14.0 && x <= 62.0 && z >= -152.0 && z <= -57.0) {
+      const p1c = projectRoad1C(x, z);
+      const core = p1c.hw + 0.72;
+      const feather = 2.6;
+      if (p1c.d < core + feather) {
+        let w = 1.0 - smoothstep(core, core + feather, p1c.d);
+        if (p1c.s < 5.0) {
+          w *= smoothstep(0.0, 5.0, p1c.s);
+        }
+        // Protect Casa C-26 house & sunken front yard behind wallFrontLeft
+        if (x > 49.0 && z > -80.0 && z < -67.0) {
+          const u26 = (x - 50.66) * 0.8446 + (z - -75.1) * 0.5354;
+          const v26 = (x - 50.66) * 0.5354 + (z - -75.1) * -0.8446;
+          if (u26 > -0.6 && v26 > 0.1) {
+            w *= 1.0 - smoothstep(0.1, 1.8, v26);
+          }
+        }
+        // Protect Casa C-45's elevated South lawn
+        if (x > 26.0 && z < -140.0) {
+          const u45 = (x - 29.01) * 0.838275 + (z - -147.70) * 0.545248;
+          const v45 = (x - 29.01) * -0.545248 + (z - -147.70) * 0.838275;
+          if (u45 >= -1.8 && u45 <= 17.5 && v45 > -1.5) {
+            w *= 1.0 - smoothstep(-1.5, -0.2, v45);
+          }
+        }
+        rawY = rawY + (smoothRoad1CY(p1c.s) - rawY) * w;
+      }
     }
 
     // Smooth driveable car ramp along northern descent 1C (bend -> alley between C-44 & C-45 -> flat -4.85m turning apron -> northern track)
@@ -277,6 +393,14 @@ export async function createTerrain(scene, materials) {
     // so coarse triangles sloping down from C-45's South lawn ridge never poke through the ramp.
     if (vx >= 21.5 && vx <= 39.0 && vz >= -155.0 && vz <= -151.0) {
       vy -= 0.90;
+    } else if (vx >= 14.0 && vx <= 62.0 && vz >= -151.0 && vz <= -59.0) {
+      const p1c = projectRoad1C(vx, vz);
+      // Only depress terrain vertices strictly underneath the opaque cobblestone road & its immediate wall footings
+      // (extra 0.20m on the uphill West side behind wallStreetLeft where P23/cemetery grass sheets cover the ground)
+      const margin = p1c.s >= 8.0 && p1c.s <= 48.0 ? 0.65 : 0.45;
+      if (p1c.s >= 1.5 && p1c.d <= p1c.hw + margin) {
+        vy -= 0.55;
+      }
     }
     iPos.setY(i, vy);
   }

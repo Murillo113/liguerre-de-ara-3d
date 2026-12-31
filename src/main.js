@@ -373,6 +373,68 @@ async function init() {
     ui.setModeActive(explorer.state.mode);
   }
 
+  // Collect tagged walkable ground meshes (streets, asphalt, plazas, forage fields) with XZ bounds for exact foot snapping
+  const walkableGroundEntries = [];
+  const tmpWalkBox = new THREE.Box3();
+  scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.userData || !obj.userData.isWalkableGround || !obj.geometry) return;
+    obj.updateWorldMatrix(true, false);
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    if (!obj.geometry.boundingBox) return;
+    tmpWalkBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+    walkableGroundEntries.push({
+      mesh: obj,
+      minX: tmpWalkBox.min.x - 0.1,
+      maxX: tmpWalkBox.max.x + 0.1,
+      minZ: tmpWalkBox.min.z - 0.1,
+      maxZ: tmpWalkBox.max.z + 0.1,
+    });
+  });
+
+  const walkRaycaster = new THREE.Raycaster();
+  const walkRayOrigin = new THREE.Vector3();
+  const walkRayDir = new THREE.Vector3(0, -1, 0);
+  let lastWalkRx = NaN;
+  let lastWalkRz = NaN;
+  let lastWalkResult = 0;
+
+  function getWalkableElevation(px, pz, refGroundY = null, exactGround = false) {
+    const surfaceY = buildingsApi.getSurfaceElevation(px, pz, refGroundY);
+    if (!exactGround || walkableGroundEntries.length === 0) return surfaceY;
+    const terrainY = terrain.getElevation(px, pz);
+    if (surfaceY > terrainY + 0.32) return surfaceY;
+    if (Math.abs(px - lastWalkRx) < 0.008 && Math.abs(pz - lastWalkRz) < 0.008) {
+      return Math.max(surfaceY, lastWalkResult);
+    }
+    const candidates = [];
+    for (let i = 0; i < walkableGroundEntries.length; i++) {
+      const e = walkableGroundEntries[i];
+      if (px >= e.minX && px <= e.maxX && pz >= e.minZ && pz <= e.maxZ) {
+        candidates.push(e.mesh);
+      }
+    }
+    let bestHitY = -Infinity;
+    if (candidates.length > 0) {
+      walkRayOrigin.set(px, terrainY + 1.2, pz);
+      walkRaycaster.set(walkRayOrigin, walkRayDir);
+      walkRaycaster.near = 0;
+      walkRaycaster.far = 2.4;
+      const hits = walkRaycaster.intersectObjects(candidates, false);
+      const minValid = terrainY - 0.35;
+      const maxValid = terrainY + 0.65;
+      for (let i = 0; i < hits.length; i++) {
+        const hy = hits[i].point.y;
+        if (hy >= minValid && hy <= maxValid && hy > bestHitY) {
+          bestHitY = hy;
+        }
+      }
+    }
+    lastWalkRx = px;
+    lastWalkRz = pz;
+    lastWalkResult = bestHitY > -Infinity ? bestHitY : terrainY;
+    return Math.max(surfaceY, lastWalkResult);
+  }
+
   // Stylized Pyrenean hiker character for third-person & drone views
   const hiker = createPyreneanHiker();
   scene.add(hiker.group);
@@ -381,7 +443,7 @@ async function init() {
   explorer = createExplorerController(
     camera,
     canvas,
-    buildingsApi.getSurfaceElevation,
+    getWalkableElevation,
     buildingsApi.isBlocked,
     villageData.spawn,
     onCanvasTap,
