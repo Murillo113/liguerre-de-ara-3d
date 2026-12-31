@@ -2206,24 +2206,77 @@ export function buildVillageStreetsAndEntrancePlot(
   );
 
   // =========================================================================
-  // 5. CAMINO SAN VICENTE (between C-26 right wall and C-24 North facade)
+  // 5. CAMINO SAN VICENTE (between C-26 right wall and C-24 North facade -> far field)
   // =========================================================================
+  const mergeNonIndexedSimple = (geos, includeUv = false) => {
+    const converted = geos.map((g) => {
+      const ng = g.index ? g.toNonIndexed() : g.clone();
+      if (!ng.attributes.normal) ng.computeVertexNormals();
+      return ng;
+    });
+    let totalVerts = 0;
+    for (const ng of converted) totalVerts += ng.attributes.position.count;
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const uvs = includeUv ? new Float32Array(totalVerts * 2) : null;
+    let offset3 = 0;
+    let offset2 = 0;
+    for (const ng of converted) {
+      const pos = ng.attributes.position.array;
+      const norm = ng.attributes.normal.array;
+      positions.set(pos, offset3);
+      normals.set(norm, offset3);
+      offset3 += pos.length;
+      if (includeUv && ng.attributes.uv) {
+        const uv = ng.attributes.uv.array;
+        uvs.set(uv, offset2);
+        offset2 += uv.length;
+      }
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    if (includeUv && uvs) {
+      out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    }
+    return out;
+  };
+
   const caminoSanVicente = [
+    // Entrance between C-26 wallRight & C-24 North facade (flush to walls)
     [59.8, -65.5, 2.5, 3.0],
     [63.8, -65.8, 2.3, 2.2],
     [68.0, -65.5, 2.4, 2.4],
     [72.5, -65.1, 3.1, 3.1],
-    [77.0, -65.3, 2.7, 2.7],
-    [81.5, -64.8, 2.2, 2.2],
-    [86.5, -63.8, 2.1, 2.1],
-    [91.8, -62.7, 2.0, 2.0],
+    // Funneling ~30% narrower right past C-26 & C-24 into the walled country lane
+    [76.8, -65.0, 2.15, 2.15],
+    [81.5, -64.5, 1.50, 1.50],
+    [86.5, -63.6, 1.45, 1.45],
+    [91.8, -62.5, 1.45, 1.45],
+    // Extended lane along blue route past P21_EastPasture NW corner & along the tan + green fields
+    [102.0, -60.2, 1.45, 1.45],
+    [113.0, -58.5, 1.45, 1.45],
+    [124.0, -59.2, 1.45, 1.45],
+    [134.0, -61.8, 1.45, 1.45],
+    [146.0, -68.2, 1.45, 1.45],
+    [158.0, -74.5, 1.45, 1.45],
+    [170.0, -80.2, 1.45, 1.45],
+    [182.0, -85.4, 1.45, 1.45],
+    [187.5, -86.2, 1.45, 1.45],
+    [198.0, -80.2, 1.45, 1.45],
+    [211.0, -74.2, 1.45, 1.45],
+    [224.0, -73.0, 1.45, 1.45],
+    [237.0, -71.0, 1.45, 1.45],
+    [248.0, -67.2, 1.45, 1.45],
+    [256.0, -62.5, 1.40, 1.40],
+    [262.5, -58.2, 1.15, 1.15],
   ];
   group.add(
     buildStoneStreetRibbon(caminoSanVicente, getElevation, materials.sanVicenteRoad, {
       spacing: 1.0,
       crossSegs: 8,
-      yOffset: 0.058,
-      edgeDrop: 0.028,
+      yOffsetFn: (segArc) => (segArc < 14 ? 0.062 + (segArc / 14) * 0.036 : 0.098),
+      edgeDrop: 0.026,
       vTile: 4.0,
     })
   );
@@ -2246,30 +2299,75 @@ export function buildVillageStreetsAndEntrancePlot(
     side: THREE.DoubleSide,
   });
 
-  const svWallNorth = [
-    [74.3, -68.45],
-    [77.2, -68.0],
-    [81.5, -67.0],
-    [86.5, -65.9],
-    [91.5, -64.8],
-  ];
-  const svWallSouth = [
-    [71.95, -61.92],
-    [74.5, -62.4],
-    [77.5, -62.8],
-    [81.5, -62.5],
-    [86.5, -61.6],
-    [91.8, -60.6],
-  ];
-  addDryStoneWall(group, svWallNorth, 1.05, 0.72, 0.46, 1.6, svWallMat, svCopingMat, getElevation, collisionPolys, 'CAMINO-SV-N');
-  addDryStoneWall(group, svWallSouth, 1.02, 0.72, 0.46, 1.6, svWallMat, svCopingMat, getElevation, collisionPolys, 'CAMINO-SV-S');
+  const svSamples = sampleCatmullRom(caminoSanVicente, 1.0);
+  const svTotalArc = svSamples[svSamples.length - 1].arcLen;
+  const svWallEndArc = svTotalArc - 4.5;
 
-  // 3D wild grass tufts hugging both walls (non-blocking)
-  const addWallEdgeGrass = (parent, pts, sideSign, elevFn, grassMat, seedBase, lushStart = false) => {
+  const svWallNorth = [[74.3, -68.45]];
+  const svWallSouth = [[71.95, -61.92], [74.6, -62.45]];
+  {
+    let nextArc = 18.0;
+    const stepArc = 3.5;
+    for (let j = 0; j < svSamples.length; j++) {
+      const { vals: cur, arcLen: arc } = svSamples[j];
+      if (arc > svWallEndArc) continue;
+      if (arc >= nextArc) {
+        const prev = svSamples[Math.max(0, j - 1)].vals;
+        const next = svSamples[Math.min(svSamples.length - 1, j + 1)].vals;
+        const tx = next[0] - prev[0];
+        const tz = next[1] - prev[1];
+        const tl = Math.hypot(tx, tz) || 1;
+        const lx = tz / tl;
+        const lz = -tx / tl;
+        svWallNorth.push([cur[0] + lx * (cur[2] + 0.08), cur[1] + lz * (cur[2] + 0.08)]);
+        svWallSouth.push([cur[0] - lx * (cur[3] + 0.08), cur[1] - lz * (cur[3] + 0.08)]);
+        nextArc = arc + stepArc;
+      }
+    }
+    let jEnd = 0;
+    let bestD = Infinity;
+    for (let j = 0; j < svSamples.length; j++) {
+      const d = Math.abs(svSamples[j].arcLen - svWallEndArc);
+      if (d < bestD) {
+        bestD = d;
+        jEnd = j;
+      }
+    }
+    const endCur = svSamples[jEnd].vals;
+    const endPrev = svSamples[Math.max(0, jEnd - 1)].vals;
+    const endNext = svSamples[Math.min(svSamples.length - 1, jEnd + 1)].vals;
+    const etx = endNext[0] - endPrev[0];
+    const etz = endNext[1] - endPrev[1];
+    const etl = Math.hypot(etx, etz) || 1;
+    const elx = etz / etl;
+    const elz = -etx / etl;
+    const endN = [endCur[0] + elx * (endCur[2] + 0.08), endCur[1] + elz * (endCur[2] + 0.08)];
+    const endS = [endCur[0] - elx * (endCur[3] + 0.08), endCur[1] - elz * (endCur[3] + 0.08)];
+    const lastN = svWallNorth[svWallNorth.length - 1];
+    const lastS = svWallSouth[svWallSouth.length - 1];
+    if (Math.hypot(endN[0] - lastN[0], endN[1] - lastN[1]) > 0.25) svWallNorth.push(endN);
+    if (Math.hypot(endS[0] - lastS[0], endS[1] - lastS[1]) > 0.25) svWallSouth.push(endS);
+  }
+  addDryStoneWall(group, svWallNorth, 1.02, 0.88, 0.46, 1.85, svWallMat, svCopingMat, getElevation, collisionPolys, 'CAMINO-SV-N');
+  addDryStoneWall(group, svWallSouth, 1.00, 0.88, 0.46, 1.85, svWallMat, svCopingMat, getElevation, collisionPolys, 'CAMINO-SV-S');
+
+  // Shared crossed-plane grass tuft geometry (reused across all instanced wall/tree tufts)
+  const svTuftPlaneA = new THREE.PlaneGeometry(1, 1);
+  const svTuftPlaneB = new THREE.PlaneGeometry(1, 1);
+  svTuftPlaneB.rotateY(Math.PI * 0.5);
+  const sharedSvTuftGeo = mergeNonIndexedSimple([svTuftPlaneA, svTuftPlaneB], true);
+
+  // 3D wild grass tufts hugging walls (single InstancedMesh per call, non-blocking)
+  const addWallEdgeGrass = (parent, pts, sideSign, elevFn, grassMat, seedBase, lushStart = false, opts = {}) => {
+    const step = opts.step ?? 1.05;
+    const offMin = opts.offMin ?? 0.30;
+    const offSpan = opts.offSpan ?? 0.16;
+    const scaleMult = opts.scaleMult ?? 1.0;
     const pseudo = (n) => {
       const s = Math.sin(n * 12.9898) * 43758.5453;
       return s - Math.floor(s);
     };
+    const items = [];
     let idx = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const pA = pts[i];
@@ -2281,31 +2379,47 @@ export function buildVillageStreetsAndEntrancePlot(
       // Walking +X (East): (-dz/len, dx/len) points South (+Z)
       const inX = (-dz / segLen) * sideSign;
       const inZ = (dx / segLen) * sideSign;
-      const count = Math.max(2, Math.round(segLen / 1.05));
+      const count = Math.max(2, Math.round(segLen / step));
       for (let k = 0; k < count; k++) {
         const t = (k + 0.35 + pseudo(seedBase + idx) * 0.3) / count;
         const r1 = pseudo(seedBase + idx * 3 + 1);
         const r2 = pseudo(seedBase + idx * 3 + 2);
+        const r3 = pseudo(seedBase + idx * 5 + 3);
         const bx = pA[0] + dx * t;
         const bz = pA[1] + dz * t;
         const extraLush = lushStart && bx >= 61.0 && bx <= 67.5;
-        const off = (extraLush ? 0.42 + r1 * 0.42 : 0.30 + r1 * 0.16);
+        const off = extraLush ? 0.42 + r1 * 0.42 : offMin + r1 * offSpan;
         const wx = bx + inX * off;
         const wz = bz + inZ * off;
-        const w = (extraLush ? 0.72 : 0.55) + r2 * 0.27;
-        const h = (extraLush ? 0.38 : 0.28) + r1 * 0.18;
+        const w = ((extraLush ? 0.72 : 0.55) + r2 * 0.27) * scaleMult;
+        const h = ((extraLush ? 0.38 : 0.28) + r1 * 0.18) * scaleMult;
         const wy = elevFn(wx, wz) + h * 0.45;
-        const rotBase = r2 * Math.PI;
-        for (const rOff of [0, Math.PI * 0.5]) {
-          const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), grassMat);
-          card.position.set(wx, wy, wz);
-          card.rotation.y = rotBase + rOff;
-          card.receiveShadow = true;
-          parent.add(card);
-        }
+        items.push({ wx, wy, wz, w, h, rot: r2 * Math.PI, r3 });
         idx++;
       }
     }
+    if (items.length === 0) return;
+    const inst = new THREE.InstancedMesh(sharedSvTuftGeo, grassMat, items.length);
+    inst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      dummy.position.set(it.wx, it.wy, it.wz);
+      dummy.rotation.set(0, it.rot, 0);
+      dummy.scale.set(it.w, it.h, it.w);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      col.setRGB(
+        0.86 + it.r3 * 0.22,
+        0.96 + ((it.rot / Math.PI) * 0.16),
+        0.72 + it.r3 * 0.23
+      );
+      inst.setColorAt(i, col);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    parent.add(inst);
   };
 
   addWallEdgeGrass(
@@ -2315,7 +2429,8 @@ export function buildVillageStreetsAndEntrancePlot(
     getElevation,
     materials.sanVicenteGrassTuft,
     4100,
-    true
+    true,
+    { step: 1.15 }
   );
   addWallEdgeGrass(
     group,
@@ -2324,8 +2439,250 @@ export function buildVillageStreetsAndEntrancePlot(
     getElevation,
     materials.sanVicenteGrassTuft,
     4700,
-    false
+    false,
+    { step: 1.15 }
   );
+  // Outer grassy fringes where walls meet adjacent fields
+  addWallEdgeGrass(
+    group,
+    svWallNorth,
+    -1,
+    getElevation,
+    materials.sanVicenteGrassTuft,
+    5100,
+    false,
+    { step: 1.9, offMin: 0.34, offSpan: 0.28, scaleMult: 1.15 }
+  );
+  addWallEdgeGrass(
+    group,
+    svWallSouth,
+    1,
+    getElevation,
+    materials.sanVicenteGrassTuft,
+    5500,
+    false,
+    { step: 1.9, offMin: 0.34, offSpan: 0.28, scaleMult: 1.15 }
+  );
+
+  // Broadleaved shade trees planted in the adjacent fields just outside BOTH walls
+  {
+    const svRng = (() => {
+      let a = 812407 >>> 0;
+      return () => {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    })();
+    const nearWEWalls = [
+      [[112, -52], [96, -30]],
+      [[138, -54], [156, -38]],
+    ];
+    const segDist2D = (px, pz, a, b) => {
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / l2)) : 0;
+      return Math.hypot(px - (a[0] + dx * t), pz - (a[1] + dz * t));
+    };
+    const sampleAtArc = (targetArc) => {
+      let best = 0;
+      let bestD = Infinity;
+      for (let j = 0; j < svSamples.length; j++) {
+        const d = Math.abs(svSamples[j].arcLen - targetArc);
+        if (d < bestD) {
+          bestD = d;
+          best = j;
+        }
+      }
+      const cur = svSamples[best].vals;
+      const prev = svSamples[Math.max(0, best - 1)].vals;
+      const next = svSamples[Math.min(svSamples.length - 1, best + 1)].vals;
+      const tx = next[0] - prev[0];
+      const tz = next[1] - prev[1];
+      const tl = Math.hypot(tx, tz) || 1;
+      return { cur, lx: tz / tl, lz: -tx / tl, tx: tx / tl, tz: tz / tl };
+    };
+    const placedTrees = [];
+    const canPlaceTree = (tx, tz) => {
+      for (let j = 0; j < svSamples.length; j++) {
+        const s = svSamples[j].vals;
+        if (Math.hypot(tx - s[0], tz - s[1]) < 2.85) return false;
+      }
+      for (const [a, b] of nearWEWalls) {
+        if (segDist2D(tx, tz, a, b) < 2.6) return false;
+      }
+      for (const pt of placedTrees) {
+        if (Math.hypot(tx - pt.x, tz - pt.z) < 5.0) return false;
+      }
+      return true;
+    };
+
+    for (const side of [1, -1]) {
+      let arcCursor = 23.0 + (side < 0 ? 4.5 : 0);
+      while (arcCursor < svWallEndArc - 2.0) {
+        const extraOff = svRng() * 0.85;
+        const sc = 1.08 + svRng() * 0.40;
+        const rot = svRng() * Math.PI * 2;
+        const tintMix = svRng();
+        const gMix = svRng();
+        const bMix = svRng();
+        let chosen = null;
+        for (const nudge of [0, 2.5]) {
+          const testArc = arcCursor + nudge;
+          if (testArc >= svWallEndArc - 1.5) continue;
+          const { cur, lx, lz } = sampleAtArc(testArc);
+          const off = (side > 0 ? cur[2] : cur[3]) + 0.31 + 1.55 + extraOff;
+          const px = cur[0] + lx * side * off;
+          const pz = cur[1] + lz * side * off;
+          if (canPlaceTree(px, pz)) {
+            chosen = { x: px, z: pz, sc, rot, tintMix, gMix, bMix };
+            break;
+          }
+        }
+        if (chosen) placedTrees.push(chosen);
+        arcCursor += 9.5 + svRng() * 5.0;
+      }
+    }
+
+    if (placedTrees.length > 0) {
+      const mainTrunk = new THREE.CylinderGeometry(0.12, 0.24, 2.5, 6);
+      mainTrunk.translate(0, 1.25, 0);
+      const makeLimb = (rTop, rBot, len, rx, ry, rz, tx, ty, tz) => {
+        const g = new THREE.CylinderGeometry(rTop, rBot, len, 5);
+        g.rotateX(rx);
+        g.rotateZ(rz);
+        g.rotateY(ry);
+        g.translate(tx, ty, tz);
+        return g;
+      };
+      const limb1 = makeLimb(0.055, 0.11, 1.35, 0.46, 0.15, 0.34, 0.22, 2.75, 0.28);
+      const limb2 = makeLimb(0.052, 0.105, 1.28, -0.40, 1.85, -0.42, -0.26, 2.68, -0.22);
+      const limb3 = makeLimb(0.05, 0.098, 1.22, 0.32, -1.65, -0.48, -0.18, 2.72, 0.26);
+      const svTrunkGeo = mergeNonIndexedSimple([mainTrunk, limb1, limb2, limb3], false);
+      const svTrunkMat = new THREE.MeshStandardMaterial({ color: 0x584635, roughness: 0.95 });
+
+      const lobeSpecs = [
+        [0.0, 4.15, 0.0, 1.42],
+        [0.98, 3.85, 0.42, 1.08],
+        [-0.95, 3.78, -0.46, 1.12],
+        [0.36, 3.72, -0.96, 1.02],
+        [-0.44, 3.92, 0.92, 1.05],
+        [0.14, 4.78, -0.08, 0.98],
+        [-0.22, 3.60, -0.12, 0.95],
+      ];
+      const lobeGeos = lobeSpecs.map(([lx, ly, lz, lr]) => {
+        const d = new THREE.DodecahedronGeometry(lr, 1);
+        d.scale(1.12, 0.82, 1.08);
+        d.translate(lx, ly, lz);
+        return d;
+      });
+      const svCrownGeo = mergeNonIndexedSimple(lobeGeos, false);
+      const svCrownMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.91,
+        flatShading: true,
+      });
+
+      const trunkInst = new THREE.InstancedMesh(svTrunkGeo, svTrunkMat, placedTrees.length);
+      const crownInst = new THREE.InstancedMesh(svCrownGeo, svCrownMat, placedTrees.length);
+      trunkInst.castShadow = true;
+      trunkInst.receiveShadow = true;
+      crownInst.castShadow = true;
+      crownInst.receiveShadow = true;
+
+      const dummy = new THREE.Object3D();
+      const color = new THREE.Color();
+      placedTrees.forEach((tr, i) => {
+        const gy = getElevation(tr.x, tr.z) - 0.35;
+        dummy.position.set(tr.x, gy, tr.z);
+        dummy.rotation.set(0, tr.rot, 0);
+        dummy.scale.set(tr.sc, tr.sc * (0.96 + tr.gMix * 0.1), tr.sc);
+        dummy.updateMatrix();
+        trunkInst.setMatrixAt(i, dummy.matrix);
+        crownInst.setMatrixAt(i, dummy.matrix);
+        color.setRGB(
+          0.22 + tr.tintMix * 0.12,
+          0.38 + tr.gMix * 0.14,
+          0.15 + tr.bMix * 0.09
+        );
+        crownInst.setColorAt(i, color);
+
+        const hex = [];
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          hex.push([tr.x + Math.cos(ang) * 0.32, tr.z + Math.sin(ang) * 0.32]);
+        }
+        registerCollisionPoly(collisionPolys, 'CAMINO-SV-TREE', { exterior: hex, holes: [] });
+      });
+      trunkInst.instanceMatrix.needsUpdate = true;
+      crownInst.instanceMatrix.needsUpdate = true;
+      if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
+      group.add(trunkInst);
+      group.add(crownInst);
+    }
+
+    // Extra wild grass tufts around shade-tree bases and softening the open field mouth
+    const extraTufts = [];
+    for (const tr of placedTrees) {
+      const nNear = 2 + (svRng() > 0.5 ? 1 : 0);
+      for (let k = 0; k < nNear; k++) {
+        const ang = svRng() * Math.PI * 2;
+        const rad = 0.65 + svRng() * 0.95;
+        const wx = tr.x + Math.cos(ang) * rad;
+        const wz = tr.z + Math.sin(ang) * rad;
+        const h = 0.30 + svRng() * 0.20;
+        const w = 0.62 + svRng() * 0.36;
+        extraTufts.push({
+          wx,
+          wy: getElevation(wx, wz) + h * 0.44,
+          wz,
+          w,
+          h,
+          rot: svRng() * Math.PI * 2,
+          c: svRng(),
+        });
+      }
+    }
+    for (let k = 0; k < 14; k++) {
+      const a = svWallEndArc - 1.0 + svRng() * (svTotalArc - svWallEndArc + 2.5);
+      const { cur, lx, lz } = sampleAtArc(Math.min(svTotalArc, a));
+      const lat = (svRng() - 0.5) * 3.4;
+      const wx = cur[0] + lx * lat;
+      const wz = cur[1] + lz * lat;
+      const h = 0.24 + svRng() * 0.18;
+      const w = 0.52 + svRng() * 0.32;
+      extraTufts.push({
+        wx,
+        wy: getElevation(wx, wz) + h * 0.44,
+        wz,
+        w,
+        h,
+        rot: svRng() * Math.PI * 2,
+        c: svRng(),
+      });
+    }
+    if (extraTufts.length > 0) {
+      const extraInst = new THREE.InstancedMesh(sharedSvTuftGeo, materials.sanVicenteGrassTuft, extraTufts.length);
+      extraInst.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      const col = new THREE.Color();
+      extraTufts.forEach((tf, i) => {
+        dummy.position.set(tf.wx, tf.wy, tf.wz);
+        dummy.rotation.set(0, tf.rot, 0);
+        dummy.scale.set(tf.w, tf.h, tf.w);
+        dummy.updateMatrix();
+        extraInst.setMatrixAt(i, dummy.matrix);
+        col.setRGB(0.84 + tf.c * 0.22, 0.96 + (1 - tf.c) * 0.14, 0.68 + tf.c * 0.22);
+        extraInst.setColorAt(i, col);
+      });
+      extraInst.instanceMatrix.needsUpdate = true;
+      if (extraInst.instanceColor) extraInst.instanceColor.needsUpdate = true;
+      group.add(extraInst);
+    }
+  }
 
   // Wooden directional signpost "Camino San Vicente" at start of lane beside C-26 wall
   const svSignX = 63.4;

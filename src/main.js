@@ -205,7 +205,7 @@ async function init() {
   sunLight.shadow.mapSize.height = 2048;
   sunLight.shadow.camera.near = 200;
   sunLight.shadow.camera.far = 6000;
-  const sBound = 240;
+  const sBound = 290;
   sunLight.shadow.camera.left = -sBound;
   sunLight.shadow.camera.right = sBound;
   sunLight.shadow.camera.top = sBound;
