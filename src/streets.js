@@ -1056,6 +1056,38 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
+  // Callejón Este junto a C-07 — tramo Norte (pared con pared entre C-04/C-09 Sur y fachada Norte de C-07)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[17.40, 10.10], [24.30, 12.20], [34.35, 15.80]],
+      [[14.95, 13.20], [22.49, 16.68], [29.65, 20.38]],
+      [[17.40, 10.10], [14.95, 13.20]],
+      [[34.35, 15.80], [29.65, 20.38]],
+      20,
+      10,
+      0.051,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
+  // Callejón Este junto a C-07 — tramo Sur (pared con pared entre fachada Este de C-07 y fachada Oeste de C-11)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[29.35, 20.15], [34.35, 15.80]],
+      [[26.75, 31.05], [30.95, 29.80]],
+      [[29.35, 20.15], [27.24, 29.11], [26.75, 31.05]],
+      [[34.35, 15.80], [30.95, 29.80]],
+      10,
+      18,
+      (_u, v) => (v > 0.90 ? 0.049 * ((1 - v) / 0.10) : 0.049),
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
   // Plaza Central NW (courtyard in front of C-02's double-arch gallery, between C-02 part3 & C-06)
   group.add(
     buildCoonsTerrainSheet(
@@ -1715,17 +1747,23 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // 2C: Eastern alley along C-01 / C-07 / C-04
+  // 2C: Eastern L-shaped alley from Plaza Central past C-04/C-09 and around C-07 North & East to C-11 SW exit
   group.add(
     buildStoneStreetRibbon(
       [
         [12.5, 3.0, 2.6, 2.6],
-        [15.0, 9.5, 2.1, 2.1],
-        [14.2, 13.5, 1.9, 1.9],
+        [15.0, 9.5, 1.85, 2.1],
+        [17.4, 12.0, 1.55, 1.55],
+        [23.4, 14.4, 1.85, 1.85],
+        [29.0, 16.8, 1.95, 1.95],
+        [31.4, 18.8, 1.65, 1.65],
+        [30.6, 22.8, 1.50, 1.50],
+        [29.7, 26.8, 1.50, 1.50],
+        [29.0, 29.6, 1.55, 1.55],
       ],
       getElevation,
       streetMat,
-      { vTile: 4.2 }
+      { spacing: 0.7, crossSegs: 8, vTile: 4.2 }
     )
   );
 
