@@ -463,13 +463,7 @@ export function buildHouseC01(group, b, getElevation, materials, clickableMeshes
   addBox(doorHolder, doorW + 0.55, 0.22, 0.48, materials.lintelStone, 0, 0.04, 0.22, true);
   frontDec.add(doorHolder);
 
-  // 4. Ceramic house-number plaque "Nº 22" (s=0.505)
-  const plaqueG = groundAtS(0.505);
-  const plaqueH = placeOnFacade(0.505, plaqueG + 2.28, 0.05);
-  addBox(plaqueH, 0.44, 0.3, 0.04, materials.c01PlaqueMat, 0, 0, 0.01);
-  frontDec.add(plaqueH);
-
-  // 5. Low rustic stone street bench right beside doorway (s=0.555, clears garage gate at s=0.630)
+  // 4. Low rustic stone street bench right beside doorway (s=0.555, clears garage gate at s=0.630)
   const benchG = groundAtS(0.555);
   const benchH = placeOnFacade(0.555, benchG, 0.26);
   addBox(benchH, 2.05, 0.54, 0.42, materials.lintelStone, 0, 0.20, 0, true);
