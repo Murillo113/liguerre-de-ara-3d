@@ -345,8 +345,8 @@ export function buildHouseC07(group, b, getElevation, materials, clickableMeshes
   }
 
   // Flat-pitched slate wing caps for part1 (3F rear SW) and part4 (2F East)
-  addFlatWingRoofCap(group, part1.exterior, part1EaveY, slateRoofMat, materials, 1.55);
-  if (part4) addFlatWingRoofCap(group, part4.exterior, part4EaveY, slateRoofMat, materials, 1.45);
+  addFlatWingRoofCap(group, part1.exterior, part1EaveY, slateRoofMat, 3.2);
+  if (part4) addFlatWingRoofCap(group, part4.exterior, part4EaveY, slateRoofMat, 3.2);
 
   // --- 2. UNIFIED TAPERED SLATE GABLE ROOF OVER part2 + part3 ---
   const vFront = 0.55;
@@ -532,7 +532,7 @@ export function buildHouseC07(group, b, getElevation, materials, clickableMeshes
     const pH = placer.placeOnFacade(0.57, pG + 2.05, 0.02);
     const pr = 0.21;
     const pRect = 0.41;
-    const hole = new THREE.Path();
+    const hole = new THREE.Shape();
     hole.moveTo(-pr, -pRect * 0.5);
     hole.lineTo(pr, -pRect * 0.5);
     hole.lineTo(pr, pRect * 0.5);
