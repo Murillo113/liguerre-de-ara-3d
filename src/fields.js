@@ -22,7 +22,7 @@ const FORAGE_FIELD_EXCLUSION_POLYS = [
 ];
 
 /**
- * 32 terrain-following dry-stone field boundary walls (~2,478 m total) traced
+ * 35 terrain-following dry-stone field boundary walls (~2,539 m total) traced
  * directly along visible parcel furrows (surcos) on the PNOA orthophoto.
  */
 const FIELD_WALL_POLYLINES = [
@@ -87,6 +87,12 @@ const FIELD_WALL_POLYLINES = [
   [[112, -52], [96, -30], [84, -18], [92, 0], [84, 22]],
   // W_E2: NE stone border wall of East forage pasture
   [[138, -54], [156, -38], [172, -26]],
+  // W_E3: West enclosure wall between C-14 garage NE corner (part7) and C-20 SE corner (part2)
+  [[62.02, -25.31], [68.45, -38.62]],
+  // W_E4: South enclosure wall from C-14 apartments NE corner (part6) to East pasture wall corner W_E1
+  [[70.00, -16.95], [84.00, -18.00]],
+  // W_E5: North-East enclosure wall from C-20 NE corner (part3) curving SE to join W_E1
+  [[69.95, -47.00], [77.5, -45.0], [84.0, -43.6], [87.2, -42.8], [89.5, -41.6], [93.4, -38.6], [98.91, -34.00]],
 ];
 
 /**
@@ -918,7 +924,7 @@ const FORAGE_FIELD_PARCELS = [
 ];
 
 /**
- * Builds all 32 batched dry-stone forage field boundary walls (with jumpable
+ * Builds all 35 batched dry-stone forage field boundary walls (with jumpable
  * collisions), 62 satellite-matched small leafy broadleaved hedgerow trees,
  * 29 mosaic forage grass parcels (6 natural green & yellowing shades), and
  * instanced 3D wild grass tufts along the walls and tree bases.

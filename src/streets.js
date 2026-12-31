@@ -94,10 +94,12 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
   const yOffsetFn = typeof options.yOffsetFn === 'function' ? options.yOffsetFn : null;
   const edgeDrop = options.edgeDrop ?? 0.026;
   const vTile = options.vTile ?? 4.6;
+  const clipLine = options.clipLine || null;
 
   const samples = sampleCatmullRom(waypoints, spacing);
   const verts = [];
   const uvs = [];
+  const clippedFlags = [];
   const indices = [];
 
   for (let j = 0; j < samples.length; j++) {
@@ -118,8 +120,26 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
     for (let i = 0; i <= crossSegs; i++) {
       const u = i / crossSegs; // 0 = left edge, 1 = right edge
       const off = u <= 0.5 ? -hwL * (1 - u * 2) : hwR * ((u - 0.5) * 2);
-      const wx = cur[0] - lx * off;
-      const wz = cur[1] - lz * off;
+      let wx = cur[0] - lx * off;
+      let wz = cur[1] - lz * off;
+      let v = vCoord;
+      let isClipped = false;
+      if (clipLine) {
+        const d = (wx - clipLine.ax) * clipLine.nx + (wz - clipLine.az) * clipLine.nz;
+        if (d > 0) {
+          const denom = (tx / tl) * clipLine.nx + (tz / tl) * clipLine.nz;
+          if (Math.abs(denom) > 1e-4) {
+            const slide = d / denom;
+            wx -= (tx / tl) * slide;
+            wz -= (tz / tl) * slide;
+            v = (segArc - slide) / vTile;
+          } else {
+            wx -= clipLine.nx * d;
+            wz -= clipLine.nz * d;
+          }
+          isClipped = true;
+        }
+      }
       // u=0 -> -hwL -> +lx*hwL (LEFT edge), wait: check off sign!
       // When u=0, off = -hwL, so wx = cur[0] + lx*hwL (LEFT). When u=1, off = +hwR, wx = cur[0] - lx*hwR (RIGHT).
       const edgeT = Math.min(u, 1 - u) * 2; // 0 at outer edges, 1 at center
@@ -127,9 +147,20 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
       const rowYOff = yOffsetFn ? yOffsetFn(segArc, u) : yOffset;
       const wy = getElevation(wx, wz) + rowYOff - feather;
       verts.push(wx, wy, wz);
-      uvs.push(u, vCoord);
+      uvs.push(u, v);
+      clippedFlags.push(isClipped);
     }
   }
+
+  const pushUpTri = (a, b, c) => {
+    const ax = verts[a * 3], az = verts[a * 3 + 2];
+    const bx = verts[b * 3], bz = verts[b * 3 + 2];
+    const cx = verts[c * 3], cz = verts[c * 3 + 2];
+    const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    if (Math.abs(ny) < 1e-6) return;
+    if (ny > 0) indices.push(a, b, c);
+    else indices.push(a, c, b);
+  };
 
   const stride = crossSegs + 1;
   for (let j = 0; j < samples.length - 1; j++) {
@@ -138,17 +169,10 @@ function buildStoneStreetRibbon(waypoints, getElevation, mat, options = {}) {
       const i10 = i00 + 1;
       const i01 = i00 + stride;
       const i11 = i01 + 1;
-      // Ensure upward +Y normal winding per quad
-      const ax = verts[i10 * 3] - verts[i00 * 3];
-      const az = verts[i10 * 3 + 2] - verts[i00 * 3 + 2];
-      const bx = verts[i01 * 3] - verts[i00 * 3];
-      const bz = verts[i01 * 3 + 2] - verts[i00 * 3 + 2];
-      const crossY = bz * ax - bx * az;
-      if (crossY >= 0) {
-        indices.push(i00, i01, i11, i00, i11, i10);
-      } else {
-        indices.push(i00, i11, i01, i00, i10, i11);
-      }
+      if (clipLine && clippedFlags[i00] && clippedFlags[i10] && clippedFlags[i01] && clippedFlags[i11]) continue;
+      // Ensure upward +Y normal winding per triangle (skips degenerate triangles collapsed by clipLine)
+      pushUpTri(i00, i01, i11);
+      pushUpTri(i00, i11, i10);
     }
   }
 
@@ -3122,20 +3146,25 @@ export function buildVillageStreetsAndEntrancePlot(
     )
   );
 
-  // East rural 2-track dirt lane with outer grass verges & worn center strip
+  // East rural 2-track dirt lane with outer grass verges & worn center strip (cut cleanly at W_E3 stone wall)
   group.add(
     buildStoneStreetRibbon(
       [
         [52.8, -30.1, 2.5, 2.5],
         [56.5, -28.9, 2.4, 2.4],
         [61.8, -28.4, 2.3, 2.3],
-        [68.0, -29.0, 2.2, 2.2],
-        [74.5, -29.8, 2.1, 2.1],
-        [80.5, -30.8, 2.0, 2.0],
+        [66.2, -28.82, 2.23, 2.23],
       ],
       getElevation,
       materials.c14YardTrack,
-      { spacing: 1.0, crossSegs: 8, yOffset: 0.052, edgeDrop: 0.028, vTile: 4.4 }
+      {
+        spacing: 0.6,
+        crossSegs: 8,
+        yOffset: 0.052,
+        edgeDrop: 0.028,
+        vTile: 4.4,
+        clipLine: { ax: 62.02, az: -25.31, nx: 0.90043, nz: 0.43499 },
+      }
     )
   );
 
@@ -3148,10 +3177,13 @@ export function buildVillageStreetsAndEntrancePlot(
       [[80.00, -39.00], [80.00, -31.80]],
       16,
       12,
-      (u, v) => {
+      (u, v, x, z) => {
         let off = 0.054;
         if (u < 0.14) off = Math.min(off, 0.024 + (0.054 - 0.024) * (u / 0.14));
-        if (v > 0.84) off = Math.min(off, 0.024 + (0.054 - 0.024) * ((1 - v) / 0.16));
+        const dEastOfWall = (x - 62.02) * 0.90043 + (z + 25.31) * 0.43499;
+        if (v > 0.84 && dEastOfWall < 0.0) {
+          off = Math.min(off, 0.024 + (0.054 - 0.024) * ((1 - v) / 0.16));
+        }
         return off;
       },
       getElevation,
@@ -3160,16 +3192,16 @@ export function buildVillageStreetsAndEntrancePlot(
     )
   );
 
-  // Grass Zone 2B: East pasture South of 2-track lane & East of C-14 garage
+  // Grass Zone 2B: East pasture East of W_E3 wall & C-14 garage (meets Grass Zone 2A seamlessly)
   group.add(
     buildCoonsTerrainSheet(
-      [[61.60, -26.80], [69.50, -27.20], [80.00, -28.60]],
-      [[60.20, -20.20], [69.50, -19.80], [80.00, -20.20]],
-      [[61.60, -26.80], [62.13, -25.53], [60.20, -20.20]],
-      [[80.00, -28.60], [80.00, -20.20]],
+      [[64.53, -30.50], [71.50, -31.10], [80.00, -32.30]],
+      [[59.70, -20.20], [69.50, -19.80], [80.00, -20.20]],
+      [[64.53, -30.50], [62.13, -25.53], [59.70, -20.20]],
+      [[80.00, -32.30], [80.00, -20.20]],
       12,
-      10,
-      (_u, v) => (v < 0.16 ? 0.024 + (0.048 - 0.024) * (v / 0.16) : 0.048),
+      12,
+      (_u, v) => (v < 0.14 ? 0.036 + (0.048 - 0.036) * (v / 0.14) : 0.048),
       getElevation,
       materials.c17MeadowGrass,
       3.2
