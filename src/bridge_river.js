@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
+import { RIO_ARA_WAYPOINTS, sampleCatmullRom } from './river_course.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -207,9 +208,21 @@ function createRioAraWaterMaterials() {
     }
   }
 
+  // Soft horizontal shoreline alpha fade so the water melts naturally into gravel bars & banks
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const edgeGrad = ctx.createLinearGradient(0, 0, sz, 0);
+  edgeGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+  edgeGrad.addColorStop(0.11, 'rgba(0,0,0,1)');
+  edgeGrad.addColorStop(0.89, 'rgba(0,0,0,1)');
+  edgeGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, 0, sz, sz);
+  ctx.restore();
+
   const waterTex = new THREE.CanvasTexture(c);
   waterTex.colorSpace = THREE.SRGBColorSpace;
-  waterTex.wrapS = THREE.RepeatWrapping;
+  waterTex.wrapS = THREE.ClampToEdgeWrapping;
   waterTex.wrapT = THREE.RepeatWrapping;
   waterTex.anisotropy = 8;
 
@@ -225,6 +238,10 @@ function createRioAraWaterMaterials() {
     metalness: 0.08,
     transparent: true,
     opacity: 0.88,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
     side: THREE.DoubleSide,
   });
 
@@ -357,54 +374,6 @@ function makeSpeed50Tex() {
   return tex;
 }
 
-function sampleCatmullRom(waypoints, spacing = 3.0) {
-  const dims = waypoints[0].length;
-  const dense = [];
-  const sub = 12;
-  for (let i = 0; i < waypoints.length - 1; i++) {
-    const p0 = waypoints[Math.max(0, i - 1)];
-    const p1 = waypoints[i];
-    const p2 = waypoints[i + 1];
-    const p3 = waypoints[Math.min(waypoints.length - 1, i + 2)];
-    for (let s = 0; s < sub; s++) {
-      const t = s / sub;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const out = new Array(dims);
-      for (let d = 0; d < dims; d++) {
-        out[d] =
-          0.5 *
-          (2 * p1[d] +
-            (-p0[d] + p2[d]) * t +
-            (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 +
-            (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3);
-      }
-      dense.push(out);
-    }
-  }
-  dense.push(waypoints[waypoints.length - 1].slice());
-  const arc = [0];
-  for (let i = 1; i < dense.length; i++) {
-    arc.push(arc[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
-  }
-  const totalLen = arc[arc.length - 1];
-  const count = Math.max(2, Math.round(totalLen / spacing));
-  const res = [];
-  let cursor = 0;
-  for (let k = 0; k <= count; k++) {
-    const target = (k / count) * totalLen;
-    while (cursor < arc.length - 2 && arc[cursor + 1] < target) cursor++;
-    const segL = Math.max(1e-6, arc[cursor + 1] - arc[cursor]);
-    const f = Math.max(0, Math.min(1, (target - arc[cursor]) / segL));
-    const out = new Array(dims);
-    for (let d = 0; d < dims; d++) {
-      out[d] = dense[cursor][d] + (dense[cursor + 1][d] - dense[cursor][d]) * f;
-    }
-    res.push({ vals: out, arcLen: target });
-  }
-  return res;
-}
-
 function pushQuad(pos, uvs, p0, p1, p2, p3, uv0, uv1, uv2, uv3) {
   pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);
   uvs.push(...uv0, ...uv1, ...uv2, ...uv0, ...uv2, ...uv3);
@@ -501,23 +470,8 @@ export function buildRioAraBridgeAndRiverbank(scene, getElevation, materials, co
   // 1. FLOWING RÍO ARA ALPINE WATER SURFACE
   // =========================================================================
   const { mat: waterMat, waterTex, waterBump } = createRioAraWaterMaterials();
-  // [x, z, waterY, halfWidth] traced along the real Río Ara thalweg from WNW to ESE
-  const riverWaypoints = [
-    [-350, -498, -3.05, 18],
-    [-310, -490, -3.85, 20],
-    [-270, -482, -4.65, 22],
-    [-235, -476, -5.30, 23],
-    [-205, -474, -5.65, 24],
-    [-175, -464, -5.98, 25],
-    [-145, -456, -6.28, 26],
-    [-110, -444, -6.68, 26],
-    [-70,  -426, -7.20, 25],
-    [-35,  -418, -7.65, 24],
-    [5,    -414, -8.18, 23],
-    [45,   -408, -8.62, 22],
-    [90,   -404, -8.98, 22],
-  ];
-  const rSamples = sampleCatmullRom(riverWaypoints, 6.0);
+  // Full ~16 km Río Ara centerline traced across terrain_inner and terrain_outer (WNW -> ESE)
+  const rSamples = sampleCatmullRom(RIO_ARA_WAYPOINTS, 8.0);
   const wPos = [];
   const wUvs = [];
   const wIdx = [];

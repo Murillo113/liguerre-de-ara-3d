@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { isInsideForageField } from './fields.js';
+import { isInsideRioAraChannel } from './river_course.js';
 
 function mergeBufferGeometries(geos) {
   let totalVerts = 0;
@@ -42,7 +43,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       Math.hypot(t.x + 62.3, t.z - 110.7) >= 13.0 &&
       !(t.x >= -340 && t.x <= 60 && t.z <= -438) &&
       !(t.x >= -260 && t.x <= -95 && t.z >= -445 && t.z <= -388) &&
-      !isInsideForageField(t.x, t.z)
+      !isInsideForageField(t.x, t.z) &&
+      !isInsideRioAraChannel(t.x, t.z, 2.0)
   );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);

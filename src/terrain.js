@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { queryRioAraChannel } from './river_course.js';
 
 function decodeBase64Uint16(b64) {
   const bin = atob(b64);
@@ -437,6 +438,29 @@ export async function createTerrain(scene, materials) {
     ) {
       vy = Math.min(vy, 9.80);
     }
+    // Smooth noisy 5m LIDAR riverbed bumps strictly downstream of x >= 95 and at the upstream north-border join
+    if ((vx >= 95.0 && vz <= 165.0) || (vx <= -285.0 && vz <= -470.0)) {
+      const ch = queryRioAraChannel(vx, vz);
+      if (ch) {
+        if (ch.dist < ch.hw * 0.90 && vy > ch.waterY - 0.45 && vy < ch.waterY + 2.8) {
+          const w = 1.0 - smoothstep(ch.hw * 0.55, ch.hw * 0.90, ch.dist);
+          vy = vy + (Math.min(vy, ch.waterY - 0.45) - vy) * w;
+        }
+        // Clear overhanging riverbank-tree LIDAR spikes inside the NE bend water core while keeping the sheer cliff intact
+        if (
+          vx >= 250.0 &&
+          vx <= 355.0 &&
+          vz >= -410.0 &&
+          vz <= -310.0 &&
+          ch.dist < ch.hw * 0.55 &&
+          vy > ch.waterY - 0.45 &&
+          vy < ch.waterY + 6.5
+        ) {
+          const w = 1.0 - smoothstep(ch.hw * 0.30, ch.hw * 0.55, ch.dist);
+          vy = vy + (Math.min(vy, ch.waterY - 0.45) - vy) * w;
+        }
+      }
+    }
     iPos.setY(i, vy);
   }
   innerGeo.computeVertexNormals();
@@ -467,10 +491,24 @@ export async function createTerrain(scene, materials) {
     const vz = oPos.getZ(i);
     let y = outerGrid.sample(vx, vz);
     const d = Math.max(Math.abs(vx), Math.abs(vz));
-    // Depress strictly beneath the inner mesh to avoid any z-fighting
-    if (d < blendEnd + 20) {
-      const recess = (1.0 - smoothstep(blendStart - 20, blendEnd + 20, d)) * 4.0;
-      y -= recess;
+    if (d < 460) {
+      // Deeply recess outerGeo strictly inside innerMesh so coarse 50m triangles never poke through
+      y = Math.min(y, innerGrid.sample(vx, vz)) - 18.0;
+    } else if (d < 500) {
+      y = Math.min(y, getElevation(vx, vz)) - 3.5;
+    } else {
+      if (d < 520) {
+        y -= (1.0 - smoothstep(500, 520, d)) * 0.8;
+      }
+      // Gently carve coarse 50m outerGeo triangles along the 15km outer Río Ara so the flat river is never buried
+      const ch = queryRioAraChannel(vx, vz);
+      if (ch && ch.dist < ch.hw + 68.0) {
+        const target = ch.waterY - 1.8;
+        if (y > target) {
+          const w = 1.0 - smoothstep(ch.hw + 38.0, ch.hw + 68.0, ch.dist);
+          y = y + (target - y) * w;
+        }
+      }
     }
     oPos.setY(i, y);
   }
