@@ -1525,17 +1525,14 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     )
   );
 
-  // 1C-Church Branch: crossroads past Iglesia East porch & crucero around South of C-27 murete to C-29/C-30
+  // 1C-Church Branch: crossroads past Iglesia East porch & crucero to cemetery gate & SE murete corner
   group.add(
     buildStoneStreetRibbon(
       [
         [22.5, -106.0, 2.5, 2.8],
         [17.5, -101.0, 2.0, 3.0],
         [15.2, -95.2, 2.0, 2.8],
-        [11.8, -87.8, 2.35, 2.6],
-        [2.0, -85.6, 2.4, 2.4],
-        [-6.5, -92.5, 2.4, 2.4],
-        [-10.5, -99.5, 2.4, 2.4],
+        [14.6, -91.5, 1.8, 2.2],
       ],
       getElevation,
       streetMat
