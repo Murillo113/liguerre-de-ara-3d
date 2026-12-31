@@ -466,6 +466,16 @@ const WEST_ASPHALT_ROAD_WAYPOINTS = [
   [-216.2, -440.5],
 ];
 
+const WEST_ASPHALT_SPUR_WAYPOINTS = [
+  [-226.5, -128.5],
+  [-240.0, -118.0],
+  [-258.0, -108.5],
+  [-282.0, -108.5],
+  [-308.0, -113.5],
+  [-335.0, -131.0],
+  [-362.0, -155.0],
+];
+
 const RIVERBANK_EAST_ROAD_WAYPOINTS = [
   [-218.5, -437.5],
   [-212.0, -438.8],
@@ -909,7 +919,7 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-98, -376], [-114, -356], [-132, -334]],
   },
   {
-    name: 'P25_SWFarMeadow', shade: 'forageLushDeep', nx: 10, nz: 10,
+    name: 'P25_SWFarMeadow', shade: 'forageLushDeep', nx: 10, nz: 10, roadside: true,
     top: [[-316, -116], [-284, -106], [-252, -104]],
     bot: [[-326, -62], [-290, -58], [-260, -58]],
     left: [[-316, -116], [-322, -88], [-326, -62]],
@@ -1118,6 +1128,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
   forageGroup.name = 'forage_mosaic_grass';
   const westRoadSegs = [
     ...buildRoadCenterlineSegments(WEST_ASPHALT_ROAD_WAYPOINTS),
+    ...buildRoadCenterlineSegments(WEST_ASPHALT_SPUR_WAYPOINTS),
     ...buildRoadCenterlineSegments(RIVERBANK_EAST_ROAD_WAYPOINTS),
   ];
   for (const p of FORAGE_FIELD_PARCELS) {

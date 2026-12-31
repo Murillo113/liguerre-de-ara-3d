@@ -236,6 +236,158 @@ export async function createTerrain(scene, materials) {
     return yA * (1.0 - b) + yB * b + 0.25 * (1.0 - smoothstep(0.0, 18.0, s));
   }
 
+  // Pre-sampled Gaussian-smoothed spines for West asphalt access road (1A-Asphalt) & C-36 farm spur
+  const westMainCtrl = [
+    [-52.6, 15.20, 2.35, 2.45], [-54.8, 15.02, 2.55, 2.60], [-61.5, 13.6, 2.60, 2.60],
+    [-69.5, 9.5, 2.60, 2.60], [-78.5, 3.2, 2.60, 2.60], [-89.5, -4.0, 2.60, 2.60],
+    [-103.0, -12.4, 2.60, 2.60], [-118.5, -21.8, 2.60, 2.60], [-134.5, -31.5, 2.60, 2.60],
+    [-150.5, -41.5, 2.60, 2.60], [-167.5, -52.8, 2.60, 2.60], [-182.5, -65.2, 2.60, 2.60],
+    [-195.5, -81.5, 2.60, 2.60], [-207.0, -100.5, 2.60, 2.60], [-218.5, -119.0, 2.60, 2.60],
+    [-230.0, -134.5, 2.65, 2.65], [-243.0, -151.5, 2.60, 2.60], [-257.0, -170.5, 2.60, 2.60],
+    [-271.5, -189.5, 2.60, 2.60], [-287.5, -211.0, 2.60, 2.60], [-302.5, -234.0, 2.60, 2.60],
+    [-312.5, -250.0, 2.60, 2.60], [-311.5, -260.0, 2.60, 2.60], [-305.7, -270.0, 2.55, 2.55],
+    [-301.3, -280.0, 2.55, 2.55], [-296.4, -290.0, 2.55, 2.55], [-291.5, -300.0, 2.55, 2.55],
+    [-286.6, -310.0, 2.55, 2.55], [-281.7, -320.0, 2.55, 2.55], [-277.3, -330.0, 2.55, 2.55],
+    [-272.5, -340.0, 2.55, 2.55], [-267.6, -350.0, 2.55, 2.55], [-263.2, -360.0, 2.55, 2.55],
+    [-258.8, -370.0, 2.55, 2.55], [-253.9, -380.0, 2.55, 2.55], [-248.5, -390.0, 2.55, 2.55],
+    [-242.7, -400.0, 2.55, 2.55], [-235.4, -410.0, 2.55, 2.55], [-229.5, -420.0, 2.55, 2.55],
+    [-223.1, -430.0, 2.65, 2.85], [-216.2, -440.5, 3.00, 4.20],
+  ];
+  const westSpurCtrl = [
+    [-226.5, -128.5, 2.4, 2.4], [-240.0, -118.0, 2.2, 2.2], [-258.0, -108.5, 2.2, 2.2],
+    [-282.0, -108.5, 2.2, 2.2], [-308.0, -113.5, 2.2, 2.2], [-335.0, -131.0, 2.2, 2.2],
+    [-362.0, -155.0, 2.2, 2.2],
+  ];
+
+  function buildGradedRoadSpine(wps, sigma, pinStartY = null, pinEndY = null, flatStartLen = 0) {
+    const dense = [];
+    for (let i = 0; i < wps.length - 1; i++) {
+      const p0 = wps[Math.max(0, i - 1)];
+      const p1 = wps[i];
+      const p2 = wps[i + 1];
+      const p3 = wps[Math.min(wps.length - 1, i + 2)];
+      const segL = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const steps = Math.max(2, Math.ceil(segL / 2.5));
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps;
+        const hw = Math.max(
+          catmull1D(p0[2], p1[2], p2[2], p3[2], t),
+          catmull1D(p0[3], p1[3], p2[3], p3[3], t)
+        );
+        dense.push([
+          catmull1D(p0[0], p1[0], p2[0], p3[0], t),
+          catmull1D(p0[1], p1[1], p2[1], p3[1], t),
+          hw,
+        ]);
+      }
+    }
+    const last = wps[wps.length - 1];
+    dense.push([last[0], last[1], Math.max(last[2], last[3])]);
+
+    let sAcc = 0;
+    const spine = dense.map((p, i) => {
+      if (i > 0) sAcc += Math.hypot(p[0] - dense[i - 1][0], p[1] - dense[i - 1][1]);
+      return { x: p[0], z: p[1], hw: p[2], s: sAcc, rawY: innerGrid.sample(p[0], p[1]), y: 0 };
+    });
+    const totalS = spine[spine.length - 1].s;
+    const sampleRawAtS = (sTarget) => {
+      if (sTarget <= 0) return spine[0].rawY;
+      if (sTarget >= totalS) return spine[spine.length - 1].rawY;
+      let lo = 0;
+      let hi = spine.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (spine[mid].s <= sTarget) lo = mid;
+        else hi = mid;
+      }
+      const f = (sTarget - spine[lo].s) / Math.max(1e-6, spine[hi].s - spine[lo].s);
+      return spine[lo].rawY + (spine[hi].rawY - spine[lo].rawY) * f;
+    };
+
+    const y0 = pinStartY !== null ? pinStartY : spine[0].rawY;
+    const y1 = pinEndY !== null ? pinEndY : spine[spine.length - 1].rawY;
+    const slopeStart = flatStartLen > 0 ? 0.0 : (sampleRawAtS(24) - y0) / 24;
+    const slopeEnd = (y1 - sampleRawAtS(totalS - 24)) / 24;
+    const pad = Math.ceil(sigma * 3.2);
+    for (let i = 0; i < spine.length; i++) {
+      const si = spine[i].s;
+      let wSum = 0;
+      let ySum = 0;
+      for (let u = si - pad; u <= si + pad; u += 2.0) {
+        let yu;
+        if (u < 0) yu = y0 + slopeStart * u;
+        else if (u > totalS) yu = y1 + slopeEnd * (u - totalS);
+        else yu = sampleRawAtS(u);
+        const du = u - si;
+        const w = Math.exp(-0.5 * (du / sigma) * (du / sigma));
+        wSum += w;
+        ySum += w * yu;
+      }
+      spine[i].y = ySum / wSum;
+    }
+
+    if (flatStartLen > 0) {
+      for (let i = 0; i < spine.length; i++) {
+        const s = spine[i].s;
+        spine[i].y = y0 + (spine[i].y - y0) * smoothstep(4.0, flatStartLen, s);
+      }
+    } else {
+      const dStart = y0 - spine[0].y;
+      const dEnd = y1 - spine[spine.length - 1].y;
+      for (let i = 0; i < spine.length; i++) {
+        const s = spine[i].s;
+        spine[i].y +=
+          dStart * (1 - smoothstep(0, 36, s)) + dEnd * smoothstep(totalS - 36, totalS, s);
+      }
+    }
+    return spine;
+  }
+
+  function projectWestSpine(x, z, spine, maxR = 11.5) {
+    let bestD2 = maxR * maxR;
+    let bestHw = 0;
+    let bestS = 0;
+    let bestY = 0;
+    let found = false;
+    for (let i = 0; i < spine.length - 1; i++) {
+      const a = spine[i];
+      const b = spine[i + 1];
+      const minSx = a.x < b.x ? a.x : b.x;
+      const maxSx = a.x > b.x ? a.x : b.x;
+      if (x < minSx - maxR || x > maxSx + maxR) continue;
+      const minSz = a.z < b.z ? a.z : b.z;
+      const maxSz = a.z > b.z ? a.z : b.z;
+      if (z < minSz - maxR || z > maxSz + maxR) continue;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2)) : 0;
+      const px = a.x + t * dx;
+      const pz = a.z + t * dz;
+      const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        found = true;
+        bestHw = a.hw + (b.hw - a.hw) * t;
+        bestS = a.s + (b.s - a.s) * t;
+        bestY = a.y + (b.y - a.y) * t;
+      }
+    }
+    return found ? { d: Math.sqrt(bestD2), hw: bestHw, s: bestS, y: bestY } : null;
+  }
+
+  const westMainSpine = buildGradedRoadSpine(westMainCtrl, 26.0);
+  const westMainTotalS = westMainSpine[westMainSpine.length - 1].s;
+  const westSpurJunc = projectWestSpine(-226.5, -128.5, westMainSpine, 20.0);
+  const westSpurSpine = buildGradedRoadSpine(
+    westSpurCtrl,
+    22.0,
+    westSpurJunc ? westSpurJunc.y : null,
+    null,
+    28.0
+  );
+  const westSpurTotalS = westSpurSpine[westSpurSpine.length - 1].s;
+
   function getElevation(x, z) {
     const d = Math.max(Math.abs(x), Math.abs(z));
     let rawY;
@@ -303,6 +455,50 @@ export async function createTerrain(scene, materials) {
           }
         }
         rawY = rawY + (smoothRoad1CY(p1c.s) - rawY) * w;
+      }
+    }
+
+    // Smooth cross-level & longitudinal grading along West asphalt access road (1A-Asphalt) & C-36 farm spur
+    if (x >= -376.0 && x <= -44.0 && z >= -454.0 && z <= 28.0) {
+      let wM = 0;
+      let yM = rawY;
+      if (x >= -326.0 && x <= -44.0) {
+        const pm = projectWestSpine(x, z, westMainSpine, 11.5);
+        if (pm) {
+          const coreM = pm.hw + 1.15;
+          const featherM = 6.0;
+          if (pm.d < coreM + featherM) {
+            let w = 1.0 - smoothstep(coreM, coreM + featherM, pm.d);
+            if (pm.s < 4.5) w *= smoothstep(0.0, 4.5, pm.s);
+            if (pm.s > westMainTotalS - 4.0) {
+              w *= 1.0 - smoothstep(westMainTotalS - 4.0, westMainTotalS + 2.0, pm.s);
+            }
+            wM = w;
+            yM = pm.y;
+          }
+        }
+      }
+      let wS = 0;
+      let yS = rawY;
+      if (x >= -376.0 && x <= -214.0 && z >= -168.0 && z <= -96.0) {
+        const ps = projectWestSpine(x, z, westSpurSpine, 10.5);
+        if (ps) {
+          const coreS = ps.hw + 1.15;
+          const featherS = 5.5;
+          if (ps.d < coreS + featherS) {
+            let w = 1.0 - smoothstep(coreS, coreS + featherS, ps.d);
+            if (ps.s > westSpurTotalS - 4.0) {
+              w *= 1.0 - smoothstep(westSpurTotalS - 4.0, westSpurTotalS + 2.0, ps.s);
+            }
+            wS = w;
+            yS = ps.y;
+          }
+        }
+      }
+      if (wM > 0 || wS > 0) {
+        const wMax = Math.max(wM, wS);
+        const yTarget = (wM * yM + wS * yS) / (wM + wS);
+        rawY = rawY + (yTarget - rawY) * wMax;
       }
     }
 
@@ -427,6 +623,25 @@ export async function createTerrain(scene, materials) {
       if (p1c.s >= 1.5 && p1c.d <= p1c.hw + margin) {
         vy -= 0.55;
       }
+    }
+    // Gently depress 5m terrain vertices strictly beneath the opaque West asphalt access road & farm spur
+    // so coarse 5m hillside triangles never poke through the smooth graded asphalt ribbon.
+    if (vx >= -370.0 && vx <= -48.0 && vz >= -446.0 && vz <= 20.0) {
+      let dep = 0;
+      if (vx >= -320.0 && vx <= -48.0) {
+        const pm = projectWestSpine(vx, vz, westMainSpine, 4.5);
+        if (pm && pm.s >= 1.5 && pm.s <= westMainTotalS - 2.0 && pm.d < pm.hw + 0.15) {
+          const dMax = pm.s <= 215.0 ? 0.34 : 0.18;
+          dep = Math.max(dep, dMax * (1.0 - smoothstep(pm.hw - 0.8, pm.hw + 0.15, pm.d)));
+        }
+      }
+      if (vx >= -368.0 && vx <= -220.0 && vz >= -162.0 && vz <= -102.0) {
+        const ps = projectWestSpine(vx, vz, westSpurSpine, 4.0);
+        if (ps && ps.s >= 0.0 && ps.s <= westSpurTotalS - 2.0 && ps.d < ps.hw + 0.15) {
+          dep = Math.max(dep, 0.18 * (1.0 - smoothstep(ps.hw - 0.8, ps.hw + 0.15, ps.d)));
+        }
+      }
+      vy -= dep;
     }
     // Depress the 6 covered 5m terrain vertices inside/framing C-02's flattened courtyard pocket
     // (all 100% under opaque stone paving, buildings, ramp or entrance meadow) so coarse 5m triangles
