@@ -111,6 +111,139 @@ function buildCoonsTerrainSheet(topPoly, botPoly, leftPoly, rightPoly, nx, nz, y
   return mesh;
 }
 
+function makeWalkQuad(ring, heightAt, alwaysSnap = false) {
+  return {
+    ring,
+    minX: Math.min(...ring.map((p) => p[0])),
+    maxX: Math.max(...ring.map((p) => p[0])),
+    minZ: Math.min(...ring.map((p) => p[1])),
+    maxZ: Math.max(...ring.map((p) => p[1])),
+    heightAt,
+    alwaysSnap,
+  };
+}
+
+/**
+ * Vertical retaining wall quad with independent top heights topY1/topY2 and outward normal matching buildWallQuad.
+ */
+function buildSlopedWallQuad(p1, p2, baseY, topY1, topY2, tileMeters = 3.0) {
+  const [x1, z1] = p1;
+  const [x2, z2] = p2;
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const maxU = len / tileMeters;
+  const v1 = (topY1 - baseY) / tileMeters;
+  const v2 = (topY2 - baseY) / tileMeters;
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      [
+        x1, baseY, z1,
+        x1, topY1, z1,
+        x2, topY2, z2,
+        x1, baseY, z1,
+        x2, topY2, z2,
+        x2, baseY, z2,
+      ],
+      3
+    )
+  );
+  geom.setAttribute(
+    'uv',
+    new THREE.Float32BufferAttribute(
+      [
+        0, 0,
+        0, v1,
+        maxU, v2,
+        0, 0,
+        maxU, v2,
+        maxU, 0,
+      ],
+      2
+    )
+  );
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
+ * Adds a terrain/ramp-following black wrought-iron railing along 3D polyline points [x, y, z]
+ * with square posts, finial caps, sloped top/bottom rails, vertical pickets, and jumpable collision strips.
+ */
+function addRampBlackRailing(parent, pts3D, height, mat, collisionPolys, buildingId) {
+  const addBar = (pA, pB, h, thick) => {
+    const vA = new THREE.Vector3(...pA);
+    const vB = new THREE.Vector3(...pB);
+    const dir = vB.clone().sub(vA);
+    const horiz = Math.hypot(dir.x, dir.z);
+    const len = dir.length();
+    if (len < 0.03) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, thick), mat);
+    mesh.position.copy(vA).addScaledVector(dir, 0.5);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = Math.atan2(-dir.z, dir.x);
+    mesh.rotation.z = Math.atan2(dir.y, horiz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+  };
+
+  for (let sIdx = 0; sIdx < pts3D.length - 1; sIdx++) {
+    const a = pts3D[sIdx];
+    const bPt = pts3D[sIdx + 1];
+    const dx = bPt[0] - a[0];
+    const dy = bPt[1] - a[1];
+    const dz = bPt[2] - a[2];
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.04) continue;
+
+    // Jumpable thin collision strip along railing segment
+    const nx = (-dz / segLen) * 0.10;
+    const nz = (dx / segLen) * 0.10;
+    registerCollisionPoly(
+      collisionPolys,
+      buildingId,
+      {
+        exterior: [
+          [a[0] + nx, a[2] + nz],
+          [bPt[0] + nx, bPt[2] + nz],
+          [bPt[0] - nx, bPt[2] - nz],
+          [a[0] - nx, a[2] - nz],
+        ],
+        holes: [],
+      },
+      { jumpable: true }
+    );
+
+    // Sloped top and bottom rails
+    addBar([a[0], a[1] + height, a[2]], [bPt[0], bPt[1] + height, bPt[2]], 0.040, 0.046);
+    addBar([a[0], a[1] + 0.12, a[2]], [bPt[0], bPt[1] + 0.12, bPt[2]], 0.032, 0.036);
+
+    // Vertical square posts spaced ~1.65 m plus endpoints with subtle cap finials
+    const numBays = Math.max(1, Math.round(segLen / 1.65));
+    for (let k = 0; k <= numBays; k++) {
+      if (sIdx > 0 && k === 0) continue; // avoid duplicate corner post
+      const t = k / numBays;
+      const px = a[0] + dx * t;
+      const py = a[1] + dy * t;
+      const pz = a[2] + dz * t;
+      addBox(parent, 0.055, height + 0.06, 0.055, mat, px, py + (height + 0.06) * 0.5 - 0.03, pz, true, true);
+      addBox(parent, 0.075, 0.024, 0.075, mat, px, py + height + 0.042, pz, true, true);
+    }
+
+    // Closely spaced vertical pickets (~0.14 m)
+    const picketCount = Math.max(2, Math.floor(segLen / 0.14));
+    const picketH = height - 0.14;
+    for (let k = 1; k < picketCount; k++) {
+      const t = k / picketCount;
+      const px = a[0] + dx * t;
+      const py = a[1] + dy * t;
+      const pz = a[2] + dz * t;
+      addBox(parent, 0.018, picketH, 0.018, mat, px, py + 0.12 + picketH * 0.5, pz, false, true);
+    }
+  }
+}
+
 /**
  * Merges 3 angled planes into a single volumetric alpha-cutout foliage cluster geometry.
  */
@@ -625,6 +758,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
   const wallsMap = new Map();
   let mainFacadeInfo = null;
   const lanternRefs = [];
+  const walkSurfaces = [];
   let buildingMaxY = -Infinity;
 
   const part1 = b.parts.find((p) => p.id.endsWith('_part1'));
@@ -1725,7 +1859,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       const edgeIdx = gi < 34 ? 3 : 0; // e3 = East side facing courtyard, e0 = South front
       const epA = ext[edgeIdx];
       const epB = ext[(edgeIdx + 1) % ext.length];
-      const t = gRng();
+      const t = edgeIdx === 0 ? gRng() * 0.84 : gRng();
       const bx = epA[0] + (epB[0] - epA[0]) * t + (gRng() - 0.5) * 0.28;
       const bz = epA[1] + (epB[1] - epA[1]) * t + (gRng() - 0.5) * 0.28;
       const by = part3TopY - 0.06 + gRng() * 0.42;
@@ -1743,25 +1877,44 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       group.add(fl);
     }
 
-    // Low black iron garden fence running West across the meadow (NO woodpile!)
-    const fStart = [-3.62, -2.53];
-    const fEnd = [-10.0, -3.6];
-    const fLen = Math.hypot(fEnd[0] - fStart[0], fEnd[1] - fStart[1]);
-    const fg = new THREE.Group();
-    const fMidX = (fStart[0] + fEnd[0]) * 0.5;
-    const fMidZ = (fStart[1] + fEnd[1]) * 0.5;
-    const fBaseY = getElevation(fMidX, fMidZ);
-    fg.position.set(fMidX, fBaseY + 0.55, fMidZ);
-    fg.rotation.y = Math.atan2(-(fEnd[1] - fStart[1]), fEnd[0] - fStart[0]);
-    addBox(fg, fLen, 0.04, 0.04, materials.iron, 0, 0.45, 0);
-    addBox(fg, fLen, 0.035, 0.035, materials.iron, 0, -0.35, 0);
-    for (let k = 0; k < 24; k++) {
-      addBox(fg, 0.022, 0.96, 0.022, materials.iron, ((k / 23) - 0.5) * fLen, 0.02, 0);
+    // Subtle climbing ivy patches on part3's inner courtyard stone walls (e1 West & e2 North, ~75-80% stone visible)
+    {
+      const p3IvyGeo = createVolumetricCardGeo(false);
+      const p3IvyRng = seededRng(33199);
+      const patches = [
+        { edgeIdx: 1, t: 0.34 },
+        { edgeIdx: 1, t: 0.62 },
+        { edgeIdx: 1, t: 0.86 },
+        { edgeIdx: 2, t: 0.28 },
+        { edgeIdx: 2, t: 0.72 },
+      ];
+      for (const patch of patches) {
+        const epA = ext[patch.edgeIdx];
+        const epB = ext[(patch.edgeIdx + 1) % ext.length];
+        const elen = Math.hypot(epB[0] - epA[0], epB[1] - epA[1]) || 1;
+        const tx = (epB[0] - epA[0]) / elen;
+        const tz = (epB[1] - epA[1]) / elen;
+        const nx = tz;
+        const nz = -tx;
+        const baseX = epA[0] + (epB[0] - epA[0]) * patch.t;
+        const baseZ = epA[1] + (epB[1] - epA[1]) * patch.t;
+        const baseG = getElevation(baseX, baseZ);
+        const wallH = Math.max(0.5, part3TopY - baseG);
+        for (let ci = 0; ci < 4; ci++) {
+          const along = (p3IvyRng() - 0.5) * 0.75;
+          const outD = 0.06 + p3IvyRng() * 0.04;
+          const cy = baseG + wallH * (0.45 + p3IvyRng() * 0.48);
+          const card = new THREE.Mesh(p3IvyGeo, materials.c14GardenIvyCard);
+          const sc = 0.36 + p3IvyRng() * 0.26;
+          card.scale.set(sc, sc * 0.92, sc);
+          card.position.set(baseX + tx * along + nx * outD, cy, baseZ + tz * along + nz * outD);
+          card.rotation.set((p3IvyRng() - 0.5) * 0.16, Math.atan2(nx, nz) + (p3IvyRng() - 0.5) * 0.35, (p3IvyRng() - 0.5) * 0.4);
+          card.castShadow = true;
+          card.receiveShadow = true;
+          group.add(card);
+        }
+      }
     }
-    for (const px of [-fLen * 0.5, 0, fLen * 0.5]) {
-      addBox(fg, 0.09, 1.25, 0.09, materials.c02DarkWood, px, -0.05, 0, true);
-    }
-    group.add(fg);
   }
 
   // --- LEFT STONE BORDA (part4) WITH LUSH IVY & OLD BARN DOOR (NO WOODPILE!) ---
@@ -1855,18 +2008,18 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       const bDec = bordaEast.decGroup;
       const bPlacer = createFacadePlacer(p4a, p4b, (p4b[1] - p4a[1]) / p4Len, -(p4b[0] - p4a[0]) / p4Len, getElevation);
 
-      // 1. Old weathered plank double barn door at s=0.14 (left foreground end)
-      const doorG = bPlacer.groundAtS(0.14);
+      // 1. Old weathered plank double barn door at s=0.14 (flush on top landing y=12.75)
+      const doorG = 12.75;
       const bDoorH = bPlacer.placeOnFacade(0.14, doorG, 0.03);
       addBox(bDoorH, 2.32, 0.24, 0.14, materials.c02DarkWood, 0, 2.52, 0.04, true);
       addBox(bDoorH, 2.05, 2.48, 0.07, materials.c02BarnDoor, 0, 1.22, 0.03, true);
       bDec.add(bDoorH);
 
-      // 2. SIGNATURE LUSH CLIMBING IVY CURTAIN ON BORDA FACADE (s=0.16..0.64, soil to eave!)
-      const ivyMidG = bPlacer.groundAtS(0.4);
+      // 2. SIGNATURE LUSH CLIMBING IVY CURTAIN ON BORDA FACADE (s=0.23..0.65, clear of door & landing!)
+      const ivyMidG = bPlacer.groundAtS(0.44);
       const ivyH = p4TopY - (ivyMidG - 0.15);
-      const ivyW = p4Len * 0.5;
-      const ivyPlaneH = bPlacer.placeOnFacade(0.4, ivyMidG - 0.1 + ivyH * 0.5, 0.065);
+      const ivyW = p4Len * 0.44;
+      const ivyPlaneH = bPlacer.placeOnFacade(0.44, ivyMidG - 0.1 + ivyH * 0.5, 0.065);
       const ivySheet = new THREE.Mesh(new THREE.PlaneGeometry(ivyW, ivyH + 0.15), materials.c02IvyMat);
       ivySheet.receiveShadow = true;
       ivyPlaneH.add(ivySheet);
@@ -1875,7 +2028,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       // Layered relief ivy leaf cards for natural depth & shadows (NO woodpile, NO faceted blobs!)
       const ivyRng = seededRng(44007);
       for (let i = 0; i < 28; i++) {
-        const sPos = 0.18 + ivyRng() * 0.44;
+        const sPos = 0.23 + ivyRng() * 0.42;
         const gAtS = bPlacer.groundAtS(sPos);
         const hFrac = 0.1 + ivyRng() * 0.85;
         if (sPos < 0.27 && hFrac < 0.52 && ivyRng() > 0.35) continue;
@@ -1981,6 +2134,241 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
       }
       nDec.add(jH);
     }
+  }
+
+  // --- C-02 INTERIOR STONE COURTYARD, ACCESS RAMP, BLACK RAILINGS & SUBTLE WALL IVY ---
+  if (part4 && part3) {
+    const p4b = part4.exterior[0]; // [-11.84, -4.77] SE corner of borda
+    const p4a = part4.exterior[5]; // [-8.32, -17.61] NE corner of borda
+    const L4 = Math.hypot(p4a[0] - p4b[0], p4a[1] - p4b[1]);
+    const vx = (p4a[0] - p4b[0]) / L4; // +v = North along part4_e5
+    const vz = (p4a[1] - p4b[1]) / L4;
+    const ux = -vz; // +u = East into courtyard
+    const uz = vx;
+    const toW = (u, v) => [p4b[0] + u * ux + v * vx, p4b[1] + u * uz + v * vz];
+    const toUV = (x, z) => {
+      const dx = x - p4b[0];
+      const dz = z - p4b[1];
+      return [dx * ux + dz * uz, dx * vx + dz * vz];
+    };
+
+    const vOut = -1.35;
+    const vIn = 1.05;
+    const vLand = 3.05;
+    const uBotOut = 8.05;
+    const uBotIn = 8.52;
+    const uElb = 1.75;
+    const yBot = 12.18;
+    const yTop = 12.75;
+    const rampYAt = (u) => {
+      const t = Math.max(0, Math.min(1, (8.30 - u) / (8.30 - uElb)));
+      return yBot + (yTop - yBot) * t;
+    };
+
+    const rampGroup = new THREE.Group();
+    rampGroup.name = 'c02_courtyard_and_ramp';
+    group.add(rampGroup);
+
+    // 1. Interior courtyard stone paving (villageStonePlaza, +Y upward winding guaranteed by +u x -v)
+    // Patch 1: West pocket between part4, ramp, part3 West wall & part7
+    rampGroup.add(
+      buildCoonsTerrainSheet(
+        [toW(-0.15, 13.38), toW(8.65, 13.38)],
+        [toW(-0.15, 0.95), toW(8.65, 0.95)],
+        [toW(-0.15, 13.38), toW(-0.15, 0.95)],
+        [toW(8.65, 13.38), toW(8.65, 0.95)],
+        14,
+        16,
+        0.056,
+        getElevation,
+        materials.villageStonePlaza,
+        3.8
+      )
+    );
+    // Patch 2: East connector between part3 North wall, Plaza Central NW & part7 5-arch arcade
+    rampGroup.add(
+      buildCoonsTerrainSheet(
+        [toW(8.45, 13.38), toW(19.65, 13.38)],
+        [toW(8.45, 7.15), toW(19.65, 7.15)],
+        [toW(8.45, 13.38), toW(8.45, 7.15)],
+        [toW(19.65, 13.38), toW(19.65, 7.15)],
+        14,
+        10,
+        0.050,
+        getElevation,
+        materials.villageStonePlaza,
+        3.8
+      )
+    );
+
+    // 2. Ramp & L-shaped upper landing top limestone flagstone deck (auto upward +Y winding)
+    const dVerts = [];
+    const dUvs = [];
+    const pushDeckTri = (a, bPt, c) => {
+      const crossY = (bPt[2] - a[2]) * (c[0] - a[0]) - (bPt[0] - a[0]) * (c[2] - a[2]);
+      const p = crossY >= 0 ? [a, bPt, c] : [a, c, bPt];
+      for (const v of p) {
+        dVerts.push(v[0], v[1], v[2]);
+        const [lu, lv] = toUV(v[0], v[2]);
+        dUvs.push(lu / 3.6, lv / 3.6);
+      }
+    };
+    const pushDeckQuad = (a, bPt, c, d) => {
+      pushDeckTri(a, bPt, c);
+      pushDeckTri(a, c, d);
+    };
+    const w3 = (u, v, y) => {
+      const [wx, wz] = toW(u, v);
+      return [wx, y, wz];
+    };
+
+    // Sloped ramp deck (u: 8.05 -> 1.75) + angled SE entry wedge tucked flush to Plaza Central
+    const entryOutY = Math.max(rampYAt(uBotOut), getElevation(...toW(uBotOut, vOut)) + 0.056);
+    const entryMidY = Math.max(rampYAt(uBotIn), getElevation(...toW(uBotIn, 0.0)) + 0.056);
+    pushDeckQuad(
+      w3(uBotOut, vOut, entryOutY),
+      w3(uBotIn, 0.0, entryMidY),
+      w3(uBotIn, vIn, rampYAt(uBotIn)),
+      w3(uBotOut, vIn, rampYAt(uBotOut))
+    );
+    pushDeckQuad(
+      w3(uBotOut, vOut, entryOutY),
+      w3(uBotOut, vIn, rampYAt(uBotOut)),
+      w3(uElb, vIn, yTop),
+      w3(uElb, vOut, yTop)
+    );
+    // Flat upper landing main section & North doorway jog right beside the barn door
+    pushDeckQuad(
+      w3(uElb, vOut, yTop),
+      w3(uElb, vIn, yTop),
+      w3(0.0, vIn, yTop),
+      w3(0.0, vOut, yTop)
+    );
+    pushDeckQuad(
+      w3(uElb, vIn, yTop),
+      w3(uElb, vLand, yTop),
+      w3(0.0, vLand, yTop),
+      w3(0.0, vIn, yTop)
+    );
+
+    const deckGeo = new THREE.BufferGeometry();
+    deckGeo.setAttribute('position', new THREE.Float32BufferAttribute(dVerts, 3));
+    deckGeo.setAttribute('uv', new THREE.Float32BufferAttribute(dUvs, 2));
+    deckGeo.computeVertexNormals();
+    const deckMesh = new THREE.Mesh(deckGeo, materials.villageStonePlaza);
+    deckMesh.receiveShadow = true;
+    rampGroup.add(deckMesh);
+
+    // 3. Outward-facing stone retaining walls buried down to y = 9.5 m
+    const addRetWall = (p1, p2, topY1, topY2) => {
+      const mesh = new THREE.Mesh(buildSlopedWallQuad(p1, p2, 9.5, topY1, topY2, 3.0), stoneMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      rampGroup.add(mesh);
+    };
+    addRetWall(toW(uBotOut, vOut), toW(uElb, vOut), entryOutY, yTop); // outer South sloped
+    addRetWall(toW(uElb, vOut), toW(0.0, vOut), yTop, yTop); // outer South landing
+    addRetWall(toW(0.0, vOut), toW(0.0, 0.0), yTop, yTop); // West end at barn corner
+    addRetWall(toW(0.0, vLand), toW(uElb, vLand), yTop, yTop); // North landing
+    addRetWall(toW(uElb, vLand), toW(uElb, vIn), yTop, yTop); // East landing
+    addRetWall(toW(uElb, vIn), toW(uBotIn, vIn), yTop, rampYAt(uBotIn)); // inner North sloped
+    // Small closing end cheek along street mouth from entryOut to part3 SW corner
+    addRetWall(toW(uBotIn, 0.0), toW(uBotOut, vOut), entryMidY, entryOutY);
+
+    // Dressed limestone coping cap along top edge of both retaining walls
+    const addCopingBar = (pA, pB) => {
+      const vA = new THREE.Vector3(...pA);
+      const vB = new THREE.Vector3(...pB);
+      const dir = vB.clone().sub(vA);
+      const horiz = Math.hypot(dir.x, dir.z);
+      const len = dir.length();
+      if (len < 0.04) return;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, 0.07, 0.18), materials.lintelStone);
+      cap.position.copy(vA).addScaledVector(dir, 0.5);
+      cap.rotation.order = 'YXZ';
+      cap.rotation.y = Math.atan2(-dir.z, dir.x);
+      cap.rotation.z = Math.atan2(dir.y, horiz);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      rampGroup.add(cap);
+    };
+    addCopingBar(w3(uBotOut, vOut + 0.06, entryOutY), w3(uElb, vOut + 0.06, yTop));
+    addCopingBar(w3(uElb, vOut + 0.06, yTop), w3(0.0, vOut + 0.06, yTop));
+    addCopingBar(w3(0.06, vOut + 0.06, yTop), w3(0.06, 0.0, yTop));
+    addCopingBar(w3(uBotIn, vIn - 0.06, rampYAt(uBotIn)), w3(uElb - 0.06, vIn - 0.06, yTop));
+    addCopingBar(w3(uElb - 0.06, vIn - 0.06, yTop), w3(uElb - 0.06, vLand - 0.06, yTop));
+    addCopingBar(w3(uElb - 0.06, vLand - 0.06, yTop), w3(0.0, vLand - 0.06, yTop));
+
+    // 4. Black wrought-iron railings on BOTH sides of the ramp & upper landing drop-off
+    addRampBlackRailing(
+      rampGroup,
+      [
+        w3(uBotOut, vOut + 0.06, entryOutY + 0.03),
+        w3(uElb, vOut + 0.06, yTop + 0.03),
+        w3(0.06, vOut + 0.06, yTop + 0.03),
+        w3(0.06, 0.0, yTop + 0.03),
+      ],
+      0.94,
+      materials.iron,
+      collisionPolys,
+      b.id
+    );
+    addRampBlackRailing(
+      rampGroup,
+      [
+        w3(uBotIn - 0.06, vIn - 0.06, rampYAt(uBotIn - 0.06) + 0.03),
+        w3(uElb - 0.06, vIn - 0.06, yTop + 0.03),
+        w3(uElb - 0.06, vLand - 0.06, yTop + 0.03),
+        w3(0.06, vLand - 0.06, yTop + 0.03),
+      ],
+      0.94,
+      materials.iron,
+      collisionPolys,
+      b.id
+    );
+
+    // 5. Subtle, restrained climbing ivy on the ramp's inner courtyard retaining walls (~75-80% stone visible)
+    const rIvyGeo = createVolumetricCardGeo(false);
+    const rIvyRng = seededRng(20299);
+    const rIvyClusters = [
+      { pos: toW(7.1, vIn), top: rampYAt(7.1), nx: vx, nz: vz, tx: ux, tz: uz },
+      { pos: toW(5.2, vIn), top: rampYAt(5.2), nx: vx, nz: vz, tx: ux, tz: uz },
+      { pos: toW(3.1, vIn), top: rampYAt(3.1), nx: vx, nz: vz, tx: ux, tz: uz },
+      { pos: toW(uElb, 2.2), top: yTop, nx: ux, nz: uz, tx: vx, tz: vz },
+      { pos: toW(0.85, vLand), top: yTop, nx: vx, nz: vz, tx: ux, tz: uz },
+    ];
+    for (const cl of rIvyClusters) {
+      const baseG = getElevation(cl.pos[0], cl.pos[1]);
+      const wallH = Math.max(0.35, cl.top - baseG);
+      const count = 3 + (rIvyRng() > 0.5 ? 1 : 0);
+      for (let i = 0; i < count; i++) {
+        const along = (rIvyRng() - 0.5) * 0.65;
+        const outD = 0.06 + rIvyRng() * 0.03;
+        const cy = baseG + wallH * (0.42 + rIvyRng() * 0.50);
+        const card = new THREE.Mesh(rIvyGeo, materials.c14GardenIvyCard);
+        const sc = 0.34 + rIvyRng() * 0.22;
+        card.scale.set(sc, sc * 0.90, sc);
+        card.position.set(cl.pos[0] + cl.tx * along + cl.nx * outD, cy, cl.pos[1] + cl.tz * along + cl.nz * outD);
+        card.rotation.set((rIvyRng() - 0.5) * 0.16, Math.atan2(cl.nx, cl.nz) + (rIvyRng() - 0.5) * 0.35, (rIvyRng() - 0.5) * 0.4);
+        card.castShadow = true;
+        card.receiveShadow = true;
+        rampGroup.add(card);
+      }
+    }
+
+    // 6. Walkable surfaces so player smoothly walks up the ramp to the barn door landing
+    walkSurfaces.push(
+      makeWalkQuad(
+        [toW(uBotOut, vOut), toW(0.0, vOut), toW(0.0, vIn), toW(uBotIn, vIn), toW(uBotIn, 0.0)],
+        (x, z) => rampYAt(toUV(x, z)[0]),
+        true
+      ),
+      makeWalkQuad(
+        [toW(uElb, vIn), toW(0.0, vIn), toW(0.0, vLand), toW(uElb, vLand)],
+        () => yTop,
+        true
+      )
+    );
   }
 
   // --- 2-STORY PITCHED-ROOF STONE WING (part1) ---
@@ -2644,6 +3032,7 @@ export function buildHouseC02(group, b, getElevation, materials, clickableMeshes
     mainFacade: mainFacadeInfo,
     buildingMaxY: Math.max(buildingMaxY, unifiedEaveY + 3.6),
     lanternRefs,
+    walkSurfaces,
     customFocus: {
       x: 8.5,
       z: 1.5,

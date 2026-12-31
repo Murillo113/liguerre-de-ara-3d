@@ -962,7 +962,7 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     [-18.5, 10.5],
     [-13.5, 7.0],
     [-8.5, 3.3],
-    [-4.0, -1.8],
+    [-4.50, -1.25],
   ];
   const westWallBorder = [
     [-53.2, 12.6],
@@ -976,12 +976,12 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
     [-36.0, -14.5],
     [-26.5, -15.2],
     [-21.2, -7.6],
-    [-11.8, -4.8],
-    [-3.6, -2.5],
+    [-12.20, -3.47],
+    [-4.43, -1.34],
   ];
   const eastCornerBorder = [
-    [-3.6, -2.5],
-    [-4.0, -1.8],
+    [-4.43, -1.34],
+    [-4.50, -1.25],
   ];
 
   // Short-grass mowed meadow Coons patch (40 x 28, no tall grass tufts!)
@@ -1043,9 +1043,9 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // Plaza Central (wall-to-wall: C-02 SE, C-01 North, C-07 NW, C-04 West & C-08 West)
   group.add(
     buildCoonsTerrainSheet(
-      [[-4.5, -2.5], [19.8, -3.6]],
+      [[-4.9, -1.8], [19.8, -3.6]],
       [[-3.2, 9.6], [13.2, 13.1], [15.6, 13.4]],
-      [[-4.5, -2.5], [-4.0, 4.5], [-3.2, 9.6]],
+      [[-4.9, -1.8], [-4.0, 4.5], [-3.2, 9.6]],
       [[19.8, -3.6], [19.0, 10.6], [15.6, 13.4]],
       18,
       14,
@@ -1091,11 +1091,11 @@ export function buildVillageStreetsAndEntrancePlot(scene, getElevation, material
   // Plaza Central NW (courtyard in front of C-02's double-arch gallery, between C-02 part3 & C-06)
   group.add(
     buildCoonsTerrainSheet(
-      [[2.2, -11.0], [14.2, -10.5]],
-      [[2.2, -2.2], [15.0, -2.8]],
-      [[2.2, -11.0], [2.2, -2.2]],
+      [[1.75, -11.0], [14.2, -10.5]],
+      [[-0.35, -1.6], [15.0, -2.8]],
+      [[1.75, -11.0], [-0.35, -1.6]],
       [[14.2, -10.5], [15.0, -2.8]],
-      10,
+      12,
       8,
       0.052,
       getElevation,
