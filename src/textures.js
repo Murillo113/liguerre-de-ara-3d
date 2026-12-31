@@ -380,6 +380,7 @@ export function createMaterialLibrary() {
     ...createC31C34Materials(),
     ...createC05Materials(),
     ...createC18Materials(),
+    ...createC45Materials(),
   };
 }
 
@@ -9741,6 +9742,226 @@ function createC07Materials() {
       roughness: 0.95,
       metalness: 0.0,
       side: THREE.DoubleSide,
+    }),
+  };
+}
+
+/**
+ * Generates procedural architectural & landscape materials for Casa C-45 (SIGPAC-Norte-2):
+ * grey-olive Sobrarbe rubble limestone, weathered terracotta barrel tiles (teja árabe),
+ * irregular limestone patio flagstones, lush trimmed front lawn grass, dark bronze frames,
+ * charcoal entrance door, pale cream-grey corbels, and subtle warm interior backing.
+ */
+function createC45Materials() {
+  const rng = mulberry32(450219);
+
+  // 1. Grey-olive weathered Sobrarbe rubble limestone masonry
+  const c45Stone = generateStonePair(
+    45021,
+    {
+      mortar: '#59554d',
+      stones: [
+        [138, 134, 122],
+        [116, 113, 103],
+        [156, 149, 134],
+        [96, 95, 88],
+        [166, 158, 142],
+        [126, 120, 108],
+      ],
+    },
+    { rows: 16, gap: 3.2, ashlar: false }
+  );
+  const sImg = c45Stone.map.image;
+  const sCtx = sImg.getContext('2d');
+  const sSz = sImg.width;
+  for (let i = 0; i < 420; i++) {
+    const fx = rng() * sSz;
+    const fy = rng() * sSz;
+    const fr = 1.4 + rng() * 4.8;
+    const pick = rng();
+    if (pick < 0.42) sCtx.fillStyle = `rgba(196, 188, 168, ${0.10 + rng() * 0.14})`;
+    else if (pick < 0.76) sCtx.fillStyle = `rgba(138, 128, 108, ${0.09 + rng() * 0.13})`;
+    else sCtx.fillStyle = `rgba(68, 66, 58, ${0.11 + rng() * 0.13})`;
+    sCtx.beginPath();
+    sCtx.arc(fx, fy, fr, 0, Math.PI * 2);
+    sCtx.fill();
+  }
+  c45Stone.map.needsUpdate = true;
+
+  // 2. Weathered brown-terracotta barrel tiles (teja árabe)
+  const rc = makeCanvas(256, 256);
+  const rb = makeCanvas(256, 256);
+  const rctx = rc.getContext('2d');
+  const rbctx = rb.getContext('2d');
+  rctx.fillStyle = '#644331';
+  rctx.fillRect(0, 0, 256, 256);
+  rbctx.fillStyle = '#808080';
+  rbctx.fillRect(0, 0, 256, 256);
+  const tileCols = 10;
+  const tileRows = 8;
+  const cw = 256 / tileCols;
+  const rh = 256 / tileRows;
+  const tilePalette = ['#7b533d', '#644331', '#8b6046', '#724c37', '#805640'];
+  for (let row = 0; row < tileRows; row++) {
+    const y0 = row * rh;
+    for (let col = 0; col < tileCols; col++) {
+      const x0 = col * cw;
+      const base = tilePalette[Math.floor(rng() * tilePalette.length)];
+      const grad = rctx.createLinearGradient(x0, y0, x0 + cw, y0);
+      grad.addColorStop(0.0, 'rgba(32, 20, 14, 0.72)');
+      grad.addColorStop(0.24, base);
+      grad.addColorStop(0.55, '#96684c');
+      grad.addColorStop(0.84, base);
+      grad.addColorStop(1.0, 'rgba(26, 16, 11, 0.78)');
+      rctx.fillStyle = base;
+      rctx.fillRect(x0, y0, cw, rh);
+      rctx.fillStyle = grad;
+      rctx.fillRect(x0, y0, cw, rh);
+      // Horizontal overlapping lip shadow
+      rctx.fillStyle = 'rgba(22, 14, 10, 0.56)';
+      rctx.fillRect(x0, y0 + rh - 3.2, cw, 3.2);
+      // Subtle moss / mineral variation
+      if (rng() < 0.35) {
+        rctx.fillStyle = `rgba(92, 98, 68, ${0.10 + rng() * 0.14})`;
+        rctx.beginPath();
+        rctx.arc(x0 + rng() * cw, y0 + rng() * rh, 3 + rng() * 5, 0, Math.PI * 2);
+        rctx.fill();
+      }
+      // Curved barrel bump profile
+      const bGrad = rbctx.createLinearGradient(x0, y0, x0 + cw, y0);
+      bGrad.addColorStop(0.0, '#2e2e2e');
+      bGrad.addColorStop(0.5, '#dcdcdc');
+      bGrad.addColorStop(1.0, '#262626');
+      rbctx.fillStyle = bGrad;
+      rbctx.fillRect(x0, y0, cw, rh - 2);
+      rbctx.fillStyle = '#181818';
+      rbctx.fillRect(x0, y0 + rh - 2, cw, 2);
+    }
+  }
+  const c45RoofMap = configureRepeat(new THREE.CanvasTexture(rc), true);
+  const c45RoofBump = configureRepeat(new THREE.CanvasTexture(rb), false);
+
+  // 3. Warm pale-beige/grey irregular polygonal limestone patio flagstones
+  const pc = makeCanvas(256, 256);
+  const pb = makeCanvas(256, 256);
+  const pctx = pc.getContext('2d');
+  const pbctx = pb.getContext('2d');
+  pctx.fillStyle = '#999284';
+  pctx.fillRect(0, 0, 256, 256);
+  pbctx.fillStyle = '#383838';
+  pbctx.fillRect(0, 0, 256, 256);
+  const gridN = 4;
+  const cell = 256 / gridN;
+  const pts = [];
+  for (let r = 0; r < gridN; r++) {
+    pts[r] = [];
+    for (let c = 0; c < gridN; c++) {
+      pts[r][c] = [
+        c * cell + (rng() - 0.5) * cell * 0.34,
+        r * cell + (rng() - 0.5) * cell * 0.34,
+      ];
+    }
+  }
+  for (let r = 0; r < gridN; r++) {
+    for (let c = 0; c < gridN; c++) {
+      const r1 = (r + 1) % gridN;
+      const c1 = (c + 1) % gridN;
+      const ox = c === gridN - 1 ? 256 : 0;
+      const oy = r === gridN - 1 ? 256 : 0;
+      const q0 = pts[r][c];
+      const q1 = [pts[r][c1][0] + ox, pts[r][c1][1]];
+      const q2 = [pts[r1][c1][0] + ox, pts[r1][c1][1] + oy];
+      const q3 = [pts[r1][c][0], pts[r1][c][1] + oy];
+      const v = 186 + Math.floor((rng() - 0.5) * 32);
+      const col = `rgb(${v}, ${v - 5}, ${v - 14})`;
+      for (const sx of [0, -256, 256]) {
+        for (const sy of [0, -256, 256]) {
+          pctx.fillStyle = col;
+          pctx.strokeStyle = '#7c7669';
+          pctx.lineWidth = 3.2;
+          pctx.beginPath();
+          pctx.moveTo(q0[0] + sx, q0[1] + sy);
+          pctx.lineTo(q1[0] + sx, q1[1] + sy);
+          pctx.lineTo(q2[0] + sx, q2[1] + sy);
+          pctx.lineTo(q3[0] + sx, q3[1] + sy);
+          pctx.closePath();
+          pctx.fill();
+          pctx.stroke();
+
+          const bv = 160 + Math.floor((rng() - 0.5) * 40);
+          pbctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          pbctx.strokeStyle = '#202020';
+          pbctx.lineWidth = 3.6;
+          pbctx.beginPath();
+          pbctx.moveTo(q0[0] + sx, q0[1] + sy);
+          pbctx.lineTo(q1[0] + sx, q1[1] + sy);
+          pbctx.lineTo(q2[0] + sx, q2[1] + sy);
+          pbctx.lineTo(q3[0] + sx, q3[1] + sy);
+          pbctx.closePath();
+          pbctx.fill();
+          pbctx.stroke();
+        }
+      }
+    }
+  }
+  for (let i = 0; i < 1400; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    pctx.fillStyle = rng() > 0.5 ? 'rgba(240,234,220,0.08)' : 'rgba(90,84,74,0.09)';
+    pctx.fillRect(gx, gy, 2, 2);
+  }
+  const c45PatioMap = configureRepeat(new THREE.CanvasTexture(pc), true);
+  const c45PatioBump = configureRepeat(new THREE.CanvasTexture(pb), false);
+
+  // 4. Lush trimmed deep-green Sobrarbe lawn grass
+  const gc = makeCanvas(256, 256);
+  const gctx = gc.getContext('2d');
+  gctx.fillStyle = '#4b702f';
+  gctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 42; i++) {
+    const cx = rng() * 256;
+    const cy = rng() * 256;
+    const rad = 18 + rng() * 38;
+    const g = gctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+    g.addColorStop(0, rng() > 0.45 ? 'rgba(90, 129, 57, 0.34)' : 'rgba(62, 95, 37, 0.36)');
+    g.addColorStop(1, 'rgba(75, 112, 47, 0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  const bladeCols = ['#5a8139', '#4b702f', '#3e5f25', '#689042', '#355420'];
+  for (let i = 0; i < 2400; i++) {
+    const gx = rng() * 256;
+    const gy = rng() * 256;
+    gctx.fillStyle = bladeCols[Math.floor(rng() * bladeCols.length)];
+    gctx.fillRect(gx, gy, 1.5, 3 + rng() * 3);
+  }
+  const c45LawnMap = configureRepeat(new THREE.CanvasTexture(gc), true);
+
+  return {
+    c45Stone,
+    c45TerracottaRoof: { map: c45RoofMap, bumpMap: c45RoofBump },
+    c45PatioFlagstone: new THREE.MeshStandardMaterial({
+      map: c45PatioMap,
+      bumpMap: c45PatioBump,
+      bumpScale: 0.08,
+      roughness: 0.90,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    }),
+    c45LawnGrass: new THREE.MeshStandardMaterial({
+      map: c45LawnMap,
+      roughness: 0.95,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    c45WindowFrame: new THREE.MeshStandardMaterial({ color: 0x2f251e, roughness: 0.56, metalness: 0.15 }),
+    c45FrontDoor: new THREE.MeshStandardMaterial({ color: 0x202325, roughness: 0.72, metalness: 0.12 }),
+    c45CorbelMat: new THREE.MeshStandardMaterial({ color: 0xd9d4ca, roughness: 0.85, metalness: 0.01 }),
+    c45InteriorWarm: new THREE.MeshStandardMaterial({
+      color: 0x4a3d30,
+      emissive: 0x6b4b28,
+      emissiveIntensity: 0.16,
+      roughness: 0.9,
     }),
   };
 }

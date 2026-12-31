@@ -103,6 +103,24 @@ export async function createTerrain(scene, materials) {
     }
   }
 
+  // Flatten the 4x3 DEM grid nodes covering Casa C-45's extended South front patio and lawn
+  // (x in [27, 43], z in [-149, -137.5]) directly in innerGrid.heights to y = -0.72 m so the
+  // 15.6 m front terrace, curved stone walkway, and lawn sit completely level without affecting
+  // C-34, C-44, or northern road 1C.
+  {
+    const stepX = innerGrid.width / (innerGrid.cols - 1);
+    const stepZ = innerGrid.depth / (innerGrid.rows - 1);
+    for (let r = 0; r < innerGrid.rows; r++) {
+      const vz = innerGrid.minZ + r * stepZ;
+      if (vz < -149.0 || vz > -137.5) continue;
+      for (let c = 0; c < innerGrid.cols; c++) {
+        const vx = innerGrid.minX + c * stepX;
+        if (vx < 27.0 || vx > 43.0) continue;
+        innerGrid.heights[r * innerGrid.cols + c] = -0.72;
+      }
+    }
+  }
+
   const outerGrid = buildElevGrid(outerJson);
 
   const texLoader = new THREE.TextureLoader();
