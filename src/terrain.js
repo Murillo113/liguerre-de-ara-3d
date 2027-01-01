@@ -602,10 +602,10 @@ export async function createTerrain(scene, materials) {
           }
         }
         // Protect Casa C-45's elevated South lawn
-        if (x > 26.0 && z < -140.0) {
+        if (x >= 25.0 && z < -134.0) {
           const u45 = (x - 29.01) * 0.838275 + (z - -147.70) * 0.545248;
           const v45 = (x - 29.01) * -0.545248 + (z - -147.70) * 0.838275;
-          if (u45 >= -1.8 && u45 <= 17.5 && v45 > -1.5) {
+          if (u45 >= -1.8 && u45 <= 17.5 && v45 > -1.5 && v45 <= 10.5) {
             w *= 1.0 - smoothstep(-1.5, -0.2, v45);
           }
         }
@@ -890,6 +890,18 @@ export async function createTerrain(scene, materials) {
       const margin = p1c.s >= 8.0 && p1c.s <= 48.0 ? 0.65 : 0.45;
       if (p1c.s >= 1.5 && p1c.d <= p1c.hw + margin) {
         vy -= 0.55;
+      }
+    }
+    // Depress covered 5m terrain vertices strictly beneath Casa C-45's opaque South lawn pad
+    // so coarse hillside triangles never poke through the grass or curved stepping-stone path.
+    if (vx >= 25.5 && vx <= 43.0 && vz >= -149.0 && vz <= -131.5) {
+      const u45 = (vx - 29.01) * 0.838275 + (vz - -147.70) * 0.545248;
+      const v45 = (vx - 29.01) * -0.545248 + (vz - -147.70) * 0.838275;
+      if (
+        (u45 >= -1.2 && u45 <= 16.5 && v45 >= 0.25 && v45 <= 9.0) ||
+        (vx >= 26.5 && vx <= 34.0 && vz >= -135.5 && vz <= -131.5)
+      ) {
+        vy = Math.min(vy, -0.86);
       }
     }
     // Gently depress 5m terrain vertices strictly beneath the opaque West asphalt access road & farm spur
