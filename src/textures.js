@@ -7088,6 +7088,300 @@ function createVillageGroundMaterials() {
               side: THREE.DoubleSide,
             }),
             ...(() => {
+              // 5b. Wide well-graded car-width Pyrenean compacted dirt road (southWestCarTrack)
+              const swRng = mulberry32(253301);
+              const swSz = 512;
+              const swC = makeCanvas(swSz, swSz);
+              const swB = makeCanvas(swSz, swSz);
+              const swCtx = swC.getContext('2d');
+              const swBCtx = swB.getContext('2d');
+
+              swCtx.fillStyle = '#9a8a72';
+              swCtx.fillRect(0, 0, swSz, swSz);
+              swBCtx.fillStyle = '#787878';
+              swBCtx.fillRect(0, 0, swSz, swSz);
+
+              // Mottled warm ochre-tan soil patches (seamless in V)
+              const swSoilCols = ['#8c7d66', '#a89a82', '#7f715d', '#9e8f77'];
+              for (let i = 0; i < 420; i++) {
+                const ex = swRng() * swSz;
+                const ey = swRng() * swSz;
+                const rx = 12 + swRng() * 34;
+                const ry = 18 + swRng() * 44;
+                swCtx.fillStyle = swSoilCols[Math.floor(swRng() * swSoilCols.length)];
+                swCtx.globalAlpha = 0.20 + swRng() * 0.12;
+                for (const oy of [0, -swSz, swSz]) {
+                  if (ey + oy + ry < 0 || ey + oy - ry > swSz) continue;
+                  swCtx.beginPath();
+                  swCtx.ellipse(ex, ey + oy, rx, ry, 0, 0, Math.PI * 2);
+                  swCtx.fill();
+                }
+              }
+
+              // Two smooth compacted car wheel tracks (u = 0.28 & 0.72, width ~0.16 each)
+              for (const rc of [0.28, 0.72]) {
+                const grad = swCtx.createLinearGradient((rc - 0.13) * swSz, 0, (rc + 0.13) * swSz, 0);
+                grad.addColorStop(0.0, 'rgba(171,160,140,0)');
+                grad.addColorStop(0.28, 'rgba(171,160,140,0.42)');
+                grad.addColorStop(0.5, 'rgba(178,167,147,0.56)');
+                grad.addColorStop(0.72, 'rgba(171,160,140,0.42)');
+                grad.addColorStop(1.0, 'rgba(171,160,140,0)');
+                swCtx.globalAlpha = 1.0;
+                swCtx.fillStyle = grad;
+                swCtx.fillRect((rc - 0.13) * swSz, 0, 0.26 * swSz, swSz);
+
+                const bGrad = swBCtx.createLinearGradient((rc - 0.11) * swSz, 0, (rc + 0.11) * swSz, 0);
+                bGrad.addColorStop(0.0, 'rgba(92,92,92,0)');
+                bGrad.addColorStop(0.5, 'rgba(84,84,84,0.45)');
+                bGrad.addColorStop(1.0, 'rgba(92,92,92,0)');
+                swBCtx.fillStyle = bGrad;
+                swBCtx.fillRect((rc - 0.11) * swSz, 0, 0.22 * swSz, swSz);
+              }
+
+              // Subtle lengthwise drag streaks along compacted tracks
+              for (let i = 0; i < 240; i++) {
+                const rc = swRng() > 0.5 ? 0.28 : 0.72;
+                const u = rc + (swRng() - 0.5) * 0.17;
+                const x = u * swSz;
+                const y = swRng() * swSz;
+                const rw = 2.5 + swRng() * 7.5;
+                const rh = 38 + swRng() * 90;
+                swCtx.fillStyle = swRng() > 0.45 ? '#b3a790' : '#857761';
+                swCtx.globalAlpha = 0.20;
+                for (const oy of [0, -swSz, swSz]) {
+                  swCtx.beginPath();
+                  swCtx.ellipse(x, y + oy, rw, rh, 0, 0, Math.PI * 2);
+                  swCtx.fill();
+                }
+              }
+              swCtx.globalAlpha = 1.0;
+
+              // Gently raised fine crushed-limestone crown (u = 0.42..0.58) + subtle scattered grit
+              const swPebCols = ['#b9ae9a', '#a89d88', '#958b7a', '#c4b9a6', '#857a69'];
+              for (let i = 0; i < 880; i++) {
+                const inCrown = swRng() < 0.54;
+                const u = inCrown
+                  ? 0.50 + (swRng() - 0.5) * 0.20
+                  : 0.09 + swRng() * 0.82;
+                const cx = u * swSz;
+                const cy = swRng() * swSz;
+                const rx = inCrown ? 1.4 + swRng() * 3.1 : 1.0 + swRng() * 2.5;
+                const ry = rx * (0.58 + swRng() * 0.44);
+                const rot = swRng() * Math.PI;
+                const col = swPebCols[Math.floor(swRng() * swPebCols.length)];
+                const bv = 148 + Math.floor(swRng() * 58);
+                swCtx.globalAlpha = 0.62 + swRng() * 0.26;
+                for (const oy of [0, -swSz, swSz]) {
+                  swCtx.fillStyle = col;
+                  swCtx.beginPath();
+                  swCtx.ellipse(cx, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+                  swCtx.fill();
+                  swBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                  swBCtx.beginPath();
+                  swBCtx.ellipse(cx, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+                  swBCtx.fill();
+                }
+              }
+              swCtx.globalAlpha = 1.0;
+
+              // Very sparse short olive-green grass flecks strictly in the center crown (well-maintained road)
+              const swSparseGrass = ['#5a6f35', '#68793e', '#4c622b'];
+              for (let i = 0; i < 95; i++) {
+                const u = 0.50 + (swRng() - 0.5) * 0.12;
+                const gx = u * swSz;
+                const gy = swRng() * swSz;
+                const r = 2.0 + swRng() * 4.8;
+                swCtx.globalAlpha = 0.34;
+                swCtx.fillStyle = swSparseGrass[Math.floor(swRng() * swSparseGrass.length)];
+                for (const oy of [0, -swSz, swSz]) {
+                  swCtx.beginPath();
+                  swCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+                  swCtx.fill();
+                }
+              }
+              swCtx.globalAlpha = 1.0;
+
+              // Soft earthy-olive verge gradient + fine organic grass dabs (u = 0..0.10 & 0.90..1.0)
+              for (const [x0, x1] of [[0, 0.10 * swSz], [swSz, 0.90 * swSz]]) {
+                const vGrad = swCtx.createLinearGradient(x0, 0, x1, 0);
+                vGrad.addColorStop(0.0, 'rgba(82, 102, 48, 0.50)');
+                vGrad.addColorStop(0.55, 'rgba(82, 102, 48, 0.24)');
+                vGrad.addColorStop(1.0, 'rgba(82, 102, 48, 0)');
+                swCtx.fillStyle = vGrad;
+                swCtx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), swSz);
+              }
+              const swVergeCols = ['#526c31', '#627939', '#465e28', '#7b744d'];
+              for (let i = 0; i < 1100; i++) {
+                const leftSide = i % 2 === 0;
+                const tEdge = Math.pow(swRng(), 1.38);
+                const wave = 0.015 * Math.sin((i / 1100) * Math.PI * 14);
+                const u = leftSide ? tEdge * 0.10 + wave : 1.0 - tEdge * 0.10 - wave;
+                const gx = Math.max(0, Math.min(swSz, u * swSz));
+                const gy = swRng() * swSz;
+                const r = 1.6 + swRng() * 4.2;
+                const col = swVergeCols[Math.floor(swRng() * swVergeCols.length)];
+                const bv = 98 + Math.floor(swRng() * 34);
+                swCtx.globalAlpha = 0.28 + (1.0 - tEdge) * 0.24;
+                for (const oy of [0, -swSz, swSz]) {
+                  swCtx.fillStyle = col;
+                  swCtx.beginPath();
+                  swCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+                  swCtx.fill();
+                  swBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                  swBCtx.beginPath();
+                  swBCtx.arc(gx, gy + oy, r * 0.85, 0, Math.PI * 2);
+                  swBCtx.fill();
+                }
+              }
+              swCtx.globalAlpha = 1.0;
+
+              for (let i = 0; i < 2400; i++) {
+                swCtx.fillStyle = swRng() > 0.5 ? 'rgba(242,234,218,0.08)' : 'rgba(42,34,24,0.09)';
+                swCtx.fillRect(swRng() * swSz, swRng() * swSz, 1.8, 1.8);
+              }
+
+              const swMap = configureRepeat(new THREE.CanvasTexture(swC), true);
+              swMap.wrapS = THREE.ClampToEdgeWrapping;
+              const swBump = configureRepeat(new THREE.CanvasTexture(swB), false);
+              swBump.wrapS = THREE.ClampToEdgeWrapping;
+
+              // 5c. Narrow pedestrian-only single-track mountain dirt footpath (southFootpathDirt)
+              const fpRng = mulberry32(253302);
+              const fpSz = 512;
+              const fpC = makeCanvas(fpSz, fpSz);
+              const fpB = makeCanvas(fpSz, fpSz);
+              const fpCtx = fpC.getContext('2d');
+              const fpBCtx = fpB.getContext('2d');
+
+              fpCtx.fillStyle = '#88765d';
+              fpCtx.fillRect(0, 0, fpSz, fpSz);
+              fpBCtx.fillStyle = '#6f6f6f';
+              fpBCtx.fillRect(0, 0, fpSz, fpSz);
+
+              const fpSoilCols = ['#786750', '#99886f', '#6d5d48', '#8e7c63'];
+              for (let i = 0; i < 360; i++) {
+                const ex = fpRng() * fpSz;
+                const ey = fpRng() * fpSz;
+                const er = 10 + fpRng() * 28;
+                fpCtx.fillStyle = fpSoilCols[Math.floor(fpRng() * fpSoilCols.length)];
+                fpCtx.globalAlpha = 0.24 + fpRng() * 0.14;
+                for (const oy of [0, -fpSz, fpSz]) {
+                  if (ey + oy + er < 0 || ey + oy - er > fpSz) continue;
+                  fpCtx.beginPath();
+                  fpCtx.arc(ex, ey + oy, er, 0, Math.PI * 2);
+                  fpCtx.fill();
+                }
+              }
+
+              // Single worn central walking tread (u = 0.22..0.78) — no double car ruts
+              const fpTread = fpCtx.createLinearGradient(0.18 * fpSz, 0, 0.82 * fpSz, 0);
+              fpTread.addColorStop(0.0, 'rgba(154,136,110,0)');
+              fpTread.addColorStop(0.28, 'rgba(154,136,110,0.28)');
+              fpTread.addColorStop(0.50, 'rgba(166,149,122,0.44)');
+              fpTread.addColorStop(0.72, 'rgba(154,136,110,0.28)');
+              fpTread.addColorStop(1.0, 'rgba(154,136,110,0)');
+              fpCtx.globalAlpha = 1.0;
+              fpCtx.fillStyle = fpTread;
+              fpCtx.fillRect(0.18 * fpSz, 0, 0.64 * fpSz, fpSz);
+
+              // Embedded fine organic Pyrenean pebbles concentrated along single tread
+              const fpPebCols = ['#b8ad99', '#a39783', '#8a7e6d', '#c5baa7', '#726655'];
+              for (let i = 0; i < 620; i++) {
+                const u = 0.20 + fpRng() * 0.60;
+                const cx = u * fpSz;
+                const cy = fpRng() * fpSz;
+                const rx = 1.3 + fpRng() * 3.4;
+                const ry = rx * (0.58 + fpRng() * 0.44);
+                const rot = fpRng() * Math.PI;
+                const col = fpPebCols[Math.floor(fpRng() * fpPebCols.length)];
+                const bv = 150 + Math.floor(fpRng() * 58);
+                fpCtx.globalAlpha = 0.55 + fpRng() * 0.27;
+                for (const oy of [0, -fpSz, fpSz]) {
+                  fpCtx.fillStyle = col;
+                  fpCtx.beginPath();
+                  fpCtx.ellipse(cx, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+                  fpCtx.fill();
+                  fpCtx.strokeStyle = 'rgba(46,38,28,0.22)';
+                  fpCtx.lineWidth = 0.8;
+                  fpCtx.stroke();
+                  fpBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                  fpBCtx.beginPath();
+                  fpBCtx.ellipse(cx, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+                  fpBCtx.fill();
+                }
+              }
+              fpCtx.globalAlpha = 1.0;
+
+              // Natural earthy-olive flank gradient + fine wild mountain grass dabs (u = 0..0.22 & 0.78..1.0)
+              for (const [x0, x1] of [[0, 0.22 * fpSz], [fpSz, 0.78 * fpSz]]) {
+                const fGrad = fpCtx.createLinearGradient(x0, 0, x1, 0);
+                fGrad.addColorStop(0.0, 'rgba(66, 94, 38, 0.58)');
+                fGrad.addColorStop(0.55, 'rgba(72, 96, 42, 0.30)');
+                fGrad.addColorStop(1.0, 'rgba(72, 96, 42, 0)');
+                fpCtx.fillStyle = fGrad;
+                fpCtx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), fpSz);
+              }
+              const fpGrassCols = ['#3f6127', '#517331', '#345220', '#6a743a'];
+              for (let i = 0; i < 1600; i++) {
+                const leftSide = i % 2 === 0;
+                const tEdge = Math.pow(fpRng(), 1.32);
+                const wave = 0.025 * Math.sin((i / 1600) * Math.PI * 12);
+                const u = leftSide ? tEdge * 0.22 + wave : 1.0 - tEdge * 0.22 - wave;
+                const gx = Math.max(0, Math.min(fpSz, u * fpSz));
+                const gy = fpRng() * fpSz;
+                const r = 1.8 + fpRng() * 4.8;
+                const col = fpGrassCols[Math.floor(fpRng() * fpGrassCols.length)];
+                const bv = 88 + Math.floor(fpRng() * 40);
+                fpCtx.globalAlpha = 0.32 + (1.0 - tEdge) * 0.26;
+                for (const oy of [0, -fpSz, fpSz]) {
+                  fpCtx.fillStyle = col;
+                  fpCtx.beginPath();
+                  fpCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+                  fpCtx.fill();
+                  fpBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                  fpBCtx.beginPath();
+                  fpBCtx.arc(gx, gy + oy, r * 0.85, 0, Math.PI * 2);
+                  fpBCtx.fill();
+                }
+              }
+              fpCtx.globalAlpha = 1.0;
+
+              for (let i = 0; i < 2400; i++) {
+                fpCtx.fillStyle = fpRng() > 0.5 ? 'rgba(232,222,205,0.07)' : 'rgba(34,28,18,0.10)';
+                fpCtx.fillRect(fpRng() * fpSz, fpRng() * fpSz, 1.8, 1.8);
+              }
+
+              const fpMap = configureRepeat(new THREE.CanvasTexture(fpC), true);
+              fpMap.wrapS = THREE.ClampToEdgeWrapping;
+              const fpBump = configureRepeat(new THREE.CanvasTexture(fpB), false);
+              fpBump.wrapS = THREE.ClampToEdgeWrapping;
+
+              return {
+                southWestCarTrack: new THREE.MeshStandardMaterial({
+                  map: swMap,
+                  bumpMap: swBump,
+                  bumpScale: 0.11,
+                  roughness: 0.95,
+                  metalness: 0.01,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -2,
+                  polygonOffsetUnits: -2,
+                  side: THREE.DoubleSide,
+                }),
+                southFootpathDirt: new THREE.MeshStandardMaterial({
+                  map: fpMap,
+                  bumpMap: fpBump,
+                  bumpScale: 0.11,
+                  roughness: 0.96,
+                  metalness: 0.01,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -2,
+                  polygonOffsetUnits: -2,
+                  side: THREE.DoubleSide,
+                }),
+              };
+            })(),
+            ...(() => {
               // 6. Weathered rural Pyrenean asphalt access road (villageAsphaltRoad)
               // u in [0..1] across width, v repeats lengthwise (wrapped seamlessly in Y)
               const asRng = mulberry32(190421);

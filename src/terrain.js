@@ -3,6 +3,12 @@ import { queryRioAraChannel } from './river_course.js';
 import { getEastRoadSamples, queryEastRoad } from './east_road.js';
 import { getCaminoSanVicenteSamples, queryCaminoSanVicente } from './camino_san_vicente.js';
 import { getBarrancoSamples, queryBarranco, BARRANCO_CULVERT } from './barranco.js';
+import {
+  getWestDirtTrackSamples,
+  getSouthFootpathSamples,
+  queryWestDirtTrack,
+  querySouthFootpath,
+} from './south_paths.js';
 
 function decodeBase64Uint16(b64) {
   const bin = atob(b64);
@@ -394,6 +400,55 @@ export async function createTerrain(scene, materials) {
       svD1 * smoothstep(svTotalArc - 14.0, svTotalArc, s);
   }
 
+  // Precompute Gaussian-smoothed centerline elevations for the southern fork paths
+  // (sampled directly from raw DEM so C-33's outer feather does not bump the road)
+  function buildSmoothSampleElevs(samples, sigma, halfWin, pinLen) {
+    const total = samples[samples.length - 1].arcLen;
+    const raw = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      raw[i] = innerGrid.sample(samples[i].vals[0], samples[i].vals[1]);
+    }
+    const sm = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      const si = samples[i].arcLen;
+      let wSum = 0;
+      let vSum = 0;
+      const k0 = Math.max(0, i - halfWin);
+      const k1 = Math.min(samples.length - 1, i + halfWin);
+      for (let k = k0; k <= k1; k++) {
+        const du = (samples[k].arcLen - si) / sigma;
+        const wk = Math.exp(-0.5 * du * du);
+        wSum += wk;
+        vSum += wk * raw[k];
+      }
+      sm[i] = vSum / wSum;
+    }
+    const d0 = raw[0] - sm[0];
+    const d1 = raw[samples.length - 1] - sm[samples.length - 1];
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i].arcLen;
+      sm[i] +=
+        d0 * (1.0 - smoothstep(0.0, pinLen, s)) +
+        d1 * smoothstep(total - pinLen, total, s);
+    }
+    return { totalArc: total, smoothY: sm };
+  }
+
+  const westDirtSamples = getWestDirtTrackSamples(1.0);
+  const { totalArc: westDirtTotalArc, smoothY: westDirtSmoothY } = buildSmoothSampleElevs(
+    westDirtSamples,
+    10.0,
+    34,
+    14.0
+  );
+  const southFootSamples = getSouthFootpathSamples(1.0);
+  const { totalArc: southFootTotalArc, smoothY: southFootSmoothY } = buildSmoothSampleElevs(
+    southFootSamples,
+    7.0,
+    24,
+    12.0
+  );
+
   // Pre-sampled Gaussian-smoothed spines for West asphalt access road (1A-Asphalt) & C-36 farm spur
   const westMainCtrl = [
     [-52.6, 15.20, 2.35, 2.45], [-54.8, 15.02, 2.55, 2.60], [-61.5, 13.6, 2.60, 2.60],
@@ -586,7 +641,7 @@ export async function createTerrain(scene, materials) {
     const c33Dist = Math.hypot(c33Ox, c33Oy);
     if (c33Dist < 9.0) {
       const w = 1.0 - smoothstep(0.0, 9.0, c33Dist);
-      return rawY + (31.85 - rawY) * w;
+      rawY = rawY + (31.85 - rawY) * w;
     }
 
     // Local cut-and-fill terrace pad strictly on C-32's uphill South/East terrace (leaves North 3-story slope untouched)
@@ -599,7 +654,7 @@ export async function createTerrain(scene, materials) {
     const c32Dist = Math.hypot(c32Ou, c32Ov);
     if (c32Dist < 4.5) {
       const w = 1.0 - smoothstep(0.0, 4.5, c32Dist);
-      return rawY + (22.72 - rawY) * w;
+      rawY = rawY + (22.72 - rawY) * w;
     }
 
     // Smooth cross-level grading along Road 1C (Plaza Norte -> C-26 -> crucero -> Iglesia -> C-34/C-35 -> ramp entry)
@@ -906,6 +961,64 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+    // Cross-level & smooth longitudinal grading along southern fork: wide West car dirt road
+    if (x >= -448.0 && x <= -26.0 && z >= -58.0 && z <= 104.0) {
+      const wq = queryWestDirtTrack(x, z);
+      if (wq) {
+        const core = wq.hw + 0.65;
+        const feather = 4.2;
+        if (wq.dist < core + feather) {
+          let w = 1.0 - smoothstep(core, core + feather, wq.dist);
+          if (wq.arcLen < 5.5) {
+            w *= smoothstep(0.0, 5.5, wq.arcLen);
+          }
+          if (wq.arcLen > westDirtTotalArc - 5.0) {
+            w *= 1.0 - smoothstep(westDirtTotalArc - 5.0, westDirtTotalArc, wq.arcLen);
+          }
+          // Strictly protect C-33 terrace/walnut pad, C-32 terrace/borda pad, and C-25 green lawn
+          if (c33Dist < 2.2) {
+            w *= smoothstep(1.0, 2.2, c33Dist);
+          }
+          if (c32Dist < 1.8) {
+            w *= smoothstep(0.8, 1.8, c32Dist);
+          }
+          if (x >= -36.0 && z <= 90.0) {
+            w *= smoothstep(88.5, 90.0, z);
+          }
+          const cy =
+            westDirtSmoothY[wq.segIdx] +
+            wq.t * (westDirtSmoothY[wq.segIdx + 1] - westDirtSmoothY[wq.segIdx]);
+          rawY = rawY + (cy - rawY) * w;
+        }
+      }
+    }
+    // Cross-level & smooth longitudinal grading along southern fork: narrow South pedestrian footpath
+    if (x >= -210.0 && x <= -26.0 && z >= 88.0 && z <= 472.0) {
+      const sq = querySouthFootpath(x, z);
+      if (sq) {
+        const core = sq.hw + 0.60;
+        const feather = 3.2;
+        if (sq.dist < core + feather) {
+          let w = 1.0 - smoothstep(core, core + feather, sq.dist);
+          if (sq.arcLen < 5.5) {
+            w *= smoothstep(0.0, 5.5, sq.arcLen);
+          }
+          if (sq.arcLen > southFootTotalArc - 5.0) {
+            w *= 1.0 - smoothstep(southFootTotalArc - 5.0, southFootTotalArc, sq.arcLen);
+          }
+          if (c33Dist < 2.2) {
+            w *= smoothstep(1.0, 2.2, c33Dist);
+          }
+          if (x >= -36.0 && z <= 90.0) {
+            w *= smoothstep(88.5, 90.0, z);
+          }
+          const cy =
+            southFootSmoothY[sq.segIdx] +
+            sq.t * (southFootSmoothY[sq.segIdx + 1] - southFootSmoothY[sq.segIdx]);
+          rawY = rawY + (cy - rawY) * w;
+        }
+      }
+    }
     return rawY;
   }
 
@@ -1125,6 +1238,57 @@ export async function createTerrain(scene, materials) {
         } else if (sv.dist <= sv.hw + 4.8 && vy > cy) {
           const t = (sv.dist - (sv.hw + 0.30)) / (4.8 - 0.30);
           vy = Math.min(vy, cy - 0.08 + 0.45 * t);
+        }
+      }
+    }
+    // Depress covered 5m terrain vertices beneath southern fork paths (West car road & South footpath)
+    // and clamp adjacent uphill banks so coarse 5m hillside triangles never poke through either dirt ribbon.
+    if (vx >= -448.0 && vx <= -26.0 && vz >= -58.0 && vz <= 472.0) {
+      const c33DxV = vx + 62.27;
+      const c33DzV = vz - 110.705;
+      const c33DfV = c33DxV * 0.8832 + c33DzV * 0.4690;
+      const c33DrV = c33DxV * 0.4690 - c33DzV * 0.8832;
+      const c33DistV = Math.hypot(
+        Math.max(0, -16.0 - c33DfV, c33DfV - 10.5),
+        Math.max(0, -11.0 - c33DrV, c33DrV - 11.5)
+      );
+      const c32DxV = vx + 108.33;
+      const c32DzV = vz - 50.17;
+      const c32UV = c32DxV * -0.9255 + c32DzV * -0.3787;
+      const c32VV = c32DxV * -0.3787 + c32DzV * 0.9255;
+      const c32DistV = Math.hypot(
+        Math.max(0, -14.8 - c32UV, c32UV - 10.5),
+        Math.max(0, 6.2 - c32VV, c32VV - 15.6)
+      );
+      const inProtectedPad = c33DistV <= 1.2 || c32DistV <= 1.0 || (vx >= -36.0 && vz <= 89.2);
+      if (!inProtectedPad) {
+        if (vz <= 104.0) {
+          const wq = queryWestDirtTrack(vx, vz);
+          if (wq && wq.arcLen >= 3.0 && wq.arcLen <= westDirtTotalArc - 2.0) {
+            const cy =
+              westDirtSmoothY[wq.segIdx] +
+              wq.t * (westDirtSmoothY[wq.segIdx + 1] - westDirtSmoothY[wq.segIdx]);
+            if (wq.dist <= wq.hw + 0.35) {
+              vy -= 0.28;
+            } else if (wq.dist <= wq.hw + 4.8 && vy > cy) {
+              const t = (wq.dist - (wq.hw + 0.35)) / (4.8 - 0.35);
+              vy = Math.min(vy, cy - 0.14 + 0.44 * t);
+            }
+          }
+        }
+        if (vx >= -210.0 && vz >= 88.0) {
+          const sq = querySouthFootpath(vx, vz);
+          if (sq && sq.arcLen >= 3.5 && sq.arcLen <= southFootTotalArc - 2.0) {
+            const cy =
+              southFootSmoothY[sq.segIdx] +
+              sq.t * (southFootSmoothY[sq.segIdx + 1] - southFootSmoothY[sq.segIdx]);
+            if (sq.dist <= sq.hw + 0.55) {
+              vy -= 0.24;
+            } else if (sq.dist <= sq.hw + 4.2 && vy > cy) {
+              const t = (sq.dist - (sq.hw + 0.55)) / (4.2 - 0.55);
+              vy = Math.min(vy, cy - 0.12 + 0.42 * t);
+            }
+          }
         }
       }
     }

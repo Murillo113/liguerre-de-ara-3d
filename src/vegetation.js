@@ -4,6 +4,7 @@ import { isInsideRioAraChannel } from './river_course.js';
 import { isOnEastRoad, buildEastRoadWoodland } from './east_road.js';
 import { isOnCaminoSanVicente } from './camino_san_vicente.js';
 import { isInBarranco } from './barranco.js';
+import { isOnSouthPaths } from './south_paths.js';
 
 function mergeBufferGeometries(geos) {
   let totalVerts = 0;
@@ -54,6 +55,7 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       !(t.x >= -55 && t.x <= -24 && t.z >= -10 && t.z <= 16) &&
       Math.hypot(t.x + 24.6, t.z - 77.5) >= 3.5 &&
       Math.hypot(t.x + 62.3, t.z - 110.7) >= 13.0 &&
+      Math.hypot(t.x + 59.2, t.z - 96.6) >= 2.0 &&
       !(t.x >= -340 && t.x <= 60 && t.z <= -438) &&
       !(t.x >= -260 && t.x <= -95 && t.z >= -445 && t.z <= -388) &&
       !(t.x >= 46 && t.x <= 102 && t.z >= -292 && t.z <= -231) &&
@@ -62,7 +64,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       !isInsideRioAraChannel(t.x, t.z, 2.0) &&
       !isOnEastRoad(t.x, t.z, 3.0) &&
       !isOnCaminoSanVicente(t.x, t.z, 2.5) &&
-      !isInBarranco(t.x, t.z, 0.8)
+      !isInBarranco(t.x, t.z, 0.8) &&
+      !isOnSouthPaths(t.x, t.z, 2.6, 1.8)
   );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);

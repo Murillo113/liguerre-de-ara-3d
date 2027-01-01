@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
 import { EAST_ROAD_WAYPOINTS } from './east_road.js';
 import { CAMINO_SAN_VICENTE_WAYPOINTS } from './camino_san_vicente.js';
+import { WEST_DIRT_TRACK_WAYPOINTS, SOUTH_FOOTPATH_WAYPOINTS } from './south_paths.js';
 
 function samplePolyline(pts, t) {
   const ct = Math.max(0, Math.min(1, t));
@@ -2321,6 +2322,31 @@ export function buildVillageStreetsAndEntrancePlot(
     getElevation,
     collisionPolys,
     'SOUTH-WALL-E1'
+  );
+
+  // =========================================================================
+  // 4B. SOUTHERN FORK: WIDE WEST CAR DIRT ROAD & NARROW SOUTH FOOTPATH
+  // =========================================================================
+  // Wide car-width compacted dirt road branching West from South end of 2D (tucked under 2D cobblestones at start)
+  group.add(
+    buildStoneStreetRibbon(WEST_DIRT_TRACK_WAYPOINTS, getElevation, materials.southWestCarTrack, {
+      spacing: 0.9,
+      crossSegs: 8,
+      yOffsetFn: (segArc) => (segArc < 4.0 ? 0.056 + (segArc / 4.0) * 0.032 : 0.088),
+      edgeDrop: 0.028,
+      vTile: 5.2,
+    })
+  );
+
+  // Narrow pedestrian-only dirt footpath continuing straight South from the fork (tucked under West track at start)
+  group.add(
+    buildStoneStreetRibbon(SOUTH_FOOTPATH_WAYPOINTS, getElevation, materials.southFootpathDirt, {
+      spacing: 0.9,
+      crossSegs: 6,
+      yOffsetFn: (segArc) => (segArc < 3.6 ? 0.058 + (segArc / 3.6) * 0.024 : 0.082),
+      edgeDrop: 0.028,
+      vTile: 3.6,
+    })
   );
 
   // =========================================================================
