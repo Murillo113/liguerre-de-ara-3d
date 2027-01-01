@@ -452,8 +452,8 @@ function makeForageTex(seed, cfg) {
     metalness: 0.0,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
 }
 
@@ -654,13 +654,117 @@ function distToRoadSegments(x, z, segs) {
   return Math.sqrt(minD2);
 }
 
+const TERRAIN_GRID_MIN = -500.0;
+const TERRAIN_GRID_SPAN = 1000.0;
+const TERRAIN_GRID_N = 200;
+const TERRAIN_GRID_STEP = TERRAIN_GRID_SPAN / (TERRAIN_GRID_N - 1);
+
+function preSamplePolyline(pts, count) {
+  const out = new Float32Array((count + 1) * 2);
+  if (pts.length === 1) {
+    for (let k = 0; k <= count; k++) {
+      out[k * 2] = pts[0][0];
+      out[k * 2 + 1] = pts[0][1];
+    }
+    return out;
+  }
+  const lens = new Float32Array(pts.length - 1);
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    lens[i] = l;
+    total += l;
+  }
+  for (let k = 0; k <= count; k++) {
+    const target = (k / count) * total;
+    let acc = 0;
+    for (let i = 0; i < lens.length; i++) {
+      if (acc + lens[i] >= target || i === lens.length - 1) {
+        const f = lens[i] > 1e-6 ? (target - acc) / lens[i] : 0;
+        out[k * 2] = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f;
+        out[k * 2 + 1] = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
+        break;
+      }
+      acc += lens[i];
+    }
+  }
+  return out;
+}
+
+/**
+ * Mirrors terrain.js's 200x200 innerGeo PlaneGeometry lattice with lazy caching
+ * so grass lift checks against the exact rendered 5 m terrain triangles as well
+ * as the analytic getElevation(x, z) surface.
+ */
+function createTerrainMeshSampler(getElevation) {
+  const cache = new Float32Array(TERRAIN_GRID_N * TERRAIN_GRID_N);
+  cache.fill(NaN);
+
+  const getGridY = (c, r) => {
+    const idx = r * TERRAIN_GRID_N + c;
+    let v = cache[idx];
+    if (Number.isNaN(v)) {
+      v = getElevation(TERRAIN_GRID_MIN + c * TERRAIN_GRID_STEP, TERRAIN_GRID_MIN + r * TERRAIN_GRID_STEP);
+      cache[idx] = v;
+    }
+    return v;
+  };
+
+  const getSurfaceUpperY = (x, z) => {
+    if (
+      x < TERRAIN_GRID_MIN ||
+      x > TERRAIN_GRID_MIN + TERRAIN_GRID_SPAN ||
+      z < TERRAIN_GRID_MIN ||
+      z > TERRAIN_GRID_MIN + TERRAIN_GRID_SPAN
+    ) {
+      return getElevation(x, z);
+    }
+    const fx = (x - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP;
+    const fz = (z - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP;
+    const cx = Math.max(0, Math.min(TERRAIN_GRID_N - 1.0001, fx));
+    const cz = Math.max(0, Math.min(TERRAIN_GRID_N - 1.0001, fz));
+    const x0 = Math.floor(cx);
+    const z0 = Math.floor(cz);
+    const x1 = Math.min(TERRAIN_GRID_N - 1, x0 + 1);
+    const z1 = Math.min(TERRAIN_GRID_N - 1, z0 + 1);
+    const tx = cx - x0;
+    const tz = cz - z0;
+    const v00 = getGridY(x0, z0);
+    const v10 = getGridY(x1, z0);
+    const v01 = getGridY(x0, z1);
+    const v11 = getGridY(x1, z1);
+    return tx + tz <= 1
+      ? v00 + (v10 - v00) * tx + (v01 - v00) * tz
+      : v11 + (v01 - v11) * (1 - tx) + (v10 - v11) * (1 - tz);
+  };
+
+  return { getGridY, getSurfaceUpperY };
+}
+
 /**
  * Terrain-conforming Coons patch with mowing-swath UVs rotated to match the
  * parcel orientation (or a shared explicit angle) and guaranteed +Y normals.
- * When `roadSegs` is supplied, roadside parcels auto-densify to ~2.2 m cells,
- * tuck beneath the asphalt ribbon, and lift interior triangles over convex ridges.
+ * Auto-densifies every parcel (~3.2 m cells, ~2.2 m on roadside parcels) and
+ * lifts interior triangles cleanly over every convex 5 m terrain ridge so no
+ * blurry orthophoto shards poke through the grass. When `roadSegs` is supplied,
+ * roadside edges tuck cleanly beneath the asphalt ribbon.
  */
-function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 14.0, uvAngle = null, roadSegs = null, botEdgeDrop = 0) {
+function buildForageCoonsPatch(
+  topPoly,
+  botPoly,
+  leftPoly,
+  rightPoly,
+  nx,
+  nz,
+  yOff,
+  getElevation,
+  mat,
+  uvScale = 14.0,
+  uvAngle = null,
+  roadSegs = null,
+  botEdgeDrop = 0,
+  terrainSampler = null
+) {
   const c00 = topPoly[0];
   const c10 = topPoly[topPoly.length - 1];
   const c01 = botPoly[0];
@@ -669,59 +773,50 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
   const cosA = Math.cos(ang);
   const sinA = Math.sin(ang);
 
-  const coonsXZ = (u, v) => {
-    const tu = samplePolyline(topPoly, u);
-    const bu = samplePolyline(botPoly, u);
-    const lv = samplePolyline(leftPoly, v);
-    const rv = samplePolyline(rightPoly, v);
-    return [
-      (1 - v) * tu[0] + v * bu[0] + (1 - u) * lv[0] + u * rv[0] -
-        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]),
-      (1 - v) * tu[1] + v * bu[1] + (1 - u) * lv[1] + u * rv[1] -
-        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]),
-    ];
+  const polyLen = (pts) => {
+    let s = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      s += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    }
+    return s;
   };
 
-  let effNx = nx;
-  let effNz = nz;
-  if (roadSegs) {
-    const spanU = (v) => {
-      let sum = 0;
-      let prev = coonsXZ(0, v);
-      for (let k = 1; k <= 10; k++) {
-        const cur = coonsXZ(k / 10, v);
-        sum += Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
-        prev = cur;
-      }
-      return sum;
-    };
-    const spanV = (u) => {
-      let sum = 0;
-      let prev = coonsXZ(u, 0);
-      for (let k = 1; k <= 10; k++) {
-        const cur = coonsXZ(u, k / 10);
-        sum += Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
-        prev = cur;
-      }
-      return sum;
-    };
-    const maxU = Math.max(spanU(0), spanU(0.5), spanU(1));
-    const maxV = Math.max(spanV(0), spanV(0.5), spanV(1));
-    effNx = Math.max(nx, Math.min(52, Math.ceil(maxU / 2.2)));
-    effNz = Math.max(nz, Math.min(52, Math.ceil(maxV / 2.2)));
-  }
+  const maxU = Math.max(polyLen(topPoly), polyLen(botPoly));
+  const maxV = Math.max(polyLen(leftPoly), polyLen(rightPoly));
+  const cellTarget = roadSegs ? 2.2 : 3.2;
+  const effNx = Math.max(nx, Math.min(56, Math.ceil(maxU / cellTarget)));
+  const effNz = Math.max(nz, Math.min(56, Math.ceil(maxV / cellTarget)));
 
-  const verts = [];
-  const uvs = [];
-  const indices = [];
-  const baseElevs = roadSegs ? [] : null;
-  const roadDists = roadSegs ? [] : null;
+  const topS = preSamplePolyline(topPoly, effNx);
+  const botS = preSamplePolyline(botPoly, effNx);
+  const leftS = preSamplePolyline(leftPoly, effNz);
+  const rightS = preSamplePolyline(rightPoly, effNz);
 
+  const nVerts = (effNx + 1) * (effNz + 1);
+  const verts = new Float32Array(nVerts * 3);
+  const uvs = new Float32Array(nVerts * 2);
+  const baseElevs = new Float32Array(nVerts);
+  const roadDists = roadSegs ? new Float32Array(nVerts) : null;
+
+  let vi = 0;
   for (let j = 0; j <= effNz; j++) {
     const v = j / effNz;
+    const lx = leftS[j * 2];
+    const lz = leftS[j * 2 + 1];
+    const rx = rightS[j * 2];
+    const rz = rightS[j * 2 + 1];
     for (let i = 0; i <= effNx; i++) {
       const u = i / effNx;
-      const [x, z] = coonsXZ(u, v);
+      const tx = topS[i * 2];
+      const tz = topS[i * 2 + 1];
+      const bx = botS[i * 2];
+      const bz = botS[i * 2 + 1];
+      const x =
+        (1 - v) * tx + v * bx + (1 - u) * lx + u * rx -
+        ((1 - u) * (1 - v) * c00[0] + u * (1 - v) * c10[0] + (1 - u) * v * c01[0] + u * v * c11[0]);
+      const z =
+        (1 - v) * tz + v * bz + (1 - u) * lz + u * rz -
+        ((1 - u) * (1 - v) * c00[1] + u * (1 - v) * c10[1] + (1 - u) * v * c01[1] + u * v * c11[1]);
       const e = getElevation(x, z);
       let y = e + yOff;
       if (botEdgeDrop && j === effNz) {
@@ -734,15 +829,21 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
         } else if (d < 2.55) {
           y = e - 0.09 + ((d - 1.95) / 0.60) * (0.09 + yOff);
         }
-        baseElevs.push(e);
-        roadDists.push(d);
+        roadDists[vi] = d;
       }
-      verts.push(x, y, z);
-      uvs.push((x * cosA + z * sinA) / uvScale, (-x * sinA + z * cosA) / uvScale);
+      baseElevs[vi] = e;
+      verts[vi * 3] = x;
+      verts[vi * 3 + 1] = y;
+      verts[vi * 3 + 2] = z;
+      uvs[vi * 2] = (x * cosA + z * sinA) / uvScale;
+      uvs[vi * 2 + 1] = (-x * sinA + z * cosA) / uvScale;
+      vi++;
     }
   }
 
+  const indices = new Uint32Array(effNx * effNz * 6);
   const stride = effNx + 1;
+  let ii = 0;
   for (let j = 0; j < effNz; j++) {
     for (let i = 0; i < effNx; i++) {
       const i00 = j * stride + i;
@@ -755,56 +856,170 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
       const bz = verts[i01 * 3 + 2] - verts[i00 * 3 + 2];
       const crossY = bz * ax - bx * az;
       if (crossY >= 0) {
-        indices.push(i00, i01, i11, i00, i11, i10);
+        indices[ii++] = i00;
+        indices[ii++] = i01;
+        indices[ii++] = i11;
+        indices[ii++] = i00;
+        indices[ii++] = i11;
+        indices[ii++] = i10;
       } else {
-        indices.push(i00, i11, i01, i00, i10, i11);
+        indices[ii++] = i00;
+        indices[ii++] = i11;
+        indices[ii++] = i01;
+        indices[ii++] = i00;
+        indices[ii++] = i10;
+        indices[ii++] = i11;
       }
     }
   }
 
+  // Universal exact convex-ridge lift pass over the 5 m terrain mesh lattice
+  const clearance = roadSegs ? 0.042 : 0.048;
+  const surfY = (x, z) => (terrainSampler ? terrainSampler.getSurfaceUpperY(x, z) : getElevation(x, z));
+  const inCaminoBox = (x, z) => x >= 56.0 && x <= 268.0 && z >= -90.0 && z <= -54.0;
+  const isBlockedSample = (x, z) =>
+    (roadSegs && distToRoadSegments(x, z, roadSegs) < 2.62) ||
+    (inCaminoBox(x, z) && isOnCaminoSanVicente(x, z, 0.25));
+
+  const checkEdge = (ax, ay, az, bx, by, bz) => {
+    let worst = 0;
+    const fxA = (ax - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP;
+    const fzA = (az - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP;
+    const fxB = (bx - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP;
+    const fzB = (bz - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP;
+
+    const testT = (t) => {
+      if (t <= 1e-4 || t >= 1 - 1e-4) return;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      const pz = az + (bz - az) * t;
+      if (isBlockedSample(px, pz)) return;
+      const poke = surfY(px, pz) + clearance - py;
+      if (poke > worst) worst = poke;
+    };
+
+    const dfx = fxB - fxA;
+    if (Math.abs(dfx) > 1e-5) {
+      const lo = Math.floor(Math.min(fxA, fxB)) + 1;
+      const hi = Math.ceil(Math.max(fxA, fxB)) - 1;
+      for (let c = lo; c <= hi; c++) testT((c - fxA) / dfx);
+    }
+    const dfz = fzB - fzA;
+    if (Math.abs(dfz) > 1e-5) {
+      const lo = Math.floor(Math.min(fzA, fzB)) + 1;
+      const hi = Math.ceil(Math.max(fzA, fzB)) - 1;
+      for (let r = lo; r <= hi; r++) testT((r - fzA) / dfz);
+    }
+    const sA = fxA + fzA;
+    const sB = fxB + fzB;
+    const ds = sB - sA;
+    if (Math.abs(ds) > 1e-5) {
+      const lo = Math.floor(Math.min(sA, sB)) + 1;
+      const hi = Math.ceil(Math.max(sA, sB)) - 1;
+      for (let k = lo; k <= hi; k++) testT((k - sA) / ds);
+    }
+    return worst;
+  };
+
+  for (let pass = 0; pass < 2; pass++) {
+    const lifts = new Float32Array(nVerts);
+    let anyLift = false;
+    for (let t = 0; t < indices.length; t += 3) {
+      const i0 = indices[t];
+      const i1 = indices[t + 1];
+      const i2 = indices[t + 2];
+      const x0 = verts[i0 * 3];
+      const y0 = verts[i0 * 3 + 1];
+      const z0 = verts[i0 * 3 + 2];
+      const x1 = verts[i1 * 3];
+      const y1 = verts[i1 * 3 + 1];
+      const z1 = verts[i1 * 3 + 2];
+      const x2 = verts[i2 * 3];
+      const y2 = verts[i2 * 3 + 1];
+      const z2 = verts[i2 * 3 + 2];
+
+      let worstPoke = Math.max(
+        checkEdge(x0, y0, z0, x1, y1, z1),
+        checkEdge(x1, y1, z1, x2, y2, z2),
+        checkEdge(x2, y2, z2, x0, y0, z0)
+      );
+
+      // Centroid check (catches curved road/grading blends inside triangle)
+      const cx = (x0 + x1 + x2) / 3;
+      const cy = (y0 + y1 + y2) / 3;
+      const cz = (z0 + z1 + z2) / 3;
+      if (!isBlockedSample(cx, cz)) {
+        const cpoke = surfY(cx, cz) + clearance - cy;
+        if (cpoke > worstPoke) worstPoke = cpoke;
+      }
+
+      // Exact 5 m DEM lattice vertices strictly inside the triangle
+      const cMin = Math.max(0, Math.ceil((Math.min(x0, x1, x2) - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP));
+      const cMax = Math.min(
+        TERRAIN_GRID_N - 1,
+        Math.floor((Math.max(x0, x1, x2) - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP)
+      );
+      const rMin = Math.max(0, Math.ceil((Math.min(z0, z1, z2) - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP));
+      const rMax = Math.min(
+        TERRAIN_GRID_N - 1,
+        Math.floor((Math.max(z0, z1, z2) - TERRAIN_GRID_MIN) / TERRAIN_GRID_STEP)
+      );
+      if (cMin <= cMax && rMin <= rMax) {
+        const det = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
+        if (Math.abs(det) > 1e-6) {
+          for (let r = rMin; r <= rMax; r++) {
+            const gz = TERRAIN_GRID_MIN + r * TERRAIN_GRID_STEP;
+            for (let c = cMin; c <= cMax; c++) {
+              const gx = TERRAIN_GRID_MIN + c * TERRAIN_GRID_STEP;
+              const w0 = ((z1 - z2) * (gx - x2) + (x2 - x1) * (gz - z2)) / det;
+              const w1 = ((z2 - z0) * (gx - x2) + (x0 - x2) * (gz - z2)) / det;
+              const w2 = 1 - w0 - w1;
+              if (w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4 && !isBlockedSample(gx, gz)) {
+                const py = w0 * y0 + w1 * y1 + w2 * y2;
+                const poke = surfY(gx, gz) + clearance - py;
+                if (poke > worstPoke) worstPoke = poke;
+              }
+            }
+          }
+        }
+      }
+
+      if (worstPoke > 0) {
+        for (const idx of [i0, i1, i2]) {
+          if (botEdgeDrop && Math.floor(idx / stride) === effNz) continue;
+          if (inCaminoBox(verts[idx * 3], verts[idx * 3 + 2]) && isOnCaminoSanVicente(verts[idx * 3], verts[idx * 3 + 2], 0.25)) continue;
+          let cap = 1.25;
+          if (roadSegs) {
+            const d = roadDists[idx];
+            if (d < 2.75) continue;
+            cap = d < 6.5 ? ((d - 2.75) / 3.75) * 0.35 : 1.25;
+          }
+          const curOff = verts[idx * 3 + 1] - baseElevs[idx];
+          const allowed = Math.max(0, cap + yOff - curOff);
+          const dl = Math.min(worstPoke, allowed);
+          if (dl > lifts[idx]) {
+            lifts[idx] = dl;
+            anyLift = true;
+          }
+        }
+      }
+    }
+    if (!anyLift) break;
+    for (let idx = 0; idx < nVerts; idx++) {
+      if (lifts[idx] > 0) verts[idx * 3 + 1] += lifts[idx];
+    }
+  }
+
+  // Keep asphalt road shoulders crisp and free of lifted grass
   if (roadSegs) {
-    const vertCount = baseElevs.length;
     const barySamples = [
       [1 / 3, 1 / 3, 1 / 3],
       [0.5, 0.5, 0],
       [0.5, 0, 0.5],
       [0, 0.5, 0.5],
     ];
-    for (let pass = 0; pass < 3; pass++) {
-      const lifts = new Float32Array(vertCount);
-      for (let t = 0; t < indices.length; t += 3) {
-        const i0 = indices[t];
-        const i1 = indices[t + 1];
-        const i2 = indices[t + 2];
-        let worstPoke = 0;
-        for (let s = 0; s < barySamples.length; s++) {
-          const [w0, w1, w2] = barySamples[s];
-          const px = w0 * verts[i0 * 3] + w1 * verts[i1 * 3] + w2 * verts[i2 * 3];
-          const py = w0 * verts[i0 * 3 + 1] + w1 * verts[i1 * 3 + 1] + w2 * verts[i2 * 3 + 1];
-          const pz = w0 * verts[i0 * 3 + 2] + w1 * verts[i1 * 3 + 2] + w2 * verts[i2 * 3 + 2];
-          if (distToRoadSegments(px, pz, roadSegs) < 2.62) continue;
-          const poke = (getElevation(px, pz) + 0.034) - py;
-          if (poke > worstPoke) worstPoke = poke;
-        }
-        if (worstPoke > 0) {
-          for (const idx of [i0, i1, i2]) {
-            const d = roadDists[idx];
-            if (d >= 2.75) {
-              const cap = d < 6.5 ? ((d - 2.75) / 3.75) * 0.35 : 0.55;
-              const curOff = verts[idx * 3 + 1] - baseElevs[idx];
-              const allowed = Math.max(0, (cap + yOff) - curOff);
-              const dl = Math.min(worstPoke, allowed);
-              if (dl > lifts[idx]) lifts[idx] = dl;
-            }
-          }
-        }
-      }
-      for (let idx = 0; idx < vertCount; idx++) {
-        if (lifts[idx] > 0) verts[idx * 3 + 1] += lifts[idx];
-      }
-    }
     for (let pass = 0; pass < 2; pass++) {
-      const drops = new Float32Array(vertCount);
+      const drops = new Float32Array(nVerts);
       for (let t = 0; t < indices.length; t += 3) {
         const i0 = indices[t];
         const i1 = indices[t + 1];
@@ -827,16 +1042,16 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
           }
         }
       }
-      for (let idx = 0; idx < vertCount; idx++) {
+      for (let idx = 0; idx < nVerts; idx++) {
         if (drops[idx] > 0) verts[idx * 3 + 1] -= drops[idx];
       }
     }
   }
 
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
+  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -1474,6 +1689,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
     ...buildRoadCenterlineSegments(WEST_ASPHALT_SPUR_WAYPOINTS),
     ...buildRoadCenterlineSegments(EAST_ROAD_WAYPOINTS),
   ];
+  const terrainSampler = createTerrainMeshSampler(getElevation);
   for (const p of FORAGE_FIELD_PARCELS) {
     const mat = forageMats[p.shade];
     const patch = buildForageCoonsPatch(
@@ -1483,13 +1699,14 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
       p.right,
       p.nx,
       p.nz,
-      p.roadside ? 0.045 : 0.042,
+      p.roadside ? 0.048 : 0.055,
       getElevation,
       mat,
       14.0,
       p.uvAngle ?? null,
       p.roadside ? westRoadSegs : null,
-      p.botEdgeDrop ?? 0
+      p.botEdgeDrop ?? 0,
+      terrainSampler
     );
     patch.name = p.name;
     forageGroup.add(patch);
