@@ -808,13 +808,13 @@ export function buildRioAraBridgeAndRiverbank(scene, getElevation, materials, co
   // =========================================================================
   // 3. AUTHENTIC ROAD SIGNS (PHOTOS 4 & 5)
   // =========================================================================
-  // 3A. Left of South approach: white directional sign "← 1 LIGÜERRE DE ARA" + crossed wooden trail post
+  // 3A. Left of South approach: white directional sign "← 1 LIGÜERRE DE ARA" (perpendicular, arrow pointing South toward village) + crossed wooden trail post
   {
     const [sx, sz] = toW(-9.4, -3.55);
     const sy = Math.max(getElevation(sx, sz), deckY(-9.4) - 0.10);
     const sGrp = new THREE.Group();
     sGrp.position.set(sx, sy, sz);
-    sGrp.rotation.y = faceSouthYaw;
+    sGrp.rotation.y = faceSouthYaw + Math.PI / 2;
 
     for (const px of [-0.58, 0.58]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 3.55, 8), postMetalMat);
@@ -832,21 +832,25 @@ export function buildRioAraBridgeAndRiverbank(scene, getElevation, materials, co
     board.position.set(0, 1.72, 0.04);
     board.castShadow = true;
     sGrp.add(board);
+    group.add(sGrp);
 
     // Rustic weathered wooden crossed trail marker right beside it (Photo 4)
+    const xGrp = new THREE.Group();
+    xGrp.position.set(sx, sy, sz);
+    xGrp.rotation.y = faceSouthYaw;
     const wPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.45, 0.11), woodPostMat);
     wPost.position.set(1.02, 0.025, -0.05);
     wPost.castShadow = true;
-    sGrp.add(wPost);
+    xGrp.add(wPost);
     const xArm1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.04), woodPostMat);
     xArm1.position.set(1.02, 0.96, 0.03);
     xArm1.rotation.z = 0.55;
-    sGrp.add(xArm1);
+    xGrp.add(xArm1);
     const xArm2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.04), woodPostMat);
     xArm2.position.set(1.02, 0.96, 0.03);
     xArm2.rotation.z = -0.55;
-    sGrp.add(xArm2);
-    group.add(sGrp);
+    xGrp.add(xArm2);
+    group.add(xGrp);
   }
 
   // 3B. Right of South approach: dark timber hiking signpost with 3 brown arrow slats (Photo 4)
