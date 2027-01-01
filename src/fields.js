@@ -43,8 +43,6 @@ const FIELD_WALL_POLYLINES = [
   [[-86, -252], [-82, -274], [-68, -296], [-86, -314], [-93, -330], [-80, -342]],
   // W_N4a: West wall of NE tan field (north of village road)
   [[16, -239], [25, -214], [34, -186], [38, -174]],
-  // W_N4b: NE & SE borders of NE tan field (strictly clear of the white North road)
-  [[46, -264], [62, -250], [72, -238], [58, -212], [44, -186], [38, -174]],
   // W_N5a: Dividing wall from crescent down to NE corner of big tan field
   [[-48, -150], [-56, -132], [-64, -114]],
   // W_N5b: Wall East from big tan field toward C-29/C-30
@@ -662,7 +660,7 @@ function distToRoadSegments(x, z, segs) {
  * When `roadSegs` is supplied, roadside parcels auto-densify to ~2.2 m cells,
  * tuck beneath the asphalt ribbon, and lift interior triangles over convex ridges.
  */
-function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 14.0, uvAngle = null, roadSegs = null) {
+function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yOff, getElevation, mat, uvScale = 14.0, uvAngle = null, roadSegs = null, botEdgeDrop = 0) {
   const c00 = topPoly[0];
   const c10 = topPoly[topPoly.length - 1];
   const c01 = botPoly[0];
@@ -726,6 +724,9 @@ function buildForageCoonsPatch(topPoly, botPoly, leftPoly, rightPoly, nx, nz, yO
       const [x, z] = coonsXZ(u, v);
       const e = getElevation(x, z);
       let y = e + yOff;
+      if (botEdgeDrop && j === effNz) {
+        y -= botEdgeDrop;
+      }
       if (roadSegs) {
         const d = distToRoadSegments(x, z, roadSegs);
         if (d < 1.95) {
@@ -934,11 +935,11 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-18, -130], [-22, -118], [-26, -106]],
   },
   {
-    name: 'P11_NETanField', shade: 'forageSunAgostado', nx: 10, nz: 10,
+    name: 'P11_NETanField', shade: 'forageSunAgostado', nx: 36, nz: 20, botEdgeDrop: 0.055,
     top: [[16, -239], [28, -249], [46, -264]],
-    bot: [[38, -174], [44, -186], [58, -212], [72, -238]],
-    left: [[16, -239], [25, -214], [34, -186], [38, -174]],
-    right: [[46, -264], [62, -250], [72, -238]],
+    bot: [[41.35, -163.95], [42.45, -167.20], [44.81, -172.40], [49.31, -180.31], [55.96, -191.59], [63.69, -204.65], [70.37, -216.10], [77.97, -229.11], [80.23, -232.96]],
+    left: [[16, -239], [25, -214], [34, -186], [38, -174], [41.35, -163.95]],
+    right: [[46, -264], [48.90, -261.31], [64.15, -247.51], [79.40, -233.71], [80.23, -232.96]],
   },
   {
     name: 'P12_UpperNorthEast', shade: 'forageYellowingMix', nx: 14, nz: 12,
@@ -1487,7 +1488,8 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
       mat,
       14.0,
       p.uvAngle ?? null,
-      p.roadside ? westRoadSegs : null
+      p.roadside ? westRoadSegs : null,
+      p.botEdgeDrop ?? 0
     );
     patch.name = p.name;
     forageGroup.add(patch);

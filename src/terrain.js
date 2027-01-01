@@ -960,20 +960,25 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
-    // Depress covered 5m terrain vertices underneath northern stone footpath & park lawn
-    if (vx >= 40.0 && vx <= 108.0 && vz >= -292.0 && vz <= -166.0) {
-      const pax = 44.4;
-      const paz = -167.8;
-      const pdx = 103.0 - pax;
-      const pdz = -268.2 - paz;
-      const pLen = Math.hypot(pdx, pdz);
-      const pux = pdx / pLen;
-      const puz = pdz / pLen;
-      const s = Math.max(0, Math.min(pLen, (vx - pax) * pux + (vz - paz) * puz));
-      const d = Math.hypot(vx - (pax + pux * s), vz - (paz + puz * s));
-      if (s >= 2.0 && s <= 115.0 && d <= 1.95) {
-        vy -= 0.24;
-      } else {
+    // Depress covered 5m terrain vertices underneath northern stone footpath, park lawn & expanded P11_NETanField
+    if (vx >= 16.0 && vx <= 108.0 && vz >= -292.0 && vz <= -164.0) {
+      let depressed = false;
+      if (vx >= 40.0) {
+        const pax = 44.4;
+        const paz = -167.8;
+        const pdx = 103.0 - pax;
+        const pdz = -268.2 - paz;
+        const pLen = Math.hypot(pdx, pdz);
+        const pux = pdx / pLen;
+        const puz = pdz / pLen;
+        const s = Math.max(0, Math.min(pLen, (vx - pax) * pux + (vz - paz) * puz));
+        const d = Math.hypot(vx - (pax + pux * s), vz - (paz + puz * s));
+        if (s >= 2.0 && s <= 115.0 && d <= 1.95) {
+          vy -= 0.24;
+          depressed = true;
+        }
+      }
+      if (!depressed && vx >= 40.0 && vz <= -166.0) {
         const pQuad = [
           [97.3, -264.8],
           [70.2, -287.8],
@@ -998,6 +1003,34 @@ export async function createTerrain(scene, materials) {
         }
         if (outDist <= -0.5) {
           vy -= 0.18;
+          depressed = true;
+        }
+      }
+      if (!depressed && vx <= 81.0 && vz >= -265.0) {
+        const p11Quad = [
+          [16.0, -239.0],
+          [46.0, -264.0],
+          [80.23, -232.96],
+          [41.35, -163.95],
+        ];
+        let p11Out = -Infinity;
+        for (let k = 0; k < 4; k++) {
+          const a = p11Quad[k];
+          const b = p11Quad[(k + 1) % 4];
+          const ex = b[0] - a[0];
+          const ez = b[1] - a[1];
+          const el = Math.hypot(ex, ez);
+          let nx = -ez / el;
+          let nz = ex / el;
+          if ((46.0 - a[0]) * nx + (-225.0 - a[1]) * nz < 0) {
+            nx = -nx;
+            nz = -nz;
+          }
+          const outside = -((vx - a[0]) * nx + (vz - a[1]) * nz);
+          if (outside > p11Out) p11Out = outside;
+        }
+        if (p11Out <= -0.5) {
+          vy -= 0.24;
         }
       }
     }
