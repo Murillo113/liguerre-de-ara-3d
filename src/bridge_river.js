@@ -921,8 +921,8 @@ export function buildRioAraBridgeAndRiverbank(scene, getElevation, materials, co
     sGrp.position.set(sx, sy, sz);
     sGrp.rotation.y = Math.atan2(-0.93, -0.36);
 
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 2.02, 8), postMetalMat);
-    post.position.set(0, 1.01, 0);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 2.72, 8), postMetalMat);
+    post.position.set(0, 0.66, 0);
     post.castShadow = true;
     sGrp.add(post);
 

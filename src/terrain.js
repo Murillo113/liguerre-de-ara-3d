@@ -147,6 +147,9 @@ export async function createTerrain(scene, materials) {
     eastRoadRawY[i] = innerGrid.sample(eastRoadSamples[i].vals[0], eastRoadSamples[i].vals[1]);
   }
   const eastRoadSmoothY = new Float32Array(eastRoadSamples.length);
+  const eastSlope0 =
+    (eastRoadRawY[8] - eastRoadRawY[0]) /
+    (eastRoadSamples[8].arcLen - eastRoadSamples[0].arcLen);
   for (let i = 0; i < eastRoadSamples.length; i++) {
     let wSum = 0;
     let vSum = 0;
@@ -158,7 +161,33 @@ export async function createTerrain(scene, materials) {
       wSum += wk;
       vSum += wk * eastRoadRawY[k];
     }
-    eastRoadSmoothY[i] = vSum / wSum;
+    const origY = vSum / wSum;
+    const arc = eastRoadSamples[i].arcLen;
+    if (arc >= 145.0) {
+      eastRoadSmoothY[i] = origY;
+    } else {
+      let wWide = 0;
+      let vWide = 0;
+      for (let k = i - 18; k <= i + 18; k++) {
+        let yk;
+        if (k < 0) yk = eastRoadRawY[0] + eastSlope0 * (k * 2.0);
+        else if (k >= eastRoadSamples.length) yk = eastRoadRawY[eastRoadSamples.length - 1];
+        else yk = eastRoadRawY[k];
+        const dk = (k - i) / 6.0;
+        const wk = Math.exp(-dk * dk);
+        wWide += wk;
+        vWide += wk * yk;
+      }
+      const wideY = vWide / wWide;
+      const b = smoothstep(105.0, 145.0, arc);
+      eastRoadSmoothY[i] = wideY * (1.0 - b) + origY * b;
+    }
+  }
+  const eastD0 = eastRoadRawY[0] - eastRoadSmoothY[0];
+  for (let i = 0; i < eastRoadSamples.length; i++) {
+    const arc = eastRoadSamples[i].arcLen;
+    if (arc >= 12.0) break;
+    eastRoadSmoothY[i] += eastD0 * (1.0 - smoothstep(0.0, 12.0, arc));
   }
 
   // Precompute strictly monotonic downstream bed elevation profile for the East rocky barranco
@@ -720,16 +749,16 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
-    // Cross-level grading along extended East asphalt road (1A-Riverbank-East: x > -104 -> East border x = 500)
-    if (x >= -115.0 && x <= 500.0 && z >= -405.0 && z <= 205.0) {
+    // Cross-level grading along full East asphalt road (1A-Riverbank-East: Puente de Ligüerre -> East border x = 500)
+    if (x >= -225.0 && x <= 500.0 && z >= -450.0 && z <= 205.0) {
       const er = queryEastRoad(x, z);
-      if (er && er.arcLen > 122.0 && er.dist < er.hw + 7.5) {
+      if (er && er.arcLen > 3.5 && er.dist < er.hw + 7.5) {
         const cy =
           eastRoadSmoothY[er.segIdx] +
           er.t * (eastRoadSmoothY[er.segIdx + 1] - eastRoadSmoothY[er.segIdx]);
         let w = 1.0 - smoothstep(er.hw + 2.4, er.hw + 7.5, er.dist);
-        if (er.arcLen < 136.0) {
-          w *= smoothstep(122.0, 136.0, er.arcLen);
+        if (er.arcLen < 12.0) {
+          w *= smoothstep(3.5, 12.0, er.arcLen);
         }
         rawY = rawY + (cy - rawY) * w;
       }
@@ -956,8 +985,8 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
-    // Depress 5m terrain vertices beneath the opaque extended East asphalt road & clamp uphill hillside spikes
-    if (vx >= -112.0 && vx <= 500.0 && vz >= -402.0 && vz <= 202.0) {
+    // Depress 5m terrain vertices beneath the opaque East asphalt road & clamp uphill hillside spikes
+    if (vx >= -222.0 && vx <= 500.0 && vz >= -448.0 && vz <= 202.0) {
       const er = queryEastRoad(vx, vz);
       if (er && er.arcLen > 126.0) {
         const inParkMargin = vx >= 44.0 && vx <= 106.0 && vz >= -293.0 && vz <= -256.0;
@@ -977,6 +1006,16 @@ export async function createTerrain(scene, materials) {
             const t = (er.dist - (er.hw + 1.55)) / (5.4 - 1.55);
             vy = Math.min(vy, cy - 0.18 + 0.40 * t);
           }
+        }
+      } else if (er && er.arcLen > 4.0) {
+        const cy =
+          eastRoadSmoothY[er.segIdx] +
+          er.t * (eastRoadSmoothY[er.segIdx + 1] - eastRoadSmoothY[er.segIdx]);
+        if (er.dist <= er.hw + 0.25) {
+          vy -= 0.30;
+        } else if (er.dist <= er.hw + 5.2 && vy > cy) {
+          const t = (er.dist - (er.hw + 0.25)) / (5.2 - 0.25);
+          vy = Math.min(vy, cy - 0.10 + 0.36 * t);
         }
       }
     }
