@@ -7,6 +7,7 @@ import { buildVillageStreetsAndEntrancePlot } from './streets.js';
 import { buildVegetationAndProps } from './vegetation.js';
 import { buildForageFieldsWallsAndTrees } from './fields.js';
 import { buildRioAraBridgeAndRiverbank } from './bridge_river.js';
+import { buildEastBarranco } from './barranco.js';
 import { buildNorthStonePathAndPark } from './park.js';
 import { createExplorerController } from './controls.js';
 import { createPyreneanHiker } from './character.js';
@@ -273,6 +274,13 @@ async function init() {
     materials,
     buildingsApi.collisionPolys,
     buildingsApi.walkSurfaces
+  );
+  const barrancoApi = buildEastBarranco(
+    scene,
+    terrain.getElevation,
+    terrain.getBarrancoBedY,
+    materials,
+    buildingsApi.collisionPolys
   );
   parkApi = buildNorthStonePathAndPark(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
 
@@ -546,8 +554,20 @@ async function init() {
       explorer.setMode(mode);
       ui.setModeActive(explorer.state.mode);
     },
-    teleport(x, z, yaw = null, pitch = null, forceWalk = false) {
+    teleport(x, z, yaw = null, pitch = null, forceWalk = false, instant = false) {
       explorer.teleport(x, z, yaw, pitch, forceWalk);
+      if (instant && explorer.state.transition) {
+        const tr = explorer.state.transition;
+        if (tr.kind === 'cam-to-ground') {
+          explorer.state.camPos.copy(tr.toPos);
+        } else if (tr.toPos) {
+          explorer.state.pos.copy(tr.toPos);
+        }
+        if (tr.toYaw !== undefined) explorer.state.yaw = tr.toYaw;
+        if (tr.toPitch !== undefined) explorer.state.pitch = tr.toPitch;
+        if (tr.toCharYaw !== undefined) explorer.state.charYaw = tr.toCharYaw;
+        explorer.state.transition = null;
+      }
     },
     getState() {
       return {
@@ -606,6 +626,7 @@ async function init() {
 
     explorer.update(dt);
     if (riverBridgeApi) riverBridgeApi.update(dt);
+    if (barrancoApi) barrancoApi.update(dt);
     if (parkApi) parkApi.update(dt);
     if (streetsApi && streetsApi.interactiveGates) {
       for (const g of streetsApi.interactiveGates) g.update(dt);

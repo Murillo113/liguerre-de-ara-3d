@@ -3,6 +3,7 @@ import { isInsideForageField } from './fields.js';
 import { isInsideRioAraChannel } from './river_course.js';
 import { isOnEastRoad, buildEastRoadWoodland } from './east_road.js';
 import { isOnCaminoSanVicente } from './camino_san_vicente.js';
+import { isInBarranco } from './barranco.js';
 
 function mergeBufferGeometries(geos) {
   let totalVerts = 0;
@@ -60,7 +61,8 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
       !isInsideForageField(t.x, t.z) &&
       !isInsideRioAraChannel(t.x, t.z, 2.0) &&
       !isOnEastRoad(t.x, t.z, 3.0) &&
-      !isOnCaminoSanVicente(t.x, t.z, 2.5)
+      !isOnCaminoSanVicente(t.x, t.z, 2.5) &&
+      !isInBarranco(t.x, t.z, 0.8)
   );
   const pines = trees.filter((t) => t.t === 0);
   const oaks = trees.filter((t) => t.t !== 0);
@@ -168,7 +170,11 @@ export function buildVegetationAndProps(scene, villageData, getElevation, isBloc
     getElevation,
     isInsideForageField,
     isInsideRioAraChannel,
-    (x, z) => (x >= 46 && x <= 102 && z >= -292 && z <= -231) || distToNorthPaseo(x, z) < 4.2 || isOnCaminoSanVicente(x, z, 2.5)
+    (x, z) =>
+      (x >= 46 && x <= 102 && z >= -292 && z <= -231) ||
+      distToNorthPaseo(x, z) < 4.2 ||
+      isOnCaminoSanVicente(x, z, 2.5) ||
+      isInBarranco(x, z, 0.8)
   );
 
   // 3. Rustic Pyrenean streetlamps along village core

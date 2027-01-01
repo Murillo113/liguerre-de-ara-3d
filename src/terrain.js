@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { queryRioAraChannel } from './river_course.js';
 import { getEastRoadSamples, queryEastRoad } from './east_road.js';
 import { getCaminoSanVicenteSamples, queryCaminoSanVicente } from './camino_san_vicente.js';
+import { getBarrancoSamples, queryBarranco, BARRANCO_CULVERT } from './barranco.js';
 
 function decodeBase64Uint16(b64) {
   const bin = atob(b64);
@@ -158,6 +159,54 @@ export async function createTerrain(scene, materials) {
       vSum += wk * eastRoadRawY[k];
     }
     eastRoadSmoothY[i] = vSum / wSum;
+  }
+
+  // Precompute strictly monotonic downstream bed elevation profile for the East rocky barranco
+  const barrancoSamples = getBarrancoSamples(1.5);
+  const barrancoTotalLen = barrancoSamples[barrancoSamples.length - 1].arcLen;
+  const barrancoRawY = new Float32Array(barrancoSamples.length);
+  for (let i = 0; i < barrancoSamples.length; i++) {
+    barrancoRawY[i] = innerGrid.sample(barrancoSamples[i].vals[0], barrancoSamples[i].vals[1]);
+  }
+  const barrancoBedY = new Float32Array(barrancoSamples.length);
+  for (let i = 0; i < barrancoSamples.length; i++) {
+    let wSum = 0;
+    let vSum = 0;
+    const k0 = Math.max(0, i - 8);
+    const k1 = Math.min(barrancoSamples.length - 1, i + 8);
+    for (let k = k0; k <= k1; k++) {
+      const dk = (k - i) / 4.5;
+      const wk = Math.exp(-dk * dk);
+      wSum += wk;
+      vSum += wk * barrancoRawY[k];
+    }
+    const bx = barrancoSamples[i].vals[0];
+    const bz = barrancoSamples[i].vals[1];
+    const bs = barrancoSamples[i].arcLen;
+    let y = vSum / wSum - 0.52;
+    const dc = Math.hypot(bx - BARRANCO_CULVERT.x, bz - BARRANCO_CULVERT.z);
+    if (dc < 18.0) {
+      const wc = Math.exp(-((dc / 7.5) ** 2));
+      y = y + (Math.min(y, BARRANCO_CULVERT.floorY) - y) * wc;
+    }
+    if (bs > barrancoTotalLen - 22.0) {
+      const wm = smoothstep(barrancoTotalLen - 22.0, barrancoTotalLen, bs);
+      y = y + (-12.88 - y) * wm;
+    }
+    barrancoBedY[i] = y;
+  }
+  for (let i = 1; i < barrancoBedY.length; i++) {
+    if (barrancoBedY[i] > barrancoBedY[i - 1] - 0.008) {
+      barrancoBedY[i] = barrancoBedY[i - 1] - 0.008;
+    }
+  }
+  function getBarrancoBedY(x, z) {
+    const br = queryBarranco(x, z);
+    if (!br) return getElevation(x, z);
+    return (
+      barrancoBedY[br.segIdx] +
+      br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx])
+    );
   }
 
   const outerGrid = buildElevGrid(outerJson);
@@ -685,6 +734,30 @@ export async function createTerrain(scene, materials) {
         rawY = rawY + (cy - rawY) * w;
       }
     }
+    // Shallow carved rocky ravine bed along East barranco (stays strictly clear of road deck & field walls)
+    if (x >= 106.0 && x <= 410.0 && z >= -84.0 && z <= 100.0) {
+      const br = queryBarranco(x, z);
+      if (br && br.dist < br.bedHw + 1.55) {
+        const bedTarget =
+          barrancoBedY[br.segIdx] +
+          br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
+        let w = 1.0 - smoothstep(br.bedHw * 0.72, br.bedHw + 1.55, br.dist);
+        if (br.arcLen < 12.0) w *= smoothstep(0.0, 12.0, br.arcLen);
+        if (br.arcLen > br.totalLen - 8.0) {
+          w *= 1.0 - smoothstep(br.totalLen - 8.0, br.totalLen, br.arcLen);
+        }
+        // Preserve unbroken East asphalt road deck over the stone culvert
+        if (x >= 293.0 && x <= 310.0 && z >= -68.0 && z <= -53.0) {
+          const erC = queryEastRoad(x, z);
+          if (erC && erC.dist < 4.4) {
+            w *= smoothstep(2.35, 4.4, erC.dist);
+          }
+        }
+        if (w > 0 && rawY > bedTarget) {
+          rawY = rawY + (bedTarget - rawY) * w;
+        }
+      }
+    }
     // Smooth grade for northern limestone footpath ([44.4,-167.8] -> [103.0,-268.2])
     if (x >= 38.0 && x <= 110.0 && z >= -275.0 && z <= -164.0) {
       const pax = 44.4;
@@ -896,8 +969,10 @@ export async function createTerrain(scene, materials) {
           const cy =
             eastRoadSmoothY[er.segIdx] +
             er.t * (eastRoadSmoothY[er.segIdx + 1] - eastRoadSmoothY[er.segIdx]);
-          if (er.dist <= er.hw + 1.55) {
+          if (er.dist <= er.hw + 0.15) {
             vy -= 0.65;
+          } else if (er.dist <= er.hw + 1.55) {
+            if (vy > cy) vy = Math.min(vy, cy - 0.18);
           } else if (er.dist <= er.hw + 5.4 && vy > cy) {
             const t = (er.dist - (er.hw + 1.55)) / (5.4 - 1.55);
             vy = Math.min(vy, cy - 0.18 + 0.40 * t);
@@ -916,6 +991,28 @@ export async function createTerrain(scene, materials) {
         } else if (sv.dist <= sv.hw + 4.8 && vy > cy) {
           const t = (sv.dist - (sv.hw + 0.30)) / (4.8 - 0.30);
           vy = Math.min(vy, cy - 0.08 + 0.45 * t);
+        }
+      }
+    }
+    // Keep 5m terrain triangles below the rocky barranco bed & open through the road culvert arch
+    if (vx >= 110.0 && vx <= 406.0 && vz >= -80.0 && vz <= 96.0) {
+      const br = queryBarranco(vx, vz);
+      if (br && br.arcLen > 5.0 && br.arcLen < br.totalLen - 4.0) {
+        const bedTarget =
+          barrancoBedY[br.segIdx] +
+          br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
+        const inCulvertZone = vx >= 290.0 && vx <= 312.0 && vz >= -64.0 && vz <= -57.0;
+        const nearRoadOverpass = vx >= 296.0 && vx <= 306.0 && vz >= -68.0 && vz <= -53.0;
+        const erCheck = nearRoadOverpass ? queryEastRoad(vx, vz) : null;
+        if (inCulvertZone && br.dist <= 2.8) {
+          vy = Math.min(vy, bedTarget - 0.52);
+        } else if (!erCheck || erCheck.dist > 2.6) {
+          if (br.dist <= br.bedHw * 0.95) {
+            vy = Math.min(vy, bedTarget - 0.14);
+          } else if (br.dist <= br.bedHw + 1.25) {
+            const wb = 1.0 - smoothstep(br.bedHw * 0.95, br.bedHw + 1.25, br.dist);
+            vy = Math.min(vy, Math.max(bedTarget - 0.14, vy - 0.16 * wb));
+          }
         }
       }
     }
@@ -987,6 +1084,7 @@ export async function createTerrain(scene, materials) {
     innerBounds: innerJson.bboxLocal,
     outerBounds: outerJson.bboxLocal,
     getElevation,
+    getBarrancoBedY,
     innerMesh,
     outerMesh,
   };
