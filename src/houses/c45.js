@@ -807,18 +807,29 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     group.add(rightPatio);
   }
 
-  // Clamped South lawn elevation so the garden stays flat above the excavated North DEM transition
-  const southLawnElev = (x, z) => Math.max(getElevation(x, z) + 0.035, -0.70);
+  // Dead-flat South lawn elevation right up to the dividing stone wall (2.5 cm below terraceY)
+  const southLawnElev = () => -0.685;
 
-  // Lush green front lawn hugging northEastWall2 & NORTH-GATE-C45 (2.5 cm below patio top)
+  // Lush green front lawn hugging northEastWall2, NORTH-GATE-C45 & the dividing stone wall
   {
     const topPts = [[24.9, -146.5], toWorld(-0.4, 0.2), toWorld(16.0, 0.2)];
-    const botPts = [[26.7, -135.2], toWorld(16.0, 9.2)];
-    const leftPts = [[24.9, -146.5], [25.7, -142.0], [26.7, -135.2]];
-    const rightPts = [toWorld(16.0, 0.2), toWorld(16.0, 9.2)];
-    group.add(
-      buildTerrainCoonsPatch(topPts, botPts, leftPts, rightPts, 16, 12, 0.0, southLawnElev, materials.c45LawnGrass, 4.5)
+    const botPts = [[27.08, -133.56], toWorld(16.0, 9.75)];
+    const leftPts = [[24.9, -146.5], [25.7, -142.0], [26.4, -137.7], [27.08, -133.56]];
+    const rightPts = [toWorld(16.0, 0.2), toWorld(16.0, 9.75)];
+    const lawnMesh = buildTerrainCoonsPatch(
+      topPts,
+      botPts,
+      leftPts,
+      rightPts,
+      16,
+      12,
+      0.0,
+      southLawnElev,
+      materials.c45LawnGrass,
+      4.5
     );
+    lawnMesh.userData.isWalkableGround = true;
+    group.add(lawnMesh);
   }
 
   // Curved limestone stepping-stone walkway (camino de losas) from NORTH-GATE-C45 to front door
@@ -856,7 +867,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
       const sw = 0.68 + rng() * 0.12;
       const sd = 0.39 + rng() * 0.08;
       const slab = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.08, sd), materials.c45PatioFlagstone);
-      slab.position.set(px, Math.max(getElevation(px, pz) + 0.025, -0.675), pz);
+      slab.position.set(px, -0.675, pz);
       slab.rotation.y = yaw;
       slab.receiveShadow = true;
       slab.castShadow = true;
@@ -864,17 +875,17 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     }
   }
 
-  // East garden retaining wall + stone coping + wrought-iron perimeter fence (u=16.0, v=0.0 -> 8.8)
+  // East garden retaining wall + stone coping + wrought-iron perimeter fence (u=16.0, v=0.0 -> 9.75)
   {
     const fStart = toWorld(16.0, 0.0);
-    const fEnd = toWorld(16.0, 8.8);
+    const fEnd = toWorld(16.0, 9.75);
     const fdx = fEnd[0] - fStart[0];
     const fdz = fEnd[1] - fStart[1];
     const fLen = Math.hypot(fdx, fdz);
     const fH = 1.05;
 
     // Retaining stone wall directly beneath the fence
-    const [rwX, rwZ] = toWorld(16.0, 4.4);
+    const [rwX, rwZ] = toWorld(16.0, 4.875);
     const retWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.82, fLen), stoneMat);
     retWall.position.set(rwX, -3.09, rwZ); // top -0.68, bottom -5.50
     retWall.rotation.y = frontRotY;
@@ -892,7 +903,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     const ptAt = (t) => {
       const x = fStart[0] + fdx * t;
       const z = fStart[1] + fdz * t;
-      return [x, Math.max(getElevation(x, z), -0.66), z];
+      return [x, -0.66, z];
     };
 
     const nPosts = 5;
@@ -915,7 +926,7 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
       rail.castShadow = true;
       group.add(rail);
     }
-    const nPickets = 44;
+    const nPickets = 49;
     for (let i = 1; i < nPickets; i++) {
       const [px, py, pz] = ptAt(i / nPickets);
       const pk = new THREE.Mesh(new THREE.BoxGeometry(0.02, fH - 0.12, 0.02), materials.iron);
@@ -941,14 +952,14 @@ export function buildHouseC45(group, b, getElevation, materials, clickableMeshes
     );
   }
 
-  // Walkable surfaces keeping player feet flush on the South terrace & clamped lawn above the DEM split
+  // Walkable surfaces keeping player feet flush on the South terrace & flat lower lawn
   walkSurfaces.push(
     makeWalkQuad(
       [toWorld(-0.15, 0.0), toWorld(16.05, 0.0), toWorld(16.05, 2.85), toWorld(-0.15, 2.85)],
       () => terraceY
     ),
     makeWalkQuad(
-      [toWorld(-0.4, 0.2), toWorld(16.0, 0.2), toWorld(16.0, 6.5), toWorld(-0.4, 6.5)],
+      [[24.9, -146.5], toWorld(16.0, 0.2), toWorld(16.0, 9.75), [27.08, -133.56]],
       southLawnElev
     )
   );

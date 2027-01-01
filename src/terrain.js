@@ -1019,6 +1019,81 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+    // Two-tier dead-flat parcel grading separated by the dividing stone wall [27.10,-133.50] -> [40.14,-130.01]:
+    // - North (C-45 South lawn): flat at y = -0.72 m
+    // - South (C-34 huerto): flat at y = +1.85 m
+    // Roadside walls/gates and C-31's NW wall stay untouched (weights vanish along their centerlines).
+    if (x >= 24.5 && x <= 44.0 && z >= -148.5 && z <= -107.0) {
+      const wallSouthD = (x - 27.1) * -0.258538 + (z - -133.5) * 0.966006;
+      const westBorder = [
+        [26.2, -107.1],
+        [26.2, -109.5],
+        [25.1, -114.0],
+        [24.9, -120.5],
+        [27.0, -127.5],
+        [27.1, -133.5],
+        [26.4, -137.7],
+        [25.7, -142.2],
+        [24.55, -148.0],
+      ];
+      let xWest = westBorder[westBorder.length - 1][0];
+      if (z >= westBorder[0][1]) {
+        xWest = westBorder[0][0];
+      } else if (z > westBorder[westBorder.length - 1][1]) {
+        for (let k = 0; k < westBorder.length - 1; k++) {
+          const z0 = westBorder[k][1];
+          const z1 = westBorder[k + 1][1];
+          if (z <= z0 && z >= z1) {
+            const t = (z0 - z) / (z0 - z1);
+            xWest = westBorder[k][0] + (westBorder[k + 1][0] - westBorder[k][0]) * t;
+            break;
+          }
+        }
+      }
+      const dEastOfWest = x - xWest;
+
+      const u45 = (x - 29.01) * 0.838275 + (z - -147.7) * 0.545248;
+      const v45 = (x - 29.01) * -0.545248 + (z - -147.7) * 0.838275;
+      const w45 =
+        smoothstep(0.06, 0.24, dEastOfWest) *
+        smoothstep(-0.25, 0.15, v45) *
+        (1.0 - smoothstep(15.85, 16.22, u45)) *
+        (1.0 - smoothstep(-0.18, 0.18, wallSouthD));
+      if (w45 > 0) {
+        rawY = rawY + (-0.72 - rawY) * w45;
+      }
+
+      const dNorthOfC31 = (x - 26.2) * -0.4326 + (z - -107.1) * -0.9016;
+      const eastBorder34 = [
+        [40.14, -130.01],
+        [38.57, -120.87],
+        [40.8, -117.0],
+        [39.62, -113.54],
+      ];
+      let xEast34 = eastBorder34[eastBorder34.length - 1][0];
+      if (z <= eastBorder34[0][1]) {
+        xEast34 = eastBorder34[0][0];
+      } else if (z < eastBorder34[eastBorder34.length - 1][1]) {
+        for (let k = 0; k < eastBorder34.length - 1; k++) {
+          const z0 = eastBorder34[k][1];
+          const z1 = eastBorder34[k + 1][1];
+          if (z >= z0 && z <= z1) {
+            const t = (z - z0) / (z1 - z0);
+            xEast34 = eastBorder34[k][0] + (eastBorder34[k + 1][0] - eastBorder34[k][0]) * t;
+            break;
+          }
+        }
+      }
+      const dWestOfEast = xEast34 - x;
+      const w34 =
+        smoothstep(0.06, 0.24, dEastOfWest) *
+        smoothstep(-0.18, 0.18, wallSouthD) *
+        smoothstep(0.06, 0.24, dNorthOfC31) *
+        smoothstep(-2.4, 0.1, dWestOfEast);
+      if (w34 > 0) {
+        rawY = rawY + (1.85 - rawY) * w34;
+      }
+    }
     return rawY;
   }
 
@@ -1049,16 +1124,19 @@ export async function createTerrain(scene, materials) {
         vy -= 0.55;
       }
     }
-    // Depress covered 5m terrain vertices strictly beneath Casa C-45's opaque South lawn pad
-    // so coarse hillside triangles never poke through the grass or curved stepping-stone path.
-    if (vx >= 25.5 && vx <= 43.0 && vz >= -149.0 && vz <= -131.5) {
+    // Depress covered 5m terrain vertices strictly beneath Casa C-45's opaque South lawn pad,
+    // the dividing stone wall, and C-34's opaque flat huerto so coarse hillside triangles never
+    // poke through either flat terrace, the curved stepping-stone path, or the retaining wall face.
+    if (vx >= 25.5 && vx <= 43.0 && vz >= -149.0 && vz <= -112.0) {
       const u45 = (vx - 29.01) * 0.838275 + (vz - -147.70) * 0.545248;
       const v45 = (vx - 29.01) * -0.545248 + (vz - -147.70) * 0.838275;
       if (
-        (u45 >= -1.2 && u45 <= 16.5 && v45 >= 0.25 && v45 <= 9.0) ||
-        (vx >= 26.5 && vx <= 34.0 && vz >= -135.5 && vz <= -131.5)
+        (u45 >= -1.2 && u45 <= 16.5 && v45 >= 0.25 && v45 <= 9.5) ||
+        (vx >= 26.5 && vx <= 39.0 && vz >= -135.5 && vz <= -127.0)
       ) {
-        vy = Math.min(vy, -0.86);
+        vy = Math.min(vy, -0.92);
+      } else if (vx >= 26.5 && vx <= 39.0 && vz > -127.0 && vz <= -112.0) {
+        vy = Math.min(vy, 1.55);
       }
     }
     // Gently depress 5m terrain vertices strictly beneath the opaque West asphalt access road, farm spur & NW dirt track

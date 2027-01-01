@@ -927,6 +927,7 @@ function addNorthParcelMetalGate(group, pA, pB, getElevation, materials, collisi
   const {
     pierAStyle = 'flat',
     pierBStyle = 'flat',
+    pierAHeight = null,
     idPrefix = 'NORTH-GATE',
     gateColor = 0x1b3d27,
     leafH = 1.28,
@@ -971,11 +972,11 @@ function addNorthParcelMetalGate(group, pA, pB, getElevation, materials, collisi
   });
   const hardwareMat = materials.iron;
 
-  const buildPier = (pt, style, suffix) => {
+  const buildPier = (pt, style, suffix, customH = null) => {
     const gy = getElevation(pt[0], pt[1]);
     const pw = style === 'ashlar' ? 0.54 : 0.50;
-    const ph = style === 'ashlar' ? 1.52 : style === 'finial' ? 1.48 : 1.42;
-    const bury = 1.2;
+    const ph = customH != null ? customH : (style === 'ashlar' ? 1.52 : style === 'finial' ? 1.48 : 1.42);
+    const bury = 1.8;
     const shaftH = ph + bury;
     const pierMat = style === 'ashlar' ? ashlarPierMat : rusticPierMat;
 
@@ -1048,7 +1049,7 @@ function addNorthParcelMetalGate(group, pA, pB, getElevation, materials, collisi
     );
   };
 
-  buildPier(pA, pierAStyle, 'PIER-A');
+  buildPier(pA, pierAStyle, 'PIER-A', pierAHeight);
   buildPier(pB, pierBStyle, 'PIER-B');
 
   // Gate clear opening between pier inner faces
@@ -1064,16 +1065,33 @@ function addNorthParcelMetalGate(group, pA, pB, getElevation, materials, collisi
   const slopeLen = Math.hypot(clearSpan, dy);
   const ptAt = (t) => [qA[0] + (qB[0] - qA[0]) * t, gQA + dy * t, qA[1] + (qB[1] - qA[1]) * t];
 
-  // Low stone/concrete ground threshold curb running between the piers
-  const curbGeo = new THREE.BoxGeometry(clearSpan + 0.08, 0.345, 0.22);
+  // Thin coping threshold cap atop a deep coursed-stone masonry foundation between the piers
   const curbMid = ptAt(0.5);
-  const curb = new THREE.Mesh(curbGeo, copingMat);
-  curb.position.set(curbMid[0], curbMid[1] + 0.045 - 0.1725, curbMid[2]);
-  curb.rotation.order = 'YXZ';
-  curb.rotation.y = yaw;
-  curb.rotation.z = slopeAng;
-  curb.receiveShadow = true;
-  group.add(curb);
+  const curbTopY = curbMid[1] + 0.045;
+  const capH = 0.09;
+  const curbCap = new THREE.Mesh(new THREE.BoxGeometry(clearSpan + 0.08, capH, 0.28), copingMat);
+  curbCap.position.set(curbMid[0], curbTopY - capH * 0.5, curbMid[2]);
+  curbCap.rotation.order = 'YXZ';
+  curbCap.rotation.y = yaw;
+  curbCap.rotation.z = slopeAng;
+  curbCap.receiveShadow = true;
+  group.add(curbCap);
+
+  const curbBaseH = 1.50;
+  const curbBaseGeo = new THREE.BoxGeometry(clearSpan + 0.08, curbBaseH, 0.24);
+  const cbUv = curbBaseGeo.attributes.uv;
+  const tileU = (clearSpan + 0.08) / 2.2;
+  const tileV = curbBaseH / 2.2;
+  for (let i = 0; i < cbUv.count; i++) {
+    cbUv.setXY(i, cbUv.getX(i) * tileU, cbUv.getY(i) * tileV);
+  }
+  const curbBase = new THREE.Mesh(curbBaseGeo, rusticPierMat);
+  curbBase.position.set(curbMid[0], curbTopY - capH - curbBaseH * 0.5, curbMid[2]);
+  curbBase.rotation.order = 'YXZ';
+  curbBase.rotation.y = yaw;
+  curbBase.rotation.z = slopeAng;
+  curbBase.receiveShadow = true;
+  group.add(curbBase);
 
   // Two dark forest-green wrought-iron leaves split at t = 0.50 (non-blocking)
   const railBotH = 0.14;
@@ -1904,9 +1922,9 @@ export function buildVillageStreetsAndEntrancePlot(
         [25.5, -101.5, 2.9, 2.9],
         [22.5, -108.0, 3.2, 3.2],
         [22.0, -114.5, 2.5, 2.5],
-        [22.2, -121.0, 2.2, 2.2],
-        [24.4, -128.0, 2.1, 2.1],
-        [24.6, -135.0, 2.0, 2.0],
+        [22.2, -121.0, 2.2, 2.65],
+        [24.4, -128.0, 2.1, 2.50],
+        [24.6, -135.0, 2.0, 2.30],
         [23.2, -142.0, 2.0, 2.0],
         [22.2, -148.5, 1.80, 1.80],
         [22.4, -151.2, 1.75, 1.75],
@@ -3560,9 +3578,9 @@ export function buildVillageStreetsAndEntrancePlot(
     group,
     northEastWall1,
     0.98,
-    0.98,
+    1.65,
     0.46,
-    1.5,
+    2.4,
     northWallStoneMat,
     northWallCapMat,
     getElevation,
@@ -3577,6 +3595,12 @@ export function buildVillageStreetsAndEntrancePlot(
       metalness: 0.45,
     });
     const stubGeo = new THREE.BoxGeometry(0.032, 0.34, 0.032);
+    let wallE1TotalLen = 0;
+    for (let i = 0; i < northEastWall1.length - 1; i++) {
+      const a = northEastWall1[i];
+      const b = northEastWall1[i + 1];
+      wallE1TotalLen += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
     let distAcc = 0;
     let nextStub = 1.6;
     for (let i = 0; i < northEastWall1.length - 1; i++) {
@@ -3589,7 +3613,8 @@ export function buildVillageStreetsAndEntrancePlot(
         const f = (nextStub - distAcc) / segL;
         const sx = a[0] + segDx * f;
         const sz = a[1] + segDz * f;
-        const sy = getElevation(sx, sz) + 0.98 + 0.06;
+        const hHere = 0.98 + (1.65 - 0.98) * (nextStub / wallE1TotalLen);
+        const sy = getElevation(sx, sz) + hHere + 0.06;
         const stub = new THREE.Mesh(stubGeo, stubMat);
         stub.position.set(sx, sy + 0.17, sz);
         stub.castShadow = true;
@@ -3602,6 +3627,7 @@ export function buildVillageStreetsAndEntrancePlot(
   addNorthParcelMetalGate(group, [27.1, -133.5], [26.4, -137.7], getElevation, materials, collisionPolys, {
     pierAStyle: 'flat',
     pierBStyle: 'flat',
+    pierAHeight: 1.76,
     idPrefix: 'NORTH-GATE-C45',
   });
   const northEastWall2 = [

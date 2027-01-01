@@ -316,13 +316,14 @@ export function buildHouseC34(group, b, getElevation, materials, clickableMeshes
   }
 
   // Traditional Pyrenean vegetable garden (huerto) occupying the entire parcel in front of C-34
-  buildC34Huerto(group, getElevation, materials);
+  const huertoWalkSurfaces = buildC34Huerto(group, getElevation, materials, collisionPolys);
 
   return {
     walls: wallsMap,
     mainFacade: mainFacadeInfo,
     buildingMaxY: eaveY + ridgeH + 0.3,
     lanternRefs: [],
+    walkSurfaces: huertoWalkSurfaces,
     customFocus: {
       x: 26.8,
       z: -112.6,
@@ -595,15 +596,18 @@ function addSoilBed(parent, cx, cz, w, d, yaw, rows, ridgeH, getElevation, mater
  * entire blue-marked parcel in front of C-34, with all 7 requested crops:
  * judías, tomates, acelgas, borrajas, pimientos, patatas y cebollas.
  */
-function buildC34Huerto(group, getElevation, materials) {
+function buildC34Huerto(group, _worldGetElevation, materials, collisionPolys) {
   const huerto = new THREE.Group();
   huerto.name = 'c34_huerto';
 
-  // 1. Margin grass base covering the entire parcel (ramps cleanly below C-45 South lawn)
-  const topPoly = [[26.95, -134.95], [32.20, -133.10], [37.41, -131.26], [40.14, -130.01]];
+  // Dead-flat upper terrace matching C-34's arched SW doorway (separated from C-45's lower lawn by a stone retaining wall)
+  const HUERTO_Y = 1.85;
+  const getElevation = () => HUERTO_Y;
+
+  // 1. Margin grass base covering the entire flat parcel flush with the dividing wall centerline
+  const topPoly = [[27.10, -133.50], [31.45, -132.34], [35.80, -131.17], [40.14, -130.01]];
   const botPoly = [[26.20, -107.10], [32.90, -110.30], [39.62, -113.54]];
   const leftPoly = [
-    [26.95, -134.95],
     [27.10, -133.50],
     [27.00, -127.50],
     [24.90, -120.50],
@@ -612,49 +616,50 @@ function buildC34Huerto(group, getElevation, materials) {
     [26.20, -107.10],
   ];
   const rightPoly = [[40.14, -130.01], [41.50, -123.50], [41.20, -117.00], [39.62, -113.54]];
-  huerto.add(
-    buildHuertoCoonsSheet(
-      topPoly,
-      botPoly,
-      leftPoly,
-      rightPoly,
-      22,
-      22,
-      (_u, v) => (v < 0.12 ? 0.030 + (v / 0.12) * 0.018 : 0.048),
-      getElevation,
-      materials.c34HuertoMarginGrass,
-      4.5
-    )
+  const grassMesh = buildHuertoCoonsSheet(
+    topPoly,
+    botPoly,
+    leftPoly,
+    rightPoly,
+    22,
+    22,
+    0.048,
+    getElevation,
+    materials.c34HuertoMarginGrass,
+    4.5
   );
+  grassMesh.userData.isWalkableGround = true;
+  huerto.add(grassMesh);
 
   // 2. Walkable packed-earth paths & forecourt outside C-34's arched doorway
-  huerto.add(
-    buildPathRibbon(
-      [
-        [25.7, -111.7, 0.85],
-        [28.6, -112.8, 0.72],
-        [31.5, -115.6, 0.70],
-        [32.4, -119.2, 0.78],
-        [34.8, -122.0, 1.35],
-        [36.4, -123.0, 1.55],
-      ],
-      getElevation,
-      materials.c34PackedEarthPath,
-      0.062
-    )
+  const pathMain = buildPathRibbon(
+    [
+      [25.7, -111.7, 0.85],
+      [28.6, -112.8, 0.72],
+      [31.5, -115.6, 0.70],
+      [32.4, -119.2, 0.78],
+      [34.8, -122.0, 1.35],
+      [36.4, -123.0, 1.55],
+    ],
+    getElevation,
+    materials.c34PackedEarthPath,
+    0.062
   );
-  huerto.add(
-    buildPathRibbon(
-      [
-        [31.7, -118.2, 0.65],
-        [31.7, -125.0, 0.65],
-        [31.7, -131.6, 0.62],
-      ],
-      getElevation,
-      materials.c34PackedEarthPath,
-      0.062
-    )
+  pathMain.userData.isWalkableGround = true;
+  huerto.add(pathMain);
+
+  const pathNorth = buildPathRibbon(
+    [
+      [31.7, -118.2, 0.65],
+      [31.7, -125.0, 0.65],
+      [31.7, -131.6, 0.62],
+    ],
+    getElevation,
+    materials.c34PackedEarthPath,
+    0.062
   );
+  pathNorth.userData.isWalkableGround = true;
+  huerto.add(pathNorth);
 
   // -------------------------------------------------------------------------
   // BED 1 — JUDÍAS (Climbing green beans on A-frame cane teepees)
@@ -1095,6 +1100,158 @@ function buildC34Huerto(group, getElevation, materials) {
     }
   }
 
+  // 4. Pyrenean dry-stone dividing retaining wall separating C-45 (lower -0.685 m) & C-34 (upper +1.85 m)
+  {
+    const pW = [26.98, -133.53]; // tucked 0.12 m into NORTH-WALL-E1 / NORTH-GATE-C45 corner pier
+    const pE = [40.38, -129.95]; // tucked 0.25 m into Casa C-34 NW stone corner v4
+    const dx = pE[0] - pW[0];
+    const dz = pE[1] - pW[1];
+    const len = Math.hypot(dx, dz);
+    const ux = dx / len;
+    const uz = dz / len;
+    const sx = -uz; // South unit normal pointing into C-34 huerto (+Z)
+    const sz = ux;
+    const halfT = 0.26; // 0.52 m thick wall
+    const wallBotY = -2.60;
+    const wallTopY = 2.27; // +0.42 m above HUERTO_Y=1.85, +2.955 m above C-45 lawn=-0.685
+    const tileM = 2.6;
+    const vTop = (wallTopY - wallBotY) / tileM;
+    const uEnd = len / tileM;
+
+    const wallStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xe8e2d8,
+      map: materials.c34Stone.map,
+      bumpMap: materials.c34Stone.bumpMap,
+      bumpScale: 0.16,
+      roughness: 0.95,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    });
+    const wallCapMat = new THREE.MeshStandardMaterial({
+      color: 0xe2dcd0,
+      map: materials.c26WallCoping.map,
+      bumpMap: materials.c26WallCoping.bumpMap,
+      bumpScale: 0.14,
+      roughness: 0.92,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    });
+
+    const verts = [];
+    const uvs = [];
+    const pushQuad = (a, b, c, d, u0, v0, u1, v1) => {
+      verts.push(...a, ...b, ...c, ...a, ...c, ...d);
+      uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    };
+    const s0 = [pW[0] + sx * halfT, pW[1] + sz * halfT];
+    const s1 = [pE[0] + sx * halfT, pE[1] + sz * halfT];
+    const n0 = [pW[0] - sx * halfT, pW[1] - sz * halfT];
+    const n1 = [pE[0] - sx * halfT, pE[1] - sz * halfT];
+    // South face (C-34 side), North face (C-45 side), West & East end caps
+    pushQuad([s0[0], wallBotY, s0[1]], [s1[0], wallBotY, s1[1]], [s1[0], wallTopY, s1[1]], [s0[0], wallTopY, s0[1]], 0, 0, uEnd, vTop);
+    pushQuad([n1[0], wallBotY, n1[1]], [n0[0], wallBotY, n0[1]], [n0[0], wallTopY, n0[1]], [n1[0], wallTopY, n1[1]], 0, 0, uEnd, vTop);
+    pushQuad([n0[0], wallBotY, n0[1]], [s0[0], wallBotY, s0[1]], [s0[0], wallTopY, s0[1]], [n0[0], wallTopY, n0[1]], 0, 0, 0.24, vTop);
+    pushQuad([s1[0], wallBotY, s1[1]], [n1[0], wallBotY, n1[1]], [n1[0], wallTopY, n1[1]], [s1[0], wallTopY, s1[1]], 0, 0, 0.24, vTop);
+
+    const wGeo = new THREE.BufferGeometry();
+    wGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    wGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    wGeo.computeVertexNormals();
+    const divWall = new THREE.Mesh(wGeo, wallStoneMat);
+    divWall.castShadow = true;
+    divWall.receiveShadow = true;
+    divWall.name = 'c34_c45_dividing_wall';
+    huerto.add(divWall);
+
+    // 14 segmented rustic flat stone coping slabs overhanging 3.5 cm on both faces (total top y ~ 2.35 m)
+    const wallYaw = Math.atan2(-dz, dx);
+    const nSlabs = 14;
+    const slabSpan = len / nSlabs;
+    const capRng = huertoRng(3499);
+    for (let i = 0; i < nSlabs; i++) {
+      const f = (i + 0.5) / nSlabs;
+      const cx = pW[0] + dx * f;
+      const cz = pW[1] + dz * f;
+      const jY = (capRng() - 0.5) * 0.008;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(slabSpan + 0.015, 0.08, 0.59), wallCapMat);
+      cap.position.set(cx, wallTopY + 0.04 + jY, cz);
+      cap.rotation.y = wallYaw;
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      huerto.add(cap);
+    }
+
+    if (collisionPolys) {
+      const cOff = 0.28; // 0.56 m total collision width
+      registerCollisionPoly(
+        collisionPolys,
+        'C-34-DIV-WALL',
+        {
+          exterior: [
+            [pW[0] + sx * cOff, pW[1] + sz * cOff],
+            [pE[0] + sx * cOff, pE[1] + sz * cOff],
+            [pE[0] - sx * cOff, pE[1] - sz * cOff],
+            [pW[0] - sx * cOff, pW[1] - sz * cOff],
+          ],
+          holes: [],
+        },
+        { jumpable: true }
+      );
+    }
+  }
+
+  // 5. Three rustic stone steps descending Eastward from NORTH-GATE-C34 threshold to the flat huerto path
+  {
+    const stepMat = new THREE.MeshStandardMaterial({
+      color: 0xa8a296,
+      map: materials.c26WallCoping.map,
+      bumpMap: materials.c26WallCoping.bumpMap,
+      bumpScale: 0.14,
+      roughness: 0.92,
+      metalness: 0.01,
+    });
+    const dirX = 0.935;
+    const dirZ = -0.355;
+    const stepYaw = Math.atan2(-dirZ, dirX) + Math.PI * 0.5;
+    const stepTops = [2.65, 2.38, 2.13];
+    const stepDists = [0.34, 0.76, 1.18];
+    const stepBot = 1.70;
+    for (let i = 0; i < stepTops.length; i++) {
+      const topY = stepTops[i];
+      const h = topY - stepBot;
+      const sx = 25.65 + dirX * stepDists[i];
+      const sz = -111.75 + dirZ * stepDists[i];
+      const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(1.65, h, 0.44), stepMat);
+      stepMesh.position.set(sx, stepBot + h * 0.5, sz);
+      stepMesh.rotation.y = stepYaw;
+      stepMesh.castShadow = true;
+      stepMesh.receiveShadow = true;
+      stepMesh.userData.isWalkableGround = true;
+      huerto.add(stepMesh);
+    }
+  }
+
   group.add(huerto);
+
+  const ring = [
+    [27.10, -133.50],
+    [40.14, -130.01],
+    [40.80, -117.00],
+    [39.62, -113.54],
+    [26.20, -107.10],
+    [25.10, -114.00],
+    [24.90, -120.50],
+    [27.00, -127.50],
+  ];
+  return [
+    {
+      ring,
+      minX: Math.min(...ring.map((p) => p[0])),
+      maxX: Math.max(...ring.map((p) => p[0])),
+      minZ: Math.min(...ring.map((p) => p[1])),
+      maxZ: Math.max(...ring.map((p) => p[1])),
+      heightAt: () => HUERTO_Y + 0.048,
+    },
+  ];
 }
 
