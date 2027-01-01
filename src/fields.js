@@ -62,7 +62,7 @@ const FIELD_WALL_POLYLINES = [
   // W_FNW3b: Diagonal furrow along SE edge of upper-center tan field
   [[-132, -334], [-114, -356], [-98, -376]],
   // W_FNW4: Dividing furrows West of northern farm track
-  [[-374, -242], [-346, -256], [-315.4, -260.5]],
+  [[-374, -242], [-346, -256], [-328.0, -258.6]],
   [[-346, -214], [-322, -196], [-296, -218]],
   // W_W1: Tree-lined N-S wall between West green pasture and Central big tan field
   [[-118, -124], [-123, -104], [-128, -82], [-132, -62], [-137, -48], [-142.0, -40.1]],
@@ -118,7 +118,7 @@ const FIELD_WALL_POLYLINES = [
   // W_NW_W04b_Top: North & East yard border of W04b (south of C-42 / west of C-41)
   [[-344, -370], [-322, -364], [-314, -338], [-284, -326]],
   // W_NW_W04b_West: West border of W04b along East edge of C-42 dirt track
-  [[-344, -370], [-356, -336], [-340, -285]],
+  [[-344, -370], [-356, -336], [-338, -284]],
   // W_NW_W04c_P17a & W04b_P17a: Dividing walls along north edge of P17a (with track opening)
   [[-376, -296], [-348, -288]],
   [[-338, -284], [-309.5, -272.5]],
@@ -213,14 +213,14 @@ const FIELD_LEAFY_TREES = [
   // West / NW / SW satellite-matched hedgerow & river-edge border crowns
   [-488, -468, 1.05], [-470, -482, 1.15], [-454, -492, 1.00], [-434, -496, 1.02],
   [-406, -496, 1.06], [-384, -496, 0.98], [-362, -494, 1.05], [-340, -484, 1.10],
-  [-318, -474, 0.95], [-296, -462, 1.10], [-454, -422, 0.92], [-440, -405, 0.85],
-  [-408, -368, 0.88], [-390, -348, 0.80], [-368, -324, 0.92], [-486, -356, 0.95],
+  [-318, -474, 0.95], [-296, -462, 1.10], [-454, -422, 0.92], [-444.5, -401.5, 0.85],
+  [-413.5, -365.0, 0.88], [-394.5, -344.5, 0.80], [-372.5, -322.0, 0.92], [-486, -356, 0.95],
   [-472, -350, 0.88], [-452, -310, 0.78], [-412, -310, 0.86], [-472, -264, 0.92],
   [-448, -238, 0.98], [-426, -238, 1.05], [-418, -222, 1.12], [-492, -206, 0.95],
   [-466, -186, 0.96], [-484, -158, 1.12], [-490, -132, 1.04], [-444, -126, 0.88],
   [-428, -124, 0.82], [-446, -104, 1.08], [-422, -184, 0.86], [-386, -126, 0.84],
   [-394, -102, 0.96], [-398, -82, 1.04], [-368, -66, 0.98], [-342, -60, 0.92],
-  [-318, -104, 0.82], [-322, -76, 0.88], [-348, -296, 1.12], [-330, -274, 0.96],
+  [-318, -104, 0.82], [-322, -76, 0.88], [-353.0, -294.5, 1.12], [-325.5, -277.0, 0.96],
   [-288, -202, 0.82], [-270, -182, 0.78], [-296, -112, 0.96],
   [-272, -108, 0.90],
   // East / SE satellite-matched hedgerow & track-border crowns
@@ -612,6 +612,23 @@ const WEST_ASPHALT_SPUR_WAYPOINTS = [
   [-308.0, -113.5],
   [-335.0, -131.0],
   [-362.0, -155.0],
+];
+
+const NW_DIRT_TRACK_WAYPOINTS = [
+  [-312.5, -250.0],
+  [-318.0, -258.0],
+  [-326.5, -267.5],
+  [-335.5, -276.5],
+  [-343.5, -287.0],
+  [-353.0, -304.0],
+  [-363.0, -320.0],
+  [-373.0, -332.0],
+  [-385.5, -342.5],
+  [-398.5, -354.5],
+  [-409.5, -368.0],
+  [-421.0, -384.0],
+  [-434.0, -398.0],
+  [-450.0, -412.0],
 ];
 
 function buildRoadCenterlineSegments(wps) {
@@ -1312,7 +1329,7 @@ const FORAGE_FIELD_PARCELS = [
     right: [[-284, -326], [-296, -300], [-307.5, -272.0]],
   },
   {
-    name: 'W04c_MidWest_WestTrackWedge', shade: 'forageBrightMeadow', nx: 8, nz: 8,
+    name: 'W04c_MidWest_WestTrackWedge', shade: 'forageBrightMeadow', nx: 8, nz: 8, roadside: true,
     top: [[-386, -336], [-368, -320]],
     bot: [[-376, -296], [-348, -288]],
     left: [[-386, -336], [-382, -310], [-376, -296]],
@@ -1687,6 +1704,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
   const westRoadSegs = [
     ...buildRoadCenterlineSegments(WEST_ASPHALT_ROAD_WAYPOINTS),
     ...buildRoadCenterlineSegments(WEST_ASPHALT_SPUR_WAYPOINTS),
+    ...buildRoadCenterlineSegments(NW_DIRT_TRACK_WAYPOINTS),
     ...buildRoadCenterlineSegments(EAST_ROAD_WAYPOINTS),
   ];
   const terrainSampler = createTerrainMeshSampler(getElevation);

@@ -416,6 +416,13 @@ export async function createTerrain(scene, materials) {
     [-282.0, -108.5, 2.2, 2.2], [-308.0, -113.5, 2.2, 2.2], [-335.0, -131.0, 2.2, 2.2],
     [-362.0, -155.0, 2.2, 2.2],
   ];
+  const westNwDirtCtrl = [
+    [-312.5, -250.0, 3.8, 3.8], [-318.0, -258.0, 2.7, 2.7], [-326.5, -267.5, 2.2, 2.2],
+    [-335.5, -276.5, 2.1, 2.1], [-343.5, -287.0, 2.1, 2.1], [-353.0, -304.0, 2.1, 2.1],
+    [-363.0, -320.0, 2.1, 2.1], [-373.0, -332.0, 2.1, 2.1], [-385.5, -342.5, 2.1, 2.1],
+    [-398.5, -354.5, 2.1, 2.1], [-409.5, -368.0, 2.1, 2.1], [-421.0, -384.0, 2.1, 2.1],
+    [-434.0, -398.0, 2.1, 2.1], [-450.0, -412.0, 2.0, 2.0],
+  ];
 
   function buildGradedRoadSpine(wps, sigma, pinStartY = null, pinEndY = null, flatStartLen = 0) {
     const dense = [];
@@ -545,6 +552,15 @@ export async function createTerrain(scene, materials) {
     28.0
   );
   const westSpurTotalS = westSpurSpine[westSpurSpine.length - 1].s;
+  const westNwDirtJunc = projectWestSpine(-312.5, -250.0, westMainSpine, 10.0);
+  const westNwDirtSpine = buildGradedRoadSpine(
+    westNwDirtCtrl,
+    24.0,
+    westNwDirtJunc ? westNwDirtJunc.y : null,
+    null,
+    22.0
+  );
+  const westNwDirtTotalS = westNwDirtSpine[westNwDirtSpine.length - 1].s;
 
   function getElevation(x, z) {
     const d = Math.max(Math.abs(x), Math.abs(z));
@@ -616,8 +632,8 @@ export async function createTerrain(scene, materials) {
       }
     }
 
-    // Smooth cross-level & longitudinal grading along West asphalt access road (1A-Asphalt) & C-36 farm spur
-    if (x >= -376.0 && x <= -44.0 && z >= -454.0 && z <= 28.0) {
+    // Smooth cross-level & longitudinal grading along West asphalt access road (1A-Asphalt), C-36 farm spur & NW dirt track
+    if (x >= -464.0 && x <= -44.0 && z >= -454.0 && z <= 28.0) {
       let wM = 0;
       let yM = rawY;
       if (x >= -326.0 && x <= -44.0) {
@@ -653,9 +669,27 @@ export async function createTerrain(scene, materials) {
           }
         }
       }
-      if (wM > 0 || wS > 0) {
-        const wMax = Math.max(wM, wS);
-        const yTarget = (wM * yM + wS * yS) / (wM + wS);
+      let wN = 0;
+      let yN = rawY;
+      if (x >= -464.0 && x <= -304.0 && z >= -426.0 && z <= -240.0) {
+        const pn = projectWestSpine(x, z, westNwDirtSpine, 11.5);
+        if (pn) {
+          const coreN = pn.hw + 0.95;
+          const featherN = 5.2;
+          if (pn.d < coreN + featherN) {
+            let w = 1.0 - smoothstep(coreN, coreN + featherN, pn.d);
+            if (pn.s > westNwDirtTotalS - 4.0) {
+              w *= 1.0 - smoothstep(westNwDirtTotalS - 4.0, westNwDirtTotalS + 2.0, pn.s);
+            }
+            wN = w;
+            yN = pn.y;
+          }
+        }
+      }
+      const wSum = wM + wS + wN;
+      if (wSum > 0) {
+        const wMax = Math.max(wM, wS, wN);
+        const yTarget = (wM * yM + wS * yS + wN * yN) / wSum;
         rawY = rawY + (yTarget - rawY) * wMax;
       }
     }
@@ -914,9 +948,9 @@ export async function createTerrain(scene, materials) {
         vy = Math.min(vy, -0.86);
       }
     }
-    // Gently depress 5m terrain vertices strictly beneath the opaque West asphalt access road & farm spur
-    // so coarse 5m hillside triangles never poke through the smooth graded asphalt ribbon.
-    if (vx >= -370.0 && vx <= -48.0 && vz >= -446.0 && vz <= 20.0) {
+    // Gently depress 5m terrain vertices strictly beneath the opaque West asphalt access road, farm spur & NW dirt track
+    // so coarse 5m hillside triangles never poke through the smooth graded road ribbons.
+    if (vx >= -456.0 && vx <= -48.0 && vz >= -446.0 && vz <= 20.0) {
       let dep = 0;
       if (vx >= -320.0 && vx <= -48.0) {
         const pm = projectWestSpine(vx, vz, westMainSpine, 4.5);
@@ -929,6 +963,12 @@ export async function createTerrain(scene, materials) {
         const ps = projectWestSpine(vx, vz, westSpurSpine, 4.0);
         if (ps && ps.s >= 0.0 && ps.s <= westSpurTotalS - 2.0 && ps.d < ps.hw + 0.15) {
           dep = Math.max(dep, 0.18 * (1.0 - smoothstep(ps.hw - 0.8, ps.hw + 0.15, ps.d)));
+        }
+      }
+      if (vx >= -456.0 && vx <= -308.0 && vz >= -418.0 && vz <= -244.0) {
+        const pn = projectWestSpine(vx, vz, westNwDirtSpine, 5.2);
+        if (pn && pn.s >= 0.0 && pn.s <= westNwDirtTotalS - 2.0 && pn.d < pn.hw + 0.85) {
+          dep = Math.max(dep, 0.36 * (1.0 - smoothstep(pn.hw - 0.5, pn.hw + 0.85, pn.d)));
         }
       }
       vy -= dep;

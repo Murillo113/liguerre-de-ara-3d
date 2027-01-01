@@ -1763,6 +1763,74 @@ export function buildVillageStreetsAndEntrancePlot(
     )
   );
 
+  // 1A-NW-DirtTrack: Light compacted gravel & dirt farm track branching NW off 1A-Asphalt bend (matches user blue trace & Photo 2)
+  group.add(
+    buildStoneStreetRibbon(
+      [
+        [-312.5, -250.0, 3.8, 3.8],
+        [-318.0, -258.0, 2.7, 2.7],
+        [-326.5, -267.5, 2.2, 2.2],
+        [-335.5, -276.5, 2.1, 2.1],
+        [-343.5, -287.0, 2.1, 2.1],
+        [-353.0, -304.0, 2.1, 2.1],
+        [-363.0, -320.0, 2.1, 2.1],
+        [-373.0, -332.0, 2.1, 2.1],
+        [-385.5, -342.5, 2.1, 2.1],
+        [-398.5, -354.5, 2.1, 2.1],
+        [-409.5, -368.0, 2.1, 2.1],
+        [-421.0, -384.0, 2.1, 2.1],
+        [-434.0, -398.0, 2.1, 2.1],
+        [-450.0, -412.0, 2.0, 2.0],
+      ],
+      getElevation,
+      materials.nwDirtTrack,
+      {
+        spacing: 1.0,
+        crossSegs: 8,
+        yOffset: 0.138,
+        edgeDrop: 0.022,
+        vTile: 6.5,
+        yOffsetFn: (arcLen) => {
+          if (arcLen <= 2.5) return 0.148;
+          if (arcLen >= 10.0) return 0.138;
+          const t = (arcLen - 2.5) / 7.5;
+          return 0.148 + (0.138 - 0.148) * (t * t * (3 - 2 * t));
+        },
+      }
+    )
+  );
+
+  // Small weathered wooden directional signpost on the left corner of the dirt track fork (real Photo 2)
+  {
+    const sx = -321.5;
+    const sz = -256.8;
+    const sy = getElevation(sx, sz);
+    const signGrp = new THREE.Group();
+    signGrp.name = 'nw_dirt_track_signpost';
+    signGrp.position.set(sx, sy, sz);
+    signGrp.rotation.y = -0.35;
+
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x6f5944, roughness: 0.94, metalness: 0.02 });
+    const boardMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.86, metalness: 0.02 });
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 2.15, 7), postMat);
+    post.position.y = 0.88;
+    post.castShadow = true;
+    signGrp.add(post);
+
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.03), boardMat);
+    b1.position.set(-0.26, 1.72, 0.04);
+    b1.castShadow = true;
+    signGrp.add(b1);
+
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.03), boardMat);
+    b2.position.set(0.24, 1.56, 0.04);
+    b2.castShadow = true;
+    signGrp.add(b2);
+
+    group.add(signGrp);
+  }
+
   // 1A-Riverbank-East: Full Eastern riverbank & hillside asphalt road along Río Ara -> East border x = 500
   group.add(
     buildStoneStreetRibbon(

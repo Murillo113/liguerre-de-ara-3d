@@ -6939,6 +6939,120 @@ function createVillageGroundMaterials() {
           const trMap = configureRepeat(new THREE.CanvasTexture(trC), true);
           const trBump = configureRepeat(new THREE.CanvasTexture(trB), false);
 
+          // 5b. Light dusty beige-grey compacted gravel & dirt farm track (nwDirtTrack — matches real Street View Photo 2)
+          const nwRng = mulberry32(312250);
+          const nwSz = 512;
+          const nwC = makeCanvas(nwSz, nwSz);
+          const nwB = makeCanvas(nwSz, nwSz);
+          const nwCtx = nwC.getContext('2d');
+          const nwBCtx = nwB.getContext('2d');
+
+          // Warm pale sun-baked gravel/dirt base
+          nwCtx.fillStyle = '#bfb39c';
+          nwCtx.fillRect(0, 0, nwSz, nwSz);
+          nwBCtx.fillStyle = '#787878';
+          nwBCtx.fillRect(0, 0, nwSz, nwSz);
+
+          const nwSoilCols = ['#c8bda7', '#b2a48c', '#cfc5b2', '#9e9079', '#bab09a'];
+          // Broad lengthwise dusty earth mottling
+          for (let i = 0; i < 420; i++) {
+            const sx = nwRng() * nwSz;
+            const sy = nwRng() * nwSz;
+            const rw = 10 + nwRng() * 28;
+            const rh = 30 + nwRng() * 84;
+            nwCtx.fillStyle = nwSoilCols[Math.floor(nwRng() * nwSoilCols.length)];
+            nwCtx.globalAlpha = 0.22;
+            for (const oy of [0, -nwSz, nwSz]) {
+              nwCtx.beginPath();
+              nwCtx.ellipse(sx, sy + oy, rw, rh, 0, 0, Math.PI * 2);
+              nwCtx.fill();
+            }
+          }
+          // Subtle compacted twin wheel-wear ruts (around u=0.29 & u=0.71 — lighter/smoother than center gravel)
+          for (let i = 0; i < 240; i++) {
+            const rutCenter = nwRng() > 0.5 ? 0.29 : 0.71;
+            const u = rutCenter + (nwRng() - 0.5) * 0.20;
+            const x = u * nwSz;
+            const y = nwRng() * nwSz;
+            const rw = 8 + nwRng() * 14;
+            const rh = 44 + nwRng() * 90;
+            nwCtx.fillStyle = nwRng() > 0.35 ? '#a5967e' : '#d0c6b3';
+            nwCtx.globalAlpha = 0.20;
+            for (const oy of [0, -nwSz, nwSz]) {
+              nwCtx.beginPath();
+              nwCtx.ellipse(x, y + oy, rw, rh, 0, 0, Math.PI * 2);
+              nwCtx.fill();
+              nwBCtx.fillStyle = '#5a5a5a';
+              nwBCtx.globalAlpha = 0.14;
+              nwBCtx.beginPath();
+              nwBCtx.ellipse(x, y + oy, rw * 0.9, rh, 0, 0, Math.PI * 2);
+              nwBCtx.fill();
+            }
+          }
+          nwCtx.globalAlpha = 1.0;
+          nwBCtx.globalAlpha = 1.0;
+
+          // Scattered pale limestone pebbles & coarse gravel (concentrated along edges & crown)
+          const nwPebCols = ['#d8d1c2', '#cbc2b1', '#9c9383', '#b3aa9a', '#e2dcd0', '#877f70'];
+          for (let i = 0; i < 950; i++) {
+            const u = 0.06 + nwRng() * 0.88;
+            const cx = u * nwSz;
+            const cy = nwRng() * nwSz;
+            const rx = 1.6 + nwRng() * 5.8;
+            const ry = rx * (0.62 + nwRng() * 0.45);
+            const rot = nwRng() * Math.PI;
+            const col = nwPebCols[Math.floor(nwRng() * nwPebCols.length)];
+            const bv = 152 + Math.floor(nwRng() * 78);
+            for (const oy of [0, -nwSz, nwSz]) {
+              nwCtx.fillStyle = col;
+              nwCtx.beginPath();
+              nwCtx.ellipse(cx, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+              nwCtx.fill();
+              nwCtx.strokeStyle = 'rgba(72,62,48,0.20)';
+              nwCtx.lineWidth = 0.8;
+              nwCtx.stroke();
+              nwBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+              nwBCtx.beginPath();
+              nwBCtx.ellipse(cx, cy + oy, rx * 0.9, ry * 0.9, rot, 0, Math.PI * 2);
+              nwBCtx.fill();
+            }
+          }
+
+          // Soft feathered grassy-earth shoulders along outer edges (u=0..0.11 & 0.89..1.0)
+          const nwGrassCols = ['#4d762f', '#5f8b39', '#3f6324', '#6f9642'];
+          for (let i = 0; i < 520; i++) {
+            const left = nwRng() > 0.5;
+            const u = left ? Math.pow(nwRng(), 1.6) * 0.12 : 1.0 - Math.pow(nwRng(), 1.6) * 0.12;
+            const gx = u * nwSz;
+            const gy = nwRng() * nwSz;
+            const r = 3.5 + nwRng() * 10.5;
+            const col = nwGrassCols[Math.floor(nwRng() * nwGrassCols.length)];
+            const bv = 92 + Math.floor(nwRng() * 44);
+            nwCtx.globalAlpha = 0.62;
+            for (const oy of [0, -nwSz, nwSz]) {
+              nwCtx.fillStyle = col;
+              nwCtx.beginPath();
+              nwCtx.arc(gx, gy + oy, r, 0, Math.PI * 2);
+              nwCtx.fill();
+              nwBCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+              nwBCtx.beginPath();
+              nwBCtx.arc(gx, gy + oy, r * 0.8, 0, Math.PI * 2);
+              nwBCtx.fill();
+            }
+          }
+          nwCtx.globalAlpha = 1.0;
+
+          // Fine mineral dust speckles
+          for (let i = 0; i < 3200; i++) {
+            const sx = nwRng() * nwSz;
+            const sy = nwRng() * nwSz;
+            nwCtx.fillStyle = nwRng() > 0.45 ? 'rgba(248,242,230,0.14)' : 'rgba(68,58,44,0.11)';
+            nwCtx.fillRect(sx, sy, 1.7, 1.7);
+          }
+
+          const nwMap = configureRepeat(new THREE.CanvasTexture(nwC), true);
+          const nwBump = configureRepeat(new THREE.CanvasTexture(nwB), false);
+
           return {
             c14YardDirt: new THREE.MeshStandardMaterial({
               map: ydMap,
@@ -6956,6 +7070,17 @@ function createVillageGroundMaterials() {
               bumpMap: trBump,
               bumpScale: 0.10,
               roughness: 0.95,
+              metalness: 0.01,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2,
+              side: THREE.DoubleSide,
+            }),
+            nwDirtTrack: new THREE.MeshStandardMaterial({
+              map: nwMap,
+              bumpMap: nwBump,
+              bumpScale: 0.11,
+              roughness: 0.96,
               metalness: 0.01,
               polygonOffset: true,
               polygonOffsetFactor: -2,
