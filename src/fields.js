@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
 import { EAST_ROAD_WAYPOINTS } from './east_road.js';
+import { isOnCaminoSanVicente } from './camino_san_vicente.js';
 
 /**
  * Agricultural forage field exclusion polygons used to strip misplaced
@@ -142,10 +143,10 @@ const FIELD_WALL_POLYLINES = [
   [[-354, -190], [-318, -172], [-276, -182], [-254, -160]],
 
   // --- East / SE fields boundary walls ---
-  // W_E_NorthRim: NW forest-edge wall along E01 & E02
-  [[124, -64], [156, -80], [180, -90], [208, -76], [248, -70], [282, -56]],
-  // W_E_E01_E02: Tree-lined N-S dividing wall between E01 and E02
-  [[208, -76], [208, -45], [208, -14]],
+  // W_E_NorthRim: East stub of E02 north border past Camino San Vicente's open mouth (cleanly meets W_E_E02_Track)
+  [[267.0, -56.7], [282.0, -56.0]],
+  // W_E_E01_E02: Tree-lined N-S dividing wall between E01 and E02 (clean T-junction against svWallSouth)
+  [[208.0, -73.50], [208, -45], [208, -14]],
   // W_E_E01E02_South: South border of E01 & E02 (continuing from W_E2)
   [[172, -26], [208, -14], [242, -14]],
   // W_E_E02_Track: East roadside border of E02 along West side of SE track
@@ -225,8 +226,8 @@ const FIELD_LEAFY_TREES = [
   [-312, -252, 0.85], [-288, -202, 0.82], [-270, -182, 0.78], [-296, -112, 0.96],
   [-272, -108, 0.90],
   // East / SE satellite-matched hedgerow & track-border crowns
-  [136, -72, 1.05], [154, -84, 1.10], [176, -92, 1.04], [198, -84, 0.98],
-  [224, -76, 1.08], [250, -72, 1.02], [208, -66, 0.88], [208, -46, 1.12],
+  [136, -72, 1.05], [154, -84, 1.10], [176, -92, 1.04], [198, -86.5, 0.98],
+  [224, -81.5, 1.08], [250, -72, 1.02], [208, -66, 0.88], [208, -46, 1.12],
   [208, -24, 0.92], [172, -24, 0.90], [184, 12, 1.05], [200, 12, 1.15],
   [216, 10, 1.10], [232, 8, 1.12], [244, -8, 1.06], [256, -24, 0.96],
   [272, -40, 1.04], [158, 28, 0.98], [148, 44, 1.02], [308, -32, 1.10],
@@ -1166,17 +1167,26 @@ const FORAGE_FIELD_PARCELS = [
   },
   // --- East / SE pastures of Ligüerre ---
   {
-    name: 'E01_EastUpperMid', shade: 'forageFreshSpring', nx: 12, nz: 10,
-    top: [[124, -64], [156, -80], [180, -90], [208, -76]],
+    name: 'E01_EastUpperMid', shade: 'forageFreshSpring', nx: 28, nz: 18, roadside: true,
+    top: [
+      [134.32, -60.28], [138.08, -62.05], [145.09, -65.97], [152.12, -69.73],
+      [159.19, -73.38], [166.36, -76.84], [173.62, -80.17], [180.88, -83.35],
+      [184.59, -84.78], [187.36, -84.62], [194.01, -80.72], [201.12, -76.83],
+      [204.75, -75.00], [208.0, -73.62],
+    ],
     bot: [[138, -54], [156, -38], [172, -26], [208, -14]],
-    left: [[124, -64], [138, -54]],
-    right: [[208, -76], [208, -45], [208, -14]],
+    left: [[134.32, -60.28], [138, -54]],
+    right: [[208.0, -73.62], [208, -45], [208, -14]],
   },
   {
-    name: 'E02_EastGreenBench', shade: 'forageEmeraldClover', nx: 10, nz: 10,
-    top: [[208, -76], [248, -70], [282, -56]],
+    name: 'E02_EastGreenBench', shade: 'forageEmeraldClover', nx: 24, nz: 18, roadside: true,
+    top: [
+      [208.0, -73.62], [212.67, -72.27], [216.84, -71.85], [224.71, -71.37],
+      [232.57, -70.32], [240.15, -68.54], [247.44, -65.77], [254.17, -61.89],
+      [257.58, -59.81], [262.0, -57.10], [282.0, -56.0],
+    ],
     bot: [[208, -14], [242, -14]],
-    left: [[208, -76], [208, -45], [208, -14]],
+    left: [[208.0, -73.62], [208, -45], [208, -14]],
     right: [[282, -56], [258, -36], [242, -14]],
   },
   {
@@ -1537,7 +1547,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
           const r = 0.72 + tRng() * 0.38;
           const g = 0.96 + tRng() * 0.20;
           const b = 0.45 + tRng() * 0.23;
-          if (distToRoadSegments(tx, tz, westRoadSegs) >= 2.85) {
+          if (distToRoadSegments(tx, tz, westRoadSegs) >= 2.85 && !isOnCaminoSanVicente(tx, tz, 0.45)) {
             tufts.push({
               x: tx,
               y: getElevation(tx, tz) + 0.04 + h * 0.38,
@@ -1568,7 +1578,7 @@ export function buildForageFieldsWallsAndTrees(scene, getElevation, materials, c
         const r = 0.72 + tRng() * 0.38;
         const g = 0.96 + tRng() * 0.20;
         const b = 0.45 + tRng() * 0.23;
-        if (distToRoadSegments(tx, tz, westRoadSegs) >= 2.85) {
+        if (distToRoadSegments(tx, tz, westRoadSegs) >= 2.85 && !isOnCaminoSanVicente(tx, tz, 0.45)) {
           tufts.push({
             x: tx,
             y: getElevation(tx, tz) + 0.04 + h * 0.38,

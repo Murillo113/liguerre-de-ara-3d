@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
 import { EAST_ROAD_WAYPOINTS } from './east_road.js';
+import { CAMINO_SAN_VICENTE_WAYPOINTS } from './camino_san_vicente.js';
 
 function samplePolyline(pts, t) {
   const ct = Math.max(0, Math.min(1, t));
@@ -2291,35 +2292,7 @@ export function buildVillageStreetsAndEntrancePlot(
     return out;
   };
 
-  const caminoSanVicente = [
-    // Entrance between C-26 wallRight & C-24 North facade (flush to walls)
-    [59.8, -65.5, 2.5, 3.0],
-    [63.8, -65.8, 2.3, 2.2],
-    [68.0, -65.5, 2.4, 2.4],
-    [72.5, -65.1, 3.1, 3.1],
-    // Funneling ~30% narrower right past C-26 & C-24 into the walled country lane
-    [76.8, -65.0, 2.15, 2.15],
-    [81.5, -64.5, 1.50, 1.50],
-    [86.5, -63.6, 1.45, 1.45],
-    [91.8, -62.5, 1.45, 1.45],
-    // Extended lane along blue route past P21_EastPasture NW corner & along the tan + green fields
-    [102.0, -60.2, 1.45, 1.45],
-    [113.0, -58.5, 1.45, 1.45],
-    [124.0, -59.2, 1.45, 1.45],
-    [134.0, -61.8, 1.45, 1.45],
-    [146.0, -68.2, 1.45, 1.45],
-    [158.0, -74.5, 1.45, 1.45],
-    [170.0, -80.2, 1.45, 1.45],
-    [182.0, -85.4, 1.45, 1.45],
-    [187.5, -86.2, 1.45, 1.45],
-    [198.0, -80.2, 1.45, 1.45],
-    [211.0, -74.2, 1.45, 1.45],
-    [224.0, -73.0, 1.45, 1.45],
-    [237.0, -71.0, 1.45, 1.45],
-    [248.0, -67.2, 1.45, 1.45],
-    [256.0, -62.5, 1.40, 1.40],
-    [262.5, -58.2, 1.15, 1.15],
-  ];
+  const caminoSanVicente = CAMINO_SAN_VICENTE_WAYPOINTS;
   group.add(
     buildStoneStreetRibbon(caminoSanVicente, getElevation, materials.sanVicenteRoad, {
       spacing: 1.0,
@@ -2528,6 +2501,7 @@ export function buildVillageStreetsAndEntrancePlot(
     const nearWEWalls = [
       [[112, -52], [96, -30]],
       [[138, -54], [156, -38]],
+      [[208, -73.5], [208, -14]],
     ];
     const segDist2D = (px, pz, a, b) => {
       const dx = b[0] - a[0];

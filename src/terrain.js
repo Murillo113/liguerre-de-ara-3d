@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { queryRioAraChannel } from './river_course.js';
 import { getEastRoadSamples, queryEastRoad } from './east_road.js';
+import { getCaminoSanVicenteSamples, queryCaminoSanVicente } from './camino_san_vicente.js';
 
 function decodeBase64Uint16(b64) {
   const bin = atob(b64);
@@ -256,6 +257,60 @@ export async function createTerrain(scene, materials) {
     const yB = 3.26 - 0.1033 * (s - 58.8);
     const b = smoothstep(42.0, 74.0, s);
     return yA * (1.0 - b) + yB * b + 0.25 * (1.0 - smoothstep(0.0, 18.0, s));
+  }
+
+  // Precompute Gaussian-smoothed centerline elevations for Camino de San Vicente (eliminates hillside cross-slope)
+  const svSamples = getCaminoSanVicenteSamples(1.0);
+  const svTotalArc = svSamples[svSamples.length - 1].arcLen;
+  const svRawY = new Float32Array(svSamples.length);
+  for (let i = 0; i < svSamples.length; i++) {
+    const sx = svSamples[i].vals[0];
+    const sz = svSamples[i].vals[1];
+    let sy = innerGrid.sample(sx, sz);
+    if (sx <= 62.0 && sz >= -152.0 && sz <= -57.0) {
+      const p1c = projectRoad1C(sx, sz);
+      const core = p1c.hw + 0.72;
+      const feather = 2.6;
+      if (p1c.d < core + feather) {
+        let w = 1.0 - smoothstep(core, core + feather, p1c.d);
+        if (p1c.s < 5.0) {
+          w *= smoothstep(0.0, 5.0, p1c.s);
+        }
+        if (sx > 49.0 && sz > -80.0 && sz < -67.0) {
+          const u26 = (sx - 50.66) * 0.8446 + (sz - -75.1) * 0.5354;
+          const v26 = (sx - 50.66) * 0.5354 + (sz - -75.1) * -0.8446;
+          if (u26 > -0.6 && v26 > 0.1) {
+            w *= 1.0 - smoothstep(0.1, 1.8, v26);
+          }
+        }
+        sy = sy + (smoothRoad1CY(p1c.s) - sy) * w;
+      }
+    }
+    svRawY[i] = sy;
+  }
+  const svSmoothY = new Float32Array(svSamples.length);
+  const svSigma = 8.0;
+  for (let i = 0; i < svSamples.length; i++) {
+    const si = svSamples[i].arcLen;
+    let wSum = 0;
+    let vSum = 0;
+    const k0 = Math.max(0, i - 26);
+    const k1 = Math.min(svSamples.length - 1, i + 26);
+    for (let k = k0; k <= k1; k++) {
+      const du = (svSamples[k].arcLen - si) / svSigma;
+      const wk = Math.exp(-0.5 * du * du);
+      wSum += wk;
+      vSum += wk * svRawY[k];
+    }
+    svSmoothY[i] = vSum / wSum;
+  }
+  const svD0 = svRawY[0] - svSmoothY[0];
+  const svD1 = svRawY[svSamples.length - 1] - svSmoothY[svSamples.length - 1];
+  for (let i = 0; i < svSamples.length; i++) {
+    const s = svSamples[i].arcLen;
+    svSmoothY[i] +=
+      svD0 * (1.0 - smoothstep(0.0, 14.0, s)) +
+      svD1 * smoothstep(svTotalArc - 14.0, svTotalArc, s);
   }
 
   // Pre-sampled Gaussian-smoothed spines for West asphalt access road (1A-Asphalt) & C-36 farm spur
@@ -682,6 +737,29 @@ export async function createTerrain(scene, materials) {
         rawY = rawY + (-7.42 - rawY) * wp;
       }
     }
+    // Cross-level & smooth longitudinal grading along Camino de San Vicente (eliminates hillside cross-slope)
+    if (x >= 54.0 && x <= 272.0 && z >= -96.0 && z <= -48.0) {
+      const sv = queryCaminoSanVicente(x, z);
+      if (sv) {
+        const core = sv.hw + 0.55;
+        const feather = 4.2;
+        if (sv.dist < core + feather) {
+          let w = 1.0 - smoothstep(core, core + feather, sv.dist);
+          if (sv.arcLen < 5.0) {
+            w *= smoothstep(0.0, 5.0, sv.arcLen);
+          }
+          if (sv.arcLen > svTotalArc - 5.0) {
+            w *= 1.0 - smoothstep(svTotalArc - 5.0, svTotalArc + 1.0, sv.arcLen);
+          }
+          // Protect Casa C-26 sunken front yard strictly north of wallRight
+          if (x < 75.5 && z < -68.2) {
+            w *= 1.0 - smoothstep(-68.2, -69.5, z);
+          }
+          const cy = svSmoothY[sv.segIdx] + sv.t * (svSmoothY[sv.segIdx + 1] - svSmoothY[sv.segIdx]);
+          rawY = rawY + (cy - rawY) * w;
+        }
+      }
+    }
     return rawY;
   }
 
@@ -824,6 +902,20 @@ export async function createTerrain(scene, materials) {
             const t = (er.dist - (er.hw + 1.55)) / (5.4 - 1.55);
             vy = Math.min(vy, cy - 0.18 + 0.40 * t);
           }
+        }
+      }
+    }
+    // Depress covered 5m terrain vertices beneath Camino de San Vicente & clamp adjacent uphill bank
+    // so coarse 5m hillside triangles never poke through the leveled stone lane.
+    if (vx >= 58.0 && vx <= 268.0 && vz >= -94.0 && vz <= -50.0 && !(vx < 75.5 && vz < -68.2)) {
+      const sv = queryCaminoSanVicente(vx, vz);
+      if (sv && sv.arcLen >= 3.0 && sv.arcLen <= svTotalArc - 2.0) {
+        const cy = svSmoothY[sv.segIdx] + sv.t * (svSmoothY[sv.segIdx + 1] - svSmoothY[sv.segIdx]);
+        if (sv.dist <= sv.hw + 0.30) {
+          vy -= 0.45;
+        } else if (sv.dist <= sv.hw + 4.8 && vy > cy) {
+          const t = (sv.dist - (sv.hw + 0.30)) / (4.8 - 0.30);
+          vy = Math.min(vy, cy - 0.08 + 0.45 * t);
         }
       }
     }
