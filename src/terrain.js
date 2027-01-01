@@ -212,6 +212,10 @@ export async function createTerrain(scene, materials) {
     const bz = barrancoSamples[i].vals[1];
     const bs = barrancoSamples[i].arcLen;
     let y = Math.min(vSum / wSum - 0.52, barrancoRawY[i] - 0.28);
+    if (bs < 9.0) {
+      const wp = 1.0 - smoothstep(2.5, 9.0, bs);
+      y = y + (Math.min(y, 8.85) - y) * wp;
+    }
     const dc = Math.hypot(bx - BARRANCO_CULVERT.x, bz - BARRANCO_CULVERT.z);
     if (dc < 18.0) {
       const wc = Math.exp(-((dc / 7.5) ** 2));
@@ -763,7 +767,7 @@ export async function createTerrain(scene, materials) {
       }
     }
     // Shallow carved rocky ravine bed along East barranco (stays strictly clear of road deck & field walls)
-    if (x >= -30.0 && x <= 410.0 && z >= -84.0 && z <= 128.0) {
+    if (x >= -30.0 && x <= 410.0 && z >= -84.0 && z <= 114.0) {
       const br = queryBarranco(x, z);
       if (br) {
         const gorgeT = 1.0 - smoothstep(112.0, 126.0, x);
@@ -774,7 +778,9 @@ export async function createTerrain(scene, materials) {
             barrancoBedY[br.segIdx] +
             br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
           let w = 1.0 - smoothstep(innerR, outerR, br.dist);
-          if (br.arcLen < 3.0) w *= smoothstep(0.0, 3.0, br.arcLen);
+          if (z > 108.5) {
+            w *= 1.0 - smoothstep(108.5, 111.5, z);
+          }
           if (br.arcLen > br.totalLen - 8.0) {
             w *= 1.0 - smoothstep(br.totalLen - 8.0, br.totalLen, br.arcLen);
           }
@@ -1083,9 +1089,9 @@ export async function createTerrain(scene, materials) {
       }
     }
     // Keep 5m terrain triangles below the rocky barranco bed & open through the road culvert arch
-    if (vx >= -28.0 && vx <= 406.0 && vz >= -80.0 && vz <= 126.0) {
+    if (vx >= -28.0 && vx <= 406.0 && vz >= -80.0 && vz <= 110.5) {
       const br = queryBarranco(vx, vz);
-      if (br && br.arcLen > 0.5 && br.arcLen < br.totalLen - 4.0) {
+      if (br && br.arcLen < br.totalLen - 4.0) {
         const bedTarget =
           barrancoBedY[br.segIdx] +
           br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
@@ -1107,6 +1113,10 @@ export async function createTerrain(scene, materials) {
           }
         }
       }
+    }
+    // Crisp plunge-pool amphitheater pocket strictly at cliff base (leaving z >= 111.5 high & untouched)
+    if (vx >= -20.5 && vx <= -12.0 && vz >= 105.0 && vz <= 109.5) {
+      vy = Math.min(vy, 8.20);
     }
     iPos.setY(i, vy);
   }
