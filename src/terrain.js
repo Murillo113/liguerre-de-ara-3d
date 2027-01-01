@@ -201,10 +201,9 @@ export async function createTerrain(scene, materials) {
   for (let i = 0; i < barrancoSamples.length; i++) {
     let wSum = 0;
     let vSum = 0;
-    const k0 = Math.max(0, i - 8);
-    const k1 = Math.min(barrancoSamples.length - 1, i + 8);
-    for (let k = k0; k <= k1; k++) {
-      const dk = (k - i) / 4.5;
+    const hw = Math.min(4, i, barrancoSamples.length - 1 - i);
+    for (let k = i - hw; k <= i + hw; k++) {
+      const dk = (k - i) / 2.2;
       const wk = Math.exp(-dk * dk);
       wSum += wk;
       vSum += wk * barrancoRawY[k];
@@ -212,7 +211,7 @@ export async function createTerrain(scene, materials) {
     const bx = barrancoSamples[i].vals[0];
     const bz = barrancoSamples[i].vals[1];
     const bs = barrancoSamples[i].arcLen;
-    let y = vSum / wSum - 0.52;
+    let y = Math.min(vSum / wSum - 0.52, barrancoRawY[i] - 0.28);
     const dc = Math.hypot(bx - BARRANCO_CULVERT.x, bz - BARRANCO_CULVERT.z);
     if (dc < 18.0) {
       const wc = Math.exp(-((dc / 7.5) ** 2));
@@ -764,26 +763,31 @@ export async function createTerrain(scene, materials) {
       }
     }
     // Shallow carved rocky ravine bed along East barranco (stays strictly clear of road deck & field walls)
-    if (x >= 106.0 && x <= 410.0 && z >= -84.0 && z <= 100.0) {
+    if (x >= -30.0 && x <= 410.0 && z >= -84.0 && z <= 128.0) {
       const br = queryBarranco(x, z);
-      if (br && br.dist < br.bedHw + 1.55) {
-        const bedTarget =
-          barrancoBedY[br.segIdx] +
-          br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
-        let w = 1.0 - smoothstep(br.bedHw * 0.72, br.bedHw + 1.55, br.dist);
-        if (br.arcLen < 12.0) w *= smoothstep(0.0, 12.0, br.arcLen);
-        if (br.arcLen > br.totalLen - 8.0) {
-          w *= 1.0 - smoothstep(br.totalLen - 8.0, br.totalLen, br.arcLen);
-        }
-        // Preserve unbroken East asphalt road deck over the stone culvert
-        if (x >= 293.0 && x <= 310.0 && z >= -68.0 && z <= -53.0) {
-          const erC = queryEastRoad(x, z);
-          if (erC && erC.dist < 4.4) {
-            w *= smoothstep(2.35, 4.4, erC.dist);
+      if (br) {
+        const gorgeT = 1.0 - smoothstep(112.0, 126.0, x);
+        const innerR = br.bedHw * 0.72 + (br.bedHw + 2.6 - br.bedHw * 0.72) * gorgeT;
+        const outerR = br.bedHw + 1.55 + (5.8 - 1.55) * gorgeT;
+        if (br.dist < outerR) {
+          const bedTarget =
+            barrancoBedY[br.segIdx] +
+            br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
+          let w = 1.0 - smoothstep(innerR, outerR, br.dist);
+          if (br.arcLen < 3.0) w *= smoothstep(0.0, 3.0, br.arcLen);
+          if (br.arcLen > br.totalLen - 8.0) {
+            w *= 1.0 - smoothstep(br.totalLen - 8.0, br.totalLen, br.arcLen);
           }
-        }
-        if (w > 0 && rawY > bedTarget) {
-          rawY = rawY + (bedTarget - rawY) * w;
+          // Preserve unbroken East asphalt road deck over the stone culvert
+          if (x >= 293.0 && x <= 310.0 && z >= -68.0 && z <= -53.0) {
+            const erC = queryEastRoad(x, z);
+            if (erC && erC.dist < 4.4) {
+              w *= smoothstep(2.35, 4.4, erC.dist);
+            }
+          }
+          if (w > 0 && rawY > bedTarget) {
+            rawY = rawY + (bedTarget - rawY) * w;
+          }
         }
       }
     }
@@ -1046,9 +1050,9 @@ export async function createTerrain(scene, materials) {
       }
     }
     // Keep 5m terrain triangles below the rocky barranco bed & open through the road culvert arch
-    if (vx >= 110.0 && vx <= 406.0 && vz >= -80.0 && vz <= 96.0) {
+    if (vx >= -28.0 && vx <= 406.0 && vz >= -80.0 && vz <= 126.0) {
       const br = queryBarranco(vx, vz);
-      if (br && br.arcLen > 5.0 && br.arcLen < br.totalLen - 4.0) {
+      if (br && br.arcLen > 0.5 && br.arcLen < br.totalLen - 4.0) {
         const bedTarget =
           barrancoBedY[br.segIdx] +
           br.t * (barrancoBedY[br.segIdx + 1] - barrancoBedY[br.segIdx]);
@@ -1058,11 +1062,15 @@ export async function createTerrain(scene, materials) {
         if (inCulvertZone && br.dist <= 2.8) {
           vy = Math.min(vy, bedTarget - 0.52);
         } else if (!erCheck || erCheck.dist > 2.6) {
-          if (br.dist <= br.bedHw * 0.95) {
-            vy = Math.min(vy, bedTarget - 0.14);
-          } else if (br.dist <= br.bedHw + 1.25) {
-            const wb = 1.0 - smoothstep(br.bedHw * 0.95, br.bedHw + 1.25, br.dist);
-            vy = Math.min(vy, Math.max(bedTarget - 0.14, vy - 0.16 * wb));
+          const gorgeT = 1.0 - smoothstep(112.0, 126.0, vx);
+          const coreR = br.bedHw * 0.95 + (br.bedHw + 2.7 - br.bedHw * 0.95) * gorgeT;
+          const edgeR = br.bedHw + 1.25 + (4.2 - 1.25) * gorgeT;
+          const extraDep = 0.14 + 0.12 * gorgeT;
+          if (br.dist <= coreR) {
+            vy = Math.min(vy, bedTarget - extraDep);
+          } else if (br.dist <= edgeR) {
+            const wb = 1.0 - smoothstep(coreR, edgeR, br.dist);
+            vy = Math.min(vy, Math.max(bedTarget - extraDep, vy - (0.16 + 0.10 * gorgeT) * wb));
           }
         }
       }

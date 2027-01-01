@@ -4,15 +4,31 @@ import { sampleCatmullRom } from './river_course.js';
 
 /**
  * Shallow rocky Pyrenean ravine ("barranco con muy poca agua, agua entre piedras")
- * following the user's blue line between the East agricultural fields, passing beneath
- * 1A-Riverbank-East through a masonry culvert, and draining into Río Ara.
+ * starting in the steep wooded ravine behind the South village edge ([-17.5, 115.0]),
+ * following the deepest DEM valley floor East between the agricultural fields, passing
+ * beneath 1A-Riverbank-East through a masonry culvert, and draining into Río Ara.
  *
  * Waypoints ordered upstream (SW) -> downstream (NE -> Río Ara):
  * [x, z, halfBedW, halfWaterW]
  */
 export const BARRANCO_WAYPOINTS = [
-  [116.0,  90.0, 1.85, 0.72],
-  [129.0,  84.0, 1.95, 0.78],
+  [-17.5, 115.0, 1.50, 0.56],
+  [-16.5, 108.5, 1.55, 0.58],
+  [-14.5, 102.5, 1.62, 0.60],
+  [-10.0,  98.2, 1.68, 0.62],
+  [ -2.0,  97.5, 1.70, 0.64],
+  [  7.0,  96.8, 1.72, 0.65],
+  [ 16.5,  94.8, 1.75, 0.66],
+  [ 26.5,  92.5, 1.78, 0.68],
+  [ 36.5,  89.6, 1.80, 0.69],
+  [ 46.5,  87.4, 1.82, 0.70],
+  [ 56.5,  85.8, 1.82, 0.70],
+  [ 66.5,  87.4, 1.84, 0.71],
+  [ 78.0,  88.0, 1.85, 0.72],
+  [ 90.0,  88.0, 1.85, 0.72],
+  [102.5,  87.6, 1.86, 0.73],
+  [115.5,  87.8, 1.88, 0.74],
+  [128.5,  83.5, 1.95, 0.78],
   [138.0,  75.0, 2.05, 0.84],
   [143.5,  65.0, 2.15, 0.88],
   [146.5,  55.0, 2.15, 0.90],
@@ -118,7 +134,7 @@ function ensureSpatialIndex() {
  * channel widths, arc length, segment index/t, tangent, and total length, or null.
  */
 export function queryBarranco(x, z) {
-  if (x < 106.0 || x > 412.0 || z < -84.0 || z > 100.0) return null;
+  if (x < -30.0 || x > 412.0 || z < -84.0 || z > 128.0) return null;
   ensureSpatialIndex();
   const cx = Math.floor(x / CELL_SIZE);
   const cz = Math.floor(z / CELL_SIZE);
@@ -710,12 +726,14 @@ function buildBedRibbon(samples, sStart, sEnd, totalLen, getBarrancoBedY, getEle
     const s = sList[i];
     const sp = interpolateSample(samples, s);
     const bedY = getBarrancoBedY(sp.x, sp.z);
-    // Gentle fade into natural ground at upstream/downstream ends
+    // Gentle fade & taper into natural ground at upstream/downstream ends
+    const headT = Math.min(1, Math.max(0, s / 7.0));
+    const headSmooth = headT * headT * (3 - 2 * headT);
     let endDrop = 0;
-    if (s < 5.0) endDrop = (1.0 - s / 5.0) * 0.08;
+    if (s < 5.0) endDrop = (1.0 - s / 5.0) * 0.42;
     else if (s > totalLen - 4.0) endDrop = ((s - (totalLen - 4.0)) / 4.0) * 0.08;
 
-    const hw = insideCulvert ? 1.05 : sp.bedHw;
+    const hw = insideCulvert ? 1.05 : sp.bedHw * (0.45 + 0.55 * headSmooth);
     const drapeBanks = !insideCulvert && Math.abs(s - culvertArcLen) > 2.4;
     for (let j = 0; j <= crossSegs; j++) {
       const u = j / crossSegs;
@@ -728,9 +746,9 @@ function buildBedRibbon(samples, sStart, sEnd, totalLen, getBarrancoBedY, getEle
         y = bedY - 0.01;
       } else {
         const bedH = bedY + 0.045 + absFrac * absFrac * 0.135 - endDrop;
-        if (drapeBanks && absFrac > 0.32) {
-          const surfH = getElevation(px, pz) + 0.045;
-          const b = Math.min(1, (absFrac - 0.32) / 0.42);
+        if (drapeBanks && absFrac > 0.32 && headSmooth > 0.01) {
+          const surfH = Math.min(getElevation(px, pz) + 0.045, bedH + 0.35);
+          const b = Math.min(1, (absFrac - 0.32) / 0.42) * headSmooth;
           y = Math.max(bedH, bedH + (surfH - bedH) * b);
         } else {
           y = bedH;
@@ -783,10 +801,13 @@ function buildWaterRibbon(samples, totalLen, culvertArcLen, getBarrancoBedY, mat
     const bedY = getBarrancoBedY(sp.x, sp.z);
     // Subtle organic braiding along the rocky trickle, narrowed inside the culvert barrel
     const inCulv = Math.abs(s - culvertArcLen) < 3.0;
+    const headT = Math.min(1, Math.max(0, s / 6.0));
+    const headSmooth = headT * headT * (3 - 2 * headT);
+    const headSink = s < 3.0 ? (1.0 - s / 3.0) * 0.25 : 0;
     const wMod = 0.85 + 0.22 * Math.sin(s * 0.23) + 0.12 * Math.cos(s * 0.51);
     const shift = inCulv ? 0 : Math.sin(s * 0.19) * 0.20;
-    const waterHw = inCulv ? 0.72 : sp.waterHw * 0.88 * wMod;
-    const waterY = bedY + 0.095;
+    const waterHw = inCulv ? 0.72 : sp.waterHw * 0.88 * wMod * (0.35 + 0.65 * headSmooth);
+    const waterY = bedY + 0.095 - headSink;
 
     for (let j = 0; j <= crossSegs; j++) {
       const u = j / crossSegs;
@@ -838,7 +859,7 @@ function buildSteppingStonesMesh(samples, totalLen, culvertArcLen, getBarrancoBe
   const stoneSpecs = [];
 
   const pushStone = (sPos, lat, rx, ry, rz, targetTopAboveBed) => {
-    const stS = Math.max(2.2, Math.min(totalLen - 2.2, sPos));
+    const stS = Math.max(4.5, Math.min(totalLen - 2.2, sPos));
     if (Math.abs(stS - culvertArcLen) < 2.85) return;
     const sp = interpolateSample(samples, stS);
     const sx = sp.x + sp.nx * lat;
@@ -888,7 +909,7 @@ function buildSteppingStonesMesh(samples, totalLen, culvertArcLen, getBarrancoBe
   }
 
   // Alternate organic diagonal crossings every 2.4–3.6m with clustered emergent river rocks in between
-  let s = 3.8;
+  let s = 5.5;
   while (s <= totalLen - 3.5) {
     const nearFixed = fixedCrossings.some((fs) => Math.abs(s - fs) < 1.8);
     if (Math.abs(s - culvertArcLen) >= 3.2 && !nearFixed) {
@@ -1384,7 +1405,8 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     const cobbleMat = createLimestoneRockMaterial(false);
     const palette = [0x636760, 0x7a786f, 0x9e998d, 0xb4aea0, 0x525750];
     const cobbles = [];
-    for (let i = 0; i < 920; i++) {
+    const cobbleCount = Math.round(totalLen * 2.58);
+    for (let i = 0; i < cobbleCount; i++) {
       const s = 1.8 + rng() * (totalLen - 3.6);
       if (Math.abs(s - culvertArcLen) < 1.85) continue;
       const sp = interpolateSample(samples, s);
@@ -1432,44 +1454,46 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     group.add(cobbleInst);
   }
 
-  // 5. Bankside limestone boulders & culvert wingwall riprap (InstancedMesh, ~140 boulders)
+  // 5. Bankside limestone boulders & culvert wingwall riprap (InstancedMesh, scaled with totalLen)
   {
     const rng = mulberry32(812467);
-    const bGeo = new THREE.DodecahedronGeometry(1, 0);
+    const bGeo = new THREE.SphereGeometry(1, 10, 7);
     const bp = bGeo.attributes.position;
+    const buv = new Float32Array(bp.count * 2);
     for (let i = 0; i < bp.count; i++) {
       const vx = bp.getX(i);
       const vy = bp.getY(i);
       const vz = bp.getZ(i);
-      const d = 0.84 + 0.24 * Math.sin(vx * 2.5 + vy * 3.1 - vz * 2.1);
-      bp.setXYZ(i, vx * d, vy * 0.72 * d, vz * d);
+      const d = 0.84 + 0.16 * Math.sin(vx * 3.1 + vz * 2.5) + 0.10 * Math.cos(vy * 3.7 - vx * 2.2);
+      bp.setXYZ(i, vx * d, vy * 0.68 * d, vz * d);
+      buv[i * 2] = vx * 1.1;
+      buv[i * 2 + 1] = vz * 1.1;
     }
+    bGeo.setAttribute('uv', new THREE.BufferAttribute(buv, 2));
     bGeo.computeVertexNormals();
-    const bMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.91,
-      metalness: 0.02,
-      flatShading: true,
-    });
+    const bMat = createLimestoneRockMaterial(false);
     const palette = [0x9e988c, 0xaba598, 0x8a877d, 0x77766e, 0xbab3a4];
     const boulders = [];
 
-    for (let i = 0; i < 130; i++) {
-      const s = 3.0 + rng() * (totalLen - 6.0);
+    const bankBoulderCount = Math.round(totalLen * 0.36);
+    for (let i = 0; i < bankBoulderCount; i++) {
+      const s = 6.0 + rng() * (totalLen - 9.0);
       if (Math.abs(s - culvertArcLen) < 3.4) continue;
       const sp = interpolateSample(samples, s);
       const side = rng() > 0.5 ? 1 : -1;
-      const lat = side * (1.15 + rng() * 1.15);
+      const lat = side * (sp.bedHw * 0.72 + rng() * 0.48);
       const x = sp.x + sp.nx * lat;
       const z = sp.z + sp.nz * lat;
       const r = 0.40 + rng() * 0.55;
+      const bedY = getBarrancoBedY(x, z);
       const gy = getElevation(x, z);
+      const anchorY = Math.min(gy, bedY + 0.12);
       boulders.push({
         x,
-        y: gy - r * 0.14,
+        y: anchorY - r * 0.16,
         z,
         sx: r * (0.9 + rng() * 0.4),
-        sy: r * (0.65 + rng() * 0.35),
+        sy: r * (0.58 + rng() * 0.30),
         sz: r * (0.85 + rng() * 0.4),
         rotY: rng() * Math.PI * 2,
         rotX: (rng() - 0.5) * 0.35,
@@ -1527,7 +1551,7 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     group.add(bInst);
   }
 
-  // 6. Streamside grass/sedge tufts along both outer banks (InstancedMesh, ~240 tufts)
+  // 6. Streamside grass/sedge tufts along both outer banks (InstancedMesh, scaled with totalLen)
   if (materials && materials.sanVicenteGrassTuft) {
     const p1 = new THREE.PlaneGeometry(1, 1);
     const p2 = new THREE.PlaneGeometry(1, 1);
@@ -1551,19 +1575,23 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
 
     const rng = mulberry32(903157);
     const tufts = [];
-    for (let i = 0; i < 245; i++) {
-      const s = 3.0 + rng() * (totalLen - 6.0);
+    const rushCount = Math.round(totalLen * 0.68);
+    for (let i = 0; i < rushCount; i++) {
+      const s = 6.5 + rng() * (totalLen - 9.5);
       if (Math.abs(s - culvertArcLen) < 3.5) continue;
       const sp = interpolateSample(samples, s);
       const side = rng() > 0.5 ? 1 : -1;
-      const lat = side * (1.35 + rng() * 1.20);
+      const lat = side * (sp.bedHw * 0.80 + rng() * 0.48);
       const x = sp.x + sp.nx * lat;
       const z = sp.z + sp.nz * lat;
       const h = 0.28 + rng() * 0.24;
       const w = 0.52 + rng() * 0.36;
+      const bedY = getBarrancoBedY(x, z);
+      const gy = getElevation(x, z);
+      const baseY = Math.min(gy, bedY + 0.14);
       tufts.push({
         x,
-        y: getElevation(x, z) + h * 0.38,
+        y: baseY + h * 0.24 - (x < 122 ? 0.08 : 0),
         z,
         sx: w,
         sy: h,
