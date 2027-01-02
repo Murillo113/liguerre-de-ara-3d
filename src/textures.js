@@ -1275,6 +1275,30 @@ function createC14Materials() {
   c14LilacCardMap.colorSpace = THREE.SRGBColorSpace;
   c14LilacCardMap.anisotropy = 4;
 
+  // 17. Square stone/ceramic house number plaque "3" above C-14 doorway
+  const n3c = makeCanvas(128, 128);
+  const n3ctx = n3c.getContext('2d');
+  n3ctx.fillStyle = '#e4dfd4';
+  n3ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 220; i++) {
+    const gx = rng() * 128;
+    const gy = rng() * 128;
+    const a = 0.04 + rng() * 0.08;
+    n3ctx.fillStyle = rng() > 0.5 ? `rgba(92,86,74,${a})` : `rgba(255,252,244,${a})`;
+    n3ctx.fillRect(gx, gy, 2, 2);
+  }
+  n3ctx.strokeStyle = '#4e4b45';
+  n3ctx.lineWidth = 5;
+  n3ctx.strokeRect(10, 10, 108, 108);
+  n3ctx.fillStyle = '#242220';
+  n3ctx.font = 'bold 80px Georgia, "Times New Roman", serif';
+  n3ctx.textAlign = 'center';
+  n3ctx.textBaseline = 'middle';
+  n3ctx.fillText('3', 64, 68);
+  const c14Num3Tex = new THREE.CanvasTexture(n3c);
+  c14Num3Tex.colorSpace = THREE.SRGBColorSpace;
+  c14Num3Tex.anisotropy = 4;
+
   return {
     c14Stone: { map: c14StoneMap, bumpMap: c14StoneBump },
     c14DarkRoof: { map: c14RoofMap, bumpMap: c14RoofBump },
@@ -1283,6 +1307,11 @@ function createC14Materials() {
     c14CutStone: new THREE.MeshStandardMaterial({
       color: 0xaba596,
       roughness: 0.87,
+      metalness: 0.02,
+    }),
+    c14Number3: new THREE.MeshStandardMaterial({
+      map: c14Num3Tex,
+      roughness: 0.52,
       metalness: 0.02,
     }),
     c14ConcreteRamp: new THREE.MeshStandardMaterial({

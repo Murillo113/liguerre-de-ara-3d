@@ -264,36 +264,40 @@ function addSecondaryShutteredWindow(decGroup, p1, p2, s, y, w, h, materials, ge
 }
 
 /**
- * Adds a unified 4-sided hipped clay-tile roof over part3/part4 with dark timber soffit,
- * terracotta ridge/hip caps, and 1 modest stone/terracotta rear chimney.
+ * Adds a unified 4-sided hipped clay-tile roof over an exact 4-corner eave quad { a0, a1, b0, b1 }
+ * (SW, NW, SE, NE) with flat timber soffit, terracotta ridge/hip caps, and 1 rear East-slope chimney.
  */
-function addHippedClayRoof(group, obb, eaveY, ridgeH, roofMat, materials) {
-  const eave = 0.56;
-  const halfL = obb.lenU * 0.5 + eave;
-  const halfW = obb.lenV * 0.5 + eave;
-  const ridgeHalfL = Math.max(0.9, halfL - halfW * 0.92);
+function addHippedClayRoof(group, corners, eaveY, ridgeH, roofMat, materials) {
+  const { a0: cA0, a1: cA1, b0: cB0, b1: cB1 } = corners;
+  const lerp2 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const dist2 = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
 
-  const pt = (u, v, y) => [
-    obb.cx + u * obb.ux + v * obb.vx,
-    y,
-    obb.cz + u * obb.uz + v * obb.vz,
-  ];
-  const r0 = pt(-ridgeHalfL, 0, eaveY + ridgeH);
-  const r1 = pt(+ridgeHalfL, 0, eaveY + ridgeH);
-  const a0 = pt(-halfL, -halfW, eaveY - 0.14);
-  const a1 = pt(+halfL, -halfW, eaveY - 0.14);
-  const b0 = pt(-halfL, +halfW, eaveY - 0.14);
-  const b1 = pt(+halfL, +halfW, eaveY - 0.14);
+  const mS = lerp2(cA0, cB0, 0.5);
+  const mN = lerp2(cA1, cB1, 0.5);
+  const r0XZ = lerp2(mS, mN, 0.33);
+  const r1XZ = lerp2(mS, mN, 0.67);
+
+  const a0 = [cA0[0], eaveY - 0.14, cA0[1]];
+  const a1 = [cA1[0], eaveY - 0.14, cA1[1]];
+  const b0 = [cB0[0], eaveY - 0.14, cB0[1]];
+  const b1 = [cB1[0], eaveY - 0.14, cB1[1]];
+  const r0 = [r0XZ[0], eaveY + ridgeH, r0XZ[1]];
+  const r1 = [r1XZ[0], eaveY + ridgeH, r1XZ[1]];
 
   addRoofQuad(group, a0, a1, r1, r0, roofMat, 2.8, 2.4);
   addRoofQuad(group, b1, b0, r0, r1, roofMat, 2.8, 2.4);
 
+  const southW = dist2(cA0, cB0);
+  const northW = dist2(cA1, cB1);
   const hipGeo = new THREE.BufferGeometry();
   hipGeo.setAttribute('position', new THREE.Float32BufferAttribute([...b0, ...a0, ...r0, ...a1, ...b1, ...r1], 3));
   hipGeo.setAttribute(
     'uv',
     new THREE.Float32BufferAttribute(
-      [0, 0, (halfW * 2) / 2.8, 0, halfW / 2.8, ridgeH / 1.8, 0, 0, (halfW * 2) / 2.8, 0, halfW / 2.8, ridgeH / 1.8],
+      [
+        0, 0, southW / 2.8, 0, southW / 5.6, ridgeH / 1.8,
+        0, 0, northW / 2.8, 0, northW / 5.6, ridgeH / 1.8,
+      ],
       2
     )
   );
@@ -306,21 +310,48 @@ function addHippedClayRoof(group, obb, eaveY, ridgeH, roofMat, materials) {
   for (const [pA, pB] of [[r0, r1], [r0, a0], [r0, b0], [r1, a1], [r1, b1]]) {
     addBeam3D(group, pA, pB, 0.12, 0.12, materials.c08GutterRed);
   }
-  const soffitGrp = new THREE.Group();
-  soffitGrp.position.set(obb.cx, 0, obb.cz);
-  soffitGrp.rotation.y = Math.atan2(-obb.uz, obb.ux);
-  addBox(soffitGrp, halfL * 2 - 0.16, 0.10, halfW * 2 - 0.16, materials.darkTimber, 0, eaveY - 0.08, 0, false, true);
+
+  // Exact 4-corner flat dark timber soffit inset 0.08 m toward centroid
+  const cx = (cA0[0] + cA1[0] + cB0[0] + cB1[0]) * 0.25;
+  const cz = (cA0[1] + cA1[1] + cB0[1] + cB1[1]) * 0.25;
+  const inset = (p) => {
+    const dx = cx - p[0];
+    const dz = cz - p[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return [p[0] + (dx / l) * 0.08, eaveY - 0.15, p[1] + (dz / l) * 0.08];
+  };
+  const sA0 = inset(cA0);
+  const sA1 = inset(cA1);
+  const sB0 = inset(cB0);
+  const sB1 = inset(cB1);
+  const soffitGeo = new THREE.BufferGeometry();
+  soffitGeo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([...sA0, ...sB0, ...sB1, ...sA0, ...sB1, ...sA1], 3)
+  );
+  soffitGeo.computeVertexNormals();
+  const soffitMat = materials.darkTimber.clone();
+  soffitMat.side = THREE.DoubleSide;
+  const soffitMesh = new THREE.Mesh(soffitGeo, soffitMat);
+  soffitMesh.receiveShadow = true;
+  group.add(soffitMesh);
+
   // Modest stone chimney on rear East slope
+  const rMid = lerp2(r0XZ, r1XZ, 0.52);
+  const eastMid = lerp2(cB0, cB1, 0.52);
+  const eDirLen = dist2(rMid, eastMid) || 1;
+  const chX = rMid[0] + ((eastMid[0] - rMid[0]) / eDirLen) * 2.1;
+  const chZ = rMid[1] + ((eastMid[1] - rMid[1]) / eDirLen) * 2.1;
   const ch = new THREE.Group();
-  ch.position.set(0.6, eaveY + ridgeH * 0.55, 2.1);
+  ch.position.set(chX, eaveY + ridgeH * 0.55, chZ);
+  ch.rotation.y = Math.atan2(-(cA1[1] - cA0[1]), cA1[0] - cA0[0]);
   addBox(ch, 0.68, 1.55, 0.58, materials.c08PlinthStone, 0, 0.55, 0, true);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.30, 4), materials.c08GutterRed);
   cap.rotation.y = Math.PI / 4;
   cap.position.y = 1.46;
   cap.castShadow = true;
   ch.add(cap);
-  soffitGrp.add(ch);
-  group.add(soffitGrp);
+  group.add(ch);
 }
 
 /**
@@ -499,24 +530,16 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     e9Dec.add(e9Plinth);
     e9Dec.add(addFriezeBand(e9Placer, e9Len, yFrieze1, materials.c08Frieze1));
     e9Dec.add(addFriezeBand(e9Placer, e9Len, yFrieze2, materials.c08Frieze2));
-    // 4 sculpted stone corbels + terracotta gutter + grey downspout along C-14 seam (s=0.06)
+    // 4 sculpted stone corbels + terracotta gutter (trimmed West of C-14's upper corner gap)
     for (let k = 0; k < 4; k++) {
       const ch = e9Placer.placeOnFacade((k + 0.5) / 4, yMainEave - 0.30, 0.0);
       addStoneEaveCorbel(ch, 0, 0, 0, materials.c08CorbelStone);
       e9Dec.add(ch);
     }
-    const e9Gut = e9Placer.placeOnFacade(0.5, yMainEave - 0.14, 0.50);
-    addBox(e9Gut, e9Len + 0.8, 0.10, 0.12, materials.c08GutterRed, 0, 0, 0, true);
+    const e9GutLen = e9Len + 0.44;
+    const e9Gut = e9Placer.placeOnFacade(0.5 + 0.25 / e9Len, yMainEave - 0.14, 0.36);
+    addBox(e9Gut, e9GutLen, 0.10, 0.12, materials.c08GutterRed, 0, 0, 0, true);
     e9Dec.add(e9Gut);
-    const e9Ds = e9Placer.placeOnFacade(0.06, (e9G + yMainEave - 0.18) * 0.5, 0.08);
-    const e9PipeH = yMainEave - e9G;
-    const e9Pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, e9PipeH, 10), materials.c08DownspoutGrey);
-    e9Pipe.castShadow = true;
-    e9Ds.add(e9Pipe);
-    const e9Elb = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.36), materials.c08DownspoutGrey);
-    e9Elb.position.set(0, e9PipeH * 0.5 - 0.04, 0.18);
-    e9Ds.add(e9Elb);
-    e9Dec.add(e9Ds);
 
     // --- MAIN WEST STREET FACADE e8 ([26.93,-7.04] -> [29.78,-15.13], s=0 NW/LEFT, s=1 SW/RIGHT) ---
     const e8p1 = ext3[8];
@@ -665,34 +688,40 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     }
     e8Dec.add(e8Ds);
 
-    // Unified hipped clay-tile roof over part3 (+ attic part4 absorbed cleanly inside)
-    const udx = e8p2[0] - e8p1[0];
-    const udz = e8p2[1] - e8p1[1];
-    const ulen = Math.hypot(udx, udz) || 1;
-    const ux = udx / ulen;
-    const uz = udz / ulen;
-    const vx = -uz;
-    const vz = ux;
-    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-    for (const [px, pz] of ext3) {
-      const u = px * ux + pz * uz;
-      const v = px * vx + pz * vz;
-      if (u < minU) minU = u;
-      if (u > maxU) maxU = u;
-      if (v < minV) minV = v;
-      if (v > maxV) maxV = v;
-    }
+    // Tight 4-corner hipped clay-tile roof aligned to C-08's actual walls (no overlap onto C-14 or plaza barn)
+    const polyCx = ext3.reduce((s, p) => s + p[0], 0) / ext3.length;
+    const polyCz = ext3.reduce((s, p) => s + p[1], 0) / ext3.length;
+    const tangentLine = (pA, pB, outOffset) => {
+      const dx = pB[0] - pA[0];
+      const dz = pB[1] - pA[1];
+      const len = Math.hypot(dx, dz) || 1;
+      let nx = -dz / len;
+      let nz = dx / len;
+      if ((pA[0] - polyCx) * nx + (pA[1] - polyCz) * nz < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const c = Math.max(...ext3.map((p) => p[0] * nx + p[1] * nz)) + outOffset;
+      return [nx, nz, c];
+    };
+    const intersectLines = (L1, L2) => {
+      const det = L1[0] * L2[1] - L2[0] * L1[1];
+      return [
+        (L1[2] * L2[1] - L2[2] * L1[1]) / det,
+        (L1[0] * L2[2] - L2[0] * L1[2]) / det,
+      ];
+    };
+    const LN = tangentLine(ext3[9], ext3[14], 0.34);
+    const LW = tangentLine(ext3[8], ext3[9], 0.50);
+    const LE = tangentLine(ext3[14], ext3[0], 0.42);
+    const LS = tangentLine(ext3[6], ext3[0], 0.36);
     addHippedClayRoof(
       group,
       {
-        cx: ((minU + maxU) * 0.5) * ux + ((minV + maxV) * 0.5) * vx,
-        cz: ((minU + maxU) * 0.5) * uz + ((minV + maxV) * 0.5) * vz,
-        ux,
-        uz,
-        vx,
-        vz,
-        lenU: maxU - minU,
-        lenV: maxV - minV,
+        a0: intersectLines(LW, LS), // SW
+        a1: intersectLines(LW, LN), // NW
+        b0: intersectLines(LE, LS), // SE
+        b1: intersectLines(LE, LN), // NE
       },
       yMainEave,
       2.45,

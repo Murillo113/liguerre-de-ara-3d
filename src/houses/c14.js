@@ -496,7 +496,7 @@ function addC14ParkedCar(parent, x, floorY, z, yaw) {
  * portada adovelada con dos piedras redondeadas en bajo relieve, ventana con persiana verde salvia,
  * ventanuco del ático, balcón en arco rebajado con barandilla, banco corrido en pendiente continua,
  * lado Norte limpio (sin cables eléctricos) con ventanas y puente de madera, garaje abierto con SUV blanco,
- * gran chimenea espantabrujas con celosía, tubo metálico y cubierta oscura unificada.
+ * gran chimenea espantabrujas con celosía y cubierta oscura unificada.
  */
 export function buildHouseC14(group, b, getElevation, materials, clickableMeshes, collisionPolys) {
   const wallsMap = new Map();
@@ -540,6 +540,10 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   const leftGroundY = getElevation(fp2[0], fp2[1]);
   const rightGroundY = getElevation(fp1[0], fp1[1]);
   const unifiedEaveY = Math.max(leftGroundY, rightGroundY) + 9.15;
+  const gapS = 0.968;
+  const gapBottomY = unifiedEaveY - 2.60;
+  const gapDepth = 0.55;
+  const pGap = [fp2[0] + (fp1[0] - fp2[0]) * gapS, fp2[1] + (fp1[1] - fp2[1]) * gapS];
 
   // East wing / bridge heights
   const bridgeClearY = 12.15; // ~2.95 m clear walkable height under part5!
@@ -632,7 +636,52 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       const midGroundY = getElevation(midX, midZ);
       const edgeTopY = isGarage && i === 0 ? garageBackY : wallTopY;
 
-      const wGeo = buildWallQuad(p1, p2, baseY, edgeTopY, 3.6, false);
+      let wGeo;
+      if (isFrontFacade) {
+        const gapW = Math.hypot(pGap[0] - fp1[0], pGap[1] - fp1[1]);
+        const u1 = gapW / 3.6;
+        const u2 = flen / 3.6;
+        const v1 = (gapBottomY - baseY) / 3.6;
+        const v2 = (edgeTopY - baseY) / 3.6;
+        wGeo = new THREE.BufferGeometry();
+        wGeo.setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute(
+            [
+              // Lower strip under upper corner gap (fp1 -> pGap)
+              fp1[0], baseY, fp1[1],
+              fp1[0], gapBottomY, fp1[1],
+              pGap[0], gapBottomY, pGap[1],
+              fp1[0], baseY, fp1[1],
+              pGap[0], gapBottomY, pGap[1],
+              pGap[0], baseY, pGap[1],
+              // Main full-height facade (pGap -> fp2)
+              pGap[0], baseY, pGap[1],
+              pGap[0], edgeTopY, pGap[1],
+              fp2[0], edgeTopY, fp2[1],
+              pGap[0], baseY, pGap[1],
+              fp2[0], edgeTopY, fp2[1],
+              fp2[0], baseY, fp2[1],
+            ],
+            3
+          )
+        );
+        wGeo.setAttribute(
+          'uv',
+          new THREE.Float32BufferAttribute(
+            [
+              0, 0, 0, v1, u1, v1,
+              0, 0, u1, v1, u1, 0,
+              u1, 0, u1, v2, u2, v2,
+              u1, 0, u2, v2, u2, 0,
+            ],
+            2
+          )
+        );
+        wGeo.computeVertexNormals();
+      } else {
+        wGeo = buildWallQuad(p1, p2, baseY, edgeTopY, 3.6, false);
+      }
       const mesh = new THREE.Mesh(
         wGeo,
         isBridgeWoodFace ? bridgeWoodMat : isGarage ? stoneMatDouble : stoneMat
@@ -643,8 +692,30 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
       group.add(mesh);
       clickableMeshes.push(mesh);
 
+      if (isFrontFacade) {
+        const pGapIn = [pGap[0] - fnx * gapDepth, pGap[1] - fnz * gapDepth];
+        const fp1In = [fp1[0] - fnx * gapDepth, fp1[1] - fnz * gapDepth];
+        // Left stone return jamb (faces South toward C-08)
+        const jambMesh = new THREE.Mesh(buildWallQuad(pGapIn, pGap, gapBottomY, edgeTopY, 3.6, false), stoneMat);
+        jambMesh.castShadow = true;
+        jambMesh.receiveShadow = true;
+        group.add(jambMesh);
+        // Recessed back closure wall (faces West toward street)
+        const backGapMesh = new THREE.Mesh(buildWallQuad(fp1In, pGapIn, gapBottomY, edgeTopY, 3.6, false), stoneMat);
+        backGapMesh.castShadow = true;
+        backGapMesh.receiveShadow = true;
+        group.add(backGapMesh);
+      }
+
       // Per-wall photo overlay mesh (hidden until user previews a photo on this wall)
-      const photoGeo = buildWallQuad(p1, p2, isBridge ? bridgeClearY : midGroundY - 0.15, edgeTopY, 3.6, true);
+      const photoGeo = buildWallQuad(
+        isFrontFacade ? pGap : p1,
+        p2,
+        isBridge ? bridgeClearY : midGroundY - 0.15,
+        edgeTopY,
+        3.6,
+        true
+      );
       const photoOverlay = new THREE.Mesh(photoGeo, new THREE.MeshStandardMaterial({ visible: false }));
       photoOverlay.position.set(nx * 0.04, 0, nz * 0.04);
       photoOverlay.visible = false;
@@ -692,6 +763,11 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   const frontDec = mainFacadeInfo.decGroup;
   const { placeOnFacade, groundAtS } = createFacadePlacer(fp1, fp2, fnx, fnz, getElevation);
 
+  // Horizontal pale cut-stone ledge at the bottom of the upper corner gap next to C-08
+  const gapLedge = placeOnFacade((gapS + 1.0) * 0.5, gapBottomY + 0.03, -0.22);
+  addBox(gapLedge, (1.0 - gapS) * flen + 0.04, 0.11, gapDepth + 0.15, materials.c14CutStone, 0, 0, 0, true, true);
+  frontDec.add(gapLedge);
+
   // Far-left corner staggered quoins + dark rain downspout
   const qBase = leftGroundY - 0.3;
   const qTop = unifiedEaveY - 0.35;
@@ -733,9 +809,9 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   frontDec.add(lampHolder);
   lanternRefs.push({ glassMat: lGlassMat, light: lLight });
 
-  // Row of 18 sculpted grey stone eave corbels (canecillos de piedra) under front overhang
+  // Row of 18 sculpted grey stone eave corbels (canecillos de piedra) ending before upper corner gap
   for (let i = 0; i < 18; i++) {
-    const cs = 0.04 + (i / 17) * 0.92;
+    const cs = 0.04 + (i / 17) * 0.915;
     const ch = placeOnFacade(cs, unifiedEaveY - 0.28, 0.18);
     addBox(ch, 0.17, 0.18, 0.44, materials.c14CutStone, 0, 0.06, 0.02, true);
     addBox(ch, 0.16, 0.14, 0.28, materials.c14CutStone, 0, -0.08, -0.05, true);
@@ -745,22 +821,22 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   const yFloor1 = unifiedEaveY - 4.70;
   const yFloor2 = unifiedEaveY - 1.85;
 
-  // --- COLUMN 1 (Left, s=0.14) ---
-  const slitG = groundAtS(0.19);
-  const slitH = placeOnFacade(0.19, slitG + 1.15, 0.03);
+  // --- COLUMN 1 (Left, s=0.11) ---
+  const slitG = groundAtS(0.155);
+  const slitH = placeOnFacade(0.155, slitG + 1.15, 0.03);
   addBox(slitH, 0.22, 0.62, 0.08, materials.c14CutStone, 0, 0, 0.01);
   addBox(slitH, 0.12, 0.50, 0.09, materials.belfryDark, 0, 0, 0.02);
   frontDec.add(slitH);
 
-  const w1H = placeOnFacade(0.14, yFloor1, 0.02);
+  const w1H = placeOnFacade(0.11, yFloor1, 0.02);
   addBox(w1H, 1.06, 0.22, 0.16, materials.c14CutStone, 0, 0.88, 0.05, true);
   addBox(w1H, 1.04, 0.12, 0.2, materials.c14CutStone, 0, -0.84, 0.07, true);
   addBox(w1H, 0.88, 1.58, 0.06, materials.c14WarmSlats, 0, 0, 0.03);
   frontDec.add(w1H);
 
-  // --- COLUMN 2 (Center-Left Monumental Axis, s=0.40) ---
-  const doorG = groundAtS(0.40);
-  const doorHld = placeOnFacade(0.40, doorG, 0.03);
+  // --- COLUMN 2 (Center-Left Monumental Axis, s=0.33) ---
+  const doorG = groundAtS(0.33);
+  const doorHld = placeOnFacade(0.33, doorG, 0.03);
   addBox(doorHld, 1.52, 2.24, 0.08, materials.belfryDark, 0, 1.02, 0.02);
   addBox(doorHld, 0.32, 1.52, 0.26, materials.c14CutStone, -0.90, 0.72, 0.08, true);
   addBox(doorHld, 0.32, 1.52, 0.26, materials.c14CutStone, 0.90, 0.72, 0.08, true);
@@ -807,10 +883,11 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     doorHld.add(stoneOrn);
   }
   addBox(doorHld, 0.34, 0.34, 0.06, materials.c14CutStone, 0, 2.98, -0.005, true);
+  addBox(doorHld, 0.26, 0.26, 0.024, materials.c14Number3, 0, 2.98, 0.032, false, true);
   frontDec.add(doorHld);
 
   // 1st floor: Recessed wooden casement window + pale sage-green rolled blind covering upper 35%
-  const w2H = placeOnFacade(0.40, yFloor1, 0.02);
+  const w2H = placeOnFacade(0.33, yFloor1, 0.02);
   addBox(w2H, 1.40, 0.22, 0.16, materials.c14CutStone, 0, 0.92, 0.05, true);
   addBox(w2H, 1.40, 0.14, 0.22, materials.c14CutStone, 0, -0.88, 0.07, true);
   addBox(w2H, 1.22, 1.66, 0.05, materials.c01WarmWood, 0, 0, 0.025);
@@ -822,7 +899,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   frontDec.add(w2H);
 
   // 2nd floor: Small square attic window (ventanuco) with chunky pale cut-stone surround
-  const atticH = placeOnFacade(0.40, yFloor2, 0.02);
+  const atticH = placeOnFacade(0.33, yFloor2, 0.02);
   const aOutW = 1.26,
     aOutH = 1.20,
     aFr = 0.24;
@@ -836,9 +913,9 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   addBox(atticH, 0.58, 0.16, 0.09, materials.c14CutStone, 0, -0.92, 0.04);
   frontDec.add(atticH);
 
-  // --- COLUMN 3 (Right-Center, s=0.77) ---
+  // --- COLUMN 3 (Balcony Axis, s=0.57) ---
   // Continuous sloping stone bench following street grade from doorway pilaster to South corner
-  const bsStart = 0.485;
+  const bsStart = 0.415;
   const bsEnd = 0.99;
   const bSMid = (bsStart + bsEnd) * 0.5;
   const benchLen = (bsEnd - bsStart) * flen;
@@ -887,7 +964,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   benchHolder.add(slabMesh);
   frontDec.add(benchHolder);
 
-  const w3H = placeOnFacade(0.77, yFloor1, 0.02);
+  const w3H = placeOnFacade(0.57, yFloor1, 0.02);
   addBox(w3H, 1.14, 0.22, 0.16, materials.c14CutStone, 0, 0.88, 0.05, true);
   addBox(w3H, 1.12, 0.12, 0.20, materials.c14CutStone, 0, -0.84, 0.07, true);
   addBox(w3H, 0.96, 1.58, 0.06, materials.c14WarmSlats, 0, 0, 0.03);
@@ -895,7 +972,7 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   frontDec.add(w3H);
 
   // 2nd floor: Tall segmental-arched flush balcony opening with vertical-bar iron railing
-  const balH = placeOnFacade(0.77, yFloor2 - 0.05, 0.02);
+  const balH = placeOnFacade(0.57, yFloor2 - 0.05, 0.02);
   const bW = 1.52,
     bHgt = 2.18;
   addBox(balH, 0.16, bHgt - 0.25, 0.14, materials.c14CutStone, -bW * 0.5 - 0.04, -0.10, 0.05, true);
@@ -925,7 +1002,64 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   }
   frontDec.add(balH);
 
-  // Unified dark blue-grey pitched gable roof covering part1 + part2 + part3
+  // --- COLUMN 4 (Right bay adjacent to Casa C-08, s=0.835) ---
+  // Ground floor: Small cut-stone recessed cellar vent / niche above sloping bench
+  const ventH = placeOnFacade(0.835, groundAtS(0.835) + 1.04, 0.025);
+  addBox(ventH, 0.54, 0.13, 0.09, materials.c14CutStone, 0, 0.255, 0.035, true);
+  addBox(ventH, 0.54, 0.13, 0.09, materials.c14CutStone, 0, -0.255, 0.035, true);
+  addBox(ventH, 0.13, 0.38, 0.09, materials.c14CutStone, -0.205, 0, 0.035, true);
+  addBox(ventH, 0.13, 0.38, 0.09, materials.c14CutStone, 0.205, 0, 0.035, true);
+  addBox(ventH, 0.28, 0.38, 0.04, materials.belfryDark, 0, 0, 0.025);
+  addBox(ventH, 0.14, 0.28, 0.045, materials.c14CutStone, -0.02, -0.02, 0.042);
+  frontDec.add(ventH);
+
+  // 1st floor: Tall recessed window with pale stone lintel, honey wood frame, rolled blind & 2 iron bars
+  const w4H = placeOnFacade(0.835, yFloor1, 0.02);
+  addBox(w4H, 1.34, 0.22, 0.16, materials.c14CutStone, 0, 0.92, 0.05, true);
+  addBox(w4H, 1.18, 0.10, 0.18, materials.c14CutStone, 0, -0.84, 0.07, true);
+  addBox(w4H, 0.09, 1.60, 0.06, materials.c01WarmWood, -0.485, 0.01, 0.04);
+  addBox(w4H, 0.09, 1.60, 0.06, materials.c01WarmWood, 0.485, 0.01, 0.04);
+  addBox(w4H, 1.06, 0.09, 0.06, materials.c01WarmWood, 0, -0.755, 0.04);
+  addBox(w4H, 0.86, 1.14, 0.04, materials.darkGlass, 0, -0.15, 0.032);
+  addBox(w4H, 0.045, 1.14, 0.052, materials.c01WarmWood, -0.42, -0.15, 0.046);
+  addBox(w4H, 0.045, 1.14, 0.052, materials.c01WarmWood, 0.42, -0.15, 0.046);
+  addBox(w4H, 0.88, 0.045, 0.052, materials.c01WarmWood, 0, -0.70, 0.046);
+  addBox(w4H, 1.02, 0.36, 0.065, materials.c14WarmSlats, 0, 0.60, 0.055);
+  addBox(w4H, 1.02, 0.04, 0.075, materials.c01WarmWood, 0, 0.42, 0.06);
+  for (const barY of [-0.34, -0.58]) {
+    addBox(w4H, 1.04, 0.024, 0.024, materials.iron, 0, barY, 0.115, true);
+    addBox(w4H, 0.024, 0.024, 0.10, materials.iron, -0.50, barY, 0.07);
+    addBox(w4H, 0.024, 0.024, 0.10, materials.iron, 0.50, barY, 0.07);
+  }
+  frontDec.add(w4H);
+
+  // 2nd floor: Small square attic ventanuco with chunky projecting sill & half-lowered wooden blind
+  const a4H = placeOnFacade(0.835, yFloor2, 0.02);
+  addBox(a4H, 1.22, 0.20, 0.14, materials.c14CutStone, 0, 0.42, 0.05, true);
+  addBox(a4H, 0.20, 0.64, 0.14, materials.c14CutStone, -0.49, 0, 0.05, true);
+  addBox(a4H, 0.20, 0.64, 0.14, materials.c14CutStone, 0.49, 0, 0.05, true);
+  addBox(a4H, 1.24, 0.16, 0.22, materials.c14CutStone, 0, -0.44, 0.09, true);
+  addBox(a4H, 1.18, 0.10, 0.06, materials.c14CutStone, 0, -0.45, 0.20, true);
+  addBox(a4H, 0.78, 0.64, 0.04, materials.belfryDark, 0, 0, 0.025);
+  addBox(a4H, 0.76, 0.40, 0.045, materials.c14WarmSlats, 0, 0.11, 0.05);
+  frontDec.add(a4H);
+
+  // Right-edge dark vertical rainwater downspout (s=0.935)
+  const rDsBot = groundAtS(0.935) - 0.15;
+  const rDsTop = unifiedEaveY - 0.16;
+  const rDsH = rDsTop - rDsBot;
+  const rPipeHld = placeOnFacade(0.935, (rDsBot + rDsTop) * 0.5, 0.11);
+  const rPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, rDsH, 8), materials.iron);
+  rPipe.castShadow = true;
+  rPipeHld.add(rPipe);
+  addBox(rPipeHld, 0.095, 0.10, 0.48, materials.iron, 0, rDsH * 0.5 - 0.04, 0.24);
+  for (const fy of [-0.35, -0.10, 0.15, 0.38]) {
+    addBox(rPipeHld, 0.11, 0.035, 0.12, materials.iron, 0, rDsH * fy, -0.05);
+  }
+  frontDec.add(rPipeHld);
+
+  // Unified dark blue-grey pitched gable roof covering part1 + part2 + part3,
+  // trimmed on its South-West corner to expose the narrow sky gap next to Casa C-08
   const ux = (fp1[0] - fp2[0]) / flen; // viewer's RIGHT (south)
   const uz = (fp1[1] - fp2[1]) / flen;
   const vx = -fnx; // East (into house)
@@ -943,9 +1077,11 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     if (v < minV) minV = v;
     if (v > maxV) maxV = v;
   }
+  const uMid = (minU + maxU) * 0.5;
+  const vMid = (minV + maxV) * 0.5;
   const mainOBB = {
-    cx: ((minU + maxU) * 0.5) * ux + ((minV + maxV) * 0.5) * vx,
-    cz: ((minU + maxU) * 0.5) * uz + ((minV + maxV) * 0.5) * vz,
+    cx: uMid * ux + vMid * vx,
+    cz: uMid * uz + vMid * vz,
     ux,
     uz,
     vx,
@@ -953,20 +1089,109 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
     lenU: maxU - minU,
     lenV: maxV - minV,
   };
-  addUnifiedGableRoof(group, mainOBB, unifiedEaveY, 0.44, darkRoofMat, stoneMat, materials, -1, false);
-
-  // Dark rain gutter along front West eave
   const rHalfW = mainOBB.lenV * 0.5 + 0.48;
   const rHalfL = mainOBB.lenU * 0.5 + 0.48;
   const ridgeH = Math.min(3.5, Math.max(1.5, mainOBB.lenV * 0.5 * 0.44));
+  const slopeLen = Math.hypot(rHalfW, ridgeH + 0.14);
   const ptOBB = (u, v, y) => [
     mainOBB.cx + u * ux + v * vx,
     y,
     mainOBB.cz + u * uz + v * vz,
   ];
-  const gutPos = ptOBB(0, -rHalfW + 0.02, unifiedEaveY - 0.14);
+  const yAtV = (v) => unifiedEaveY + ridgeH - (Math.abs(v) / rHalfW) * (ridgeH + 0.14);
+  const uGapLocal = pGap[0] * ux + pGap[1] * uz - uMid;
+  const uFp1Local = fp1[0] * ux + fp1[1] * uz - uMid;
+  const vFrontLocal = fp1[0] * vx + fp1[1] * vz - vMid;
+  const uWestEnd = uGapLocal + 0.04;
+  const uRidgeS = mainOBB.lenU * 0.5 - 0.08;
+  const uEastS = mainOBB.lenU * 0.5 + 0.05;
+  const vBackWall = vFrontLocal + gapDepth - 0.03;
+
+  const rVerts = [];
+  const rUvs = [];
+  const pushRoofTri = (pA, pB, pC, eastSide = false) => {
+    for (const [u, v] of [pA, pB, pC]) {
+      const p3 = ptOBB(u, v, yAtV(v));
+      rVerts.push(p3[0], p3[1], p3[2]);
+      const uu = (u + rHalfL) / 3.2;
+      const vv = eastSide
+        ? ((rHalfW - v) / rHalfW) * (slopeLen / 2.5)
+        : ((v + rHalfW) / rHalfW) * (slopeLen / 2.5);
+      rUvs.push(uu, vv);
+    }
+  };
+  // West slope: main quad up to upper gap + recessed inner strip behind the pocket
+  pushRoofTri([-rHalfL, -rHalfW], [uWestEnd, -rHalfW], [uWestEnd, 0]);
+  pushRoofTri([-rHalfL, -rHalfW], [uWestEnd, 0], [-rHalfL, 0]);
+  pushRoofTri([uWestEnd, vBackWall], [uFp1Local, vBackWall], [uRidgeS, 0]);
+  pushRoofTri([uWestEnd, vBackWall], [uRidgeS, 0], [uWestEnd, 0]);
+  // East slope: full length to South party wall
+  pushRoofTri([uEastS, rHalfW], [-rHalfL, rHalfW], [-rHalfL, 0], true);
+  pushRoofTri([uEastS, rHalfW], [-rHalfL, 0], [uRidgeS, 0], true);
+
+  const roofGeo = new THREE.BufferGeometry();
+  roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(rVerts, 3));
+  roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvs, 2));
+  roofGeo.computeVertexNormals();
+  const mainRoofMat = darkRoofMat.clone();
+  mainRoofMat.side = THREE.DoubleSide;
+  const roofMesh = new THREE.Mesh(roofGeo, mainRoofMat);
+  roofMesh.castShadow = true;
+  roofMesh.receiveShadow = true;
+  group.add(roofMesh);
+
+  // Ridge beam stopping cleanly at the South party wall
+  const ridgeLen = uRidgeS + rHalfL + 0.06;
+  const ridgePos = ptOBB((-rHalfL + uRidgeS) * 0.5, 0, unifiedEaveY + ridgeH + 0.05);
+  const ridgeMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, ridgeLen, 6).rotateZ(Math.PI / 2),
+    materials.darkTimber
+  );
+  ridgeMesh.position.set(ridgePos[0], ridgePos[1], ridgePos[2]);
+  ridgeMesh.rotation.y = Math.atan2(-uz, ux);
+  group.add(ridgeMesh);
+
+  // North & South gables (South gable tucked cleanly behind the upper corner gap)
+  const gN = -mainOBB.lenU * 0.5 + 0.03;
+  const gS = uRidgeS - 0.04;
+  const gW = mainOBB.lenV * 0.5;
+  const yBackTop = yAtV(vBackWall);
+  const gVerts = [
+    ...ptOBB(gN, gW, unifiedEaveY),
+    ...ptOBB(gN, -gW, unifiedEaveY),
+    ...ptOBB(gN, 0, unifiedEaveY + ridgeH),
+    ...ptOBB(gS, vBackWall, unifiedEaveY),
+    ...ptOBB(gS, 0, unifiedEaveY),
+    ...ptOBB(gS, 0, unifiedEaveY + ridgeH),
+    ...ptOBB(gS, vBackWall, unifiedEaveY),
+    ...ptOBB(gS, 0, unifiedEaveY + ridgeH),
+    ...ptOBB(gS, vBackWall, yBackTop),
+    ...ptOBB(gS, 0, unifiedEaveY),
+    ...ptOBB(gS, gW, unifiedEaveY),
+    ...ptOBB(gS, 0, unifiedEaveY + ridgeH),
+  ];
+  const gUvs = [
+    0, 0, (gW * 2) / 3.5, 0, gW / 3.5, ridgeH / 3.5,
+    0, 0, Math.abs(vBackWall) / 3.5, 0, Math.abs(vBackWall) / 3.5, ridgeH / 3.5,
+    0, 0, Math.abs(vBackWall) / 3.5, ridgeH / 3.5, 0, (yBackTop - unifiedEaveY) / 3.5,
+    0, 0, gW / 3.5, 0, 0, ridgeH / 3.5,
+  ];
+  const gGeo = new THREE.BufferGeometry();
+  gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gVerts, 3));
+  gGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gUvs, 2));
+  gGeo.computeVertexNormals();
+  const gMat = stoneMat.clone();
+  gMat.side = THREE.DoubleSide;
+  const gMesh = new THREE.Mesh(gGeo, gMat);
+  gMesh.castShadow = true;
+  gMesh.receiveShadow = true;
+  group.add(gMesh);
+
+  // Dark rain gutter along front West eave, stopping right at the upper corner gap
+  const gutLen = uWestEnd + rHalfL;
+  const gutPos = ptOBB((-rHalfL + uWestEnd) * 0.5, -rHalfW + 0.02, unifiedEaveY - 0.14);
   const gutter = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.06, rHalfL * 2, 8),
+    new THREE.CylinderGeometry(0.06, 0.06, gutLen, 8),
     materials.iron
   );
   gutter.rotation.z = Math.PI / 2;
@@ -974,26 +1199,11 @@ export function buildHouseC14(group, b, getElevation, materials, clickableMeshes
   gutter.position.set(gutPos[0], gutPos[1], gutPos[2]);
   group.add(gutter);
 
-  // 1) Iconic monumental conical Sobrarbe stone espantabrujas chimney on LEFT roof slope (s ~ 0.21)
+  // Iconic monumental conical Sobrarbe stone espantabrujas chimney on LEFT roof slope (s ~ 0.21)
   const chU = -mainOBB.lenU * 0.29;
   const chV = -mainOBB.lenV * 0.24;
   const chPos = ptOBB(chU, chV, unifiedEaveY + ridgeH * 0.46);
   addC14EspantabrujasChimney(group, chPos[0], chPos[1], chPos[2], materials.c14CutStone, materials.belfryDark);
-
-  // 2) Slender brushed stainless steel stove flue pipe on RIGHT roof slope (s ~ 0.67)
-  const flU = mainOBB.lenU * 0.17;
-  const flV = -mainOBB.lenV * 0.22;
-  const flPos = ptOBB(flU, flV, unifiedEaveY + ridgeH * 0.50);
-  const flueGroup = new THREE.Group();
-  flueGroup.position.set(flPos[0], flPos[1], flPos[2]);
-  const fluePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 2.85, 10), materials.c14SteelFlue);
-  fluePipe.position.y = 1.1;
-  fluePipe.castShadow = true;
-  flueGroup.add(fluePipe);
-  const flueCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 10), materials.c14SteelFlue);
-  flueCap.position.y = 2.66;
-  flueGroup.add(flueCap);
-  group.add(flueGroup);
 
   // --- PART 4 + PART 5 (LINK WING, WOOD-CLAD BRIDGE & OPEN WALKABLE PASSAGE) ---
   if (part4 && part5) {
