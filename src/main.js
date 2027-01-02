@@ -280,7 +280,8 @@ async function init() {
     terrain.getElevation,
     terrain.getBarrancoBedY,
     materials,
-    buildingsApi.collisionPolys
+    buildingsApi.collisionPolys,
+    terrain.getUpperBarrancoBedY
   );
   parkApi = buildNorthStonePathAndPark(scene, terrain.getElevation, materials, buildingsApi.collisionPolys);
 

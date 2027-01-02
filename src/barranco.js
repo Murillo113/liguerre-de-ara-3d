@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { registerCollisionPoly } from './houses/helpers.js';
 import { sampleCatmullRom } from './river_course.js';
+import { querySouthFootpath, isOnSouthPaths } from './south_paths.js';
 
 /**
  * Shallow rocky Pyrenean ravine ("barranco con muy poca agua, agua entre piedras")
@@ -58,6 +59,55 @@ export const BARRANCO_WAYPOINTS = [
   [370.0, -70.0, 2.55, 1.12],
   [388.0, -72.0, 2.65, 1.18],
   [400.0, -73.5, 2.80, 1.25],
+];
+
+/**
+ * Upstream continuation of the rocky barranco South of BARRANCO_WATERFALL along
+ * the deepest IGN DEM thalweg, staying clear of the South pedestrian footpath.
+ *
+ * Waypoints ordered upstream (South) -> downstream (waterfall feeder mouth):
+ * [x, z, halfBedW, halfWaterW]
+ */
+export const UPPER_BARRANCO_WAYPOINTS = [
+  [-176.5, 492.0, 1.42, 0.50],
+  [-178.5, 480.0, 1.45, 0.52],
+  [-173.0, 469.0, 1.48, 0.54],
+  [-164.5, 458.0, 1.50, 0.55],
+  [-162.5, 445.0, 1.52, 0.56],
+  [-158.5, 432.0, 1.55, 0.57],
+  [-158.0, 419.0, 1.55, 0.57],
+  [-156.0, 407.0, 1.58, 0.58],
+  [-146.5, 402.0, 1.60, 0.59],
+  [-134.0, 402.5, 1.60, 0.59],
+  [-120.5, 399.5, 1.62, 0.60],
+  [-108.5, 394.0, 1.62, 0.60],
+  [-99.0,  386.0, 1.65, 0.61],
+  [-93.2,  376.0, 1.65, 0.61],
+  [-93.0,  364.0, 1.65, 0.61],
+  [-98.0,  353.0, 1.66, 0.62],
+  [-102.5, 341.0, 1.68, 0.62],
+  [-100.5, 330.0, 1.68, 0.62],
+  [-98.0,  317.0, 1.68, 0.63],
+  [-96.5,  304.0, 1.70, 0.63],
+  [-89.5,  292.0, 1.70, 0.64],
+  [-83.0,  281.0, 1.72, 0.64],
+  [-75.5,  270.0, 1.72, 0.64],
+  [-70.0,  259.0, 1.72, 0.64],
+  [-73.5,  248.0, 1.70, 0.63],
+  [-75.8,  237.5, 1.60, 0.59],
+  [-69.8,  228.5, 1.56, 0.57],
+  [-62.8,  218.5, 1.64, 0.61],
+  [-55.0,  209.0, 1.68, 0.63],
+  [-52.0,  198.0, 1.70, 0.64],
+  [-48.0,  186.0, 1.70, 0.64],
+  [-46.2,  175.0, 1.60, 0.59],
+  [-43.8,  164.0, 1.60, 0.59],
+  [-39.5,  154.0, 1.66, 0.62],
+  [-31.0,  146.0, 1.70, 0.64],
+  [-22.5,  138.0, 1.72, 0.65],
+  [-17.6,  129.0, 1.70, 0.64],
+  [-17.4,  120.5, 1.64, 0.61],
+  [-17.1,  113.8, 1.55, 0.63],
 ];
 
 export const BARRANCO_CULVERT = {
@@ -211,9 +261,118 @@ export function queryBarranco(x, z) {
   };
 }
 
+const upperSampleCache = new Map();
+
+export function getUpperBarrancoSamples(spacing = 1.5) {
+  if (!upperSampleCache.has(spacing)) {
+    upperSampleCache.set(spacing, sampleCatmullRom(UPPER_BARRANCO_WAYPOINTS, spacing));
+  }
+  return upperSampleCache.get(spacing);
+}
+
+let upperSpatialBuckets = null;
+let upperSpatialSamples = null;
+let upperSpatialTotalLen = 0;
+
+function ensureUpperSpatialIndex() {
+  if (upperSpatialBuckets) return;
+  upperSpatialSamples = getUpperBarrancoSamples(1.5);
+  upperSpatialTotalLen = upperSpatialSamples[upperSpatialSamples.length - 1].arcLen;
+  upperSpatialBuckets = new Map();
+  for (let i = 0; i < upperSpatialSamples.length - 1; i++) {
+    const a = upperSpatialSamples[i].vals;
+    const b = upperSpatialSamples[i + 1].vals;
+    const minCx = Math.floor(Math.min(a[0], b[0]) / CELL_SIZE) - 1;
+    const maxCx = Math.floor(Math.max(a[0], b[0]) / CELL_SIZE) + 1;
+    const minCz = Math.floor(Math.min(a[1], b[1]) / CELL_SIZE) - 1;
+    const maxCz = Math.floor(Math.max(a[1], b[1]) / CELL_SIZE) + 1;
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const key = `${cx},${cz}`;
+        let list = upperSpatialBuckets.get(key);
+        if (!list) {
+          list = [];
+          upperSpatialBuckets.set(key, list);
+        }
+        list.push(i);
+      }
+    }
+  }
+}
+
+/**
+ * Fast spatial-bucketed lookup along the upstream South barranco extension.
+ */
+export function queryUpperBarranco(x, z) {
+  if (x < -198.0 || x > -4.0 || z < 108.0 || z > 500.0) return null;
+  ensureUpperSpatialIndex();
+  const cx = Math.floor(x / CELL_SIZE);
+  const cz = Math.floor(z / CELL_SIZE);
+  const idxs = upperSpatialBuckets.get(`${cx},${cz}`);
+  if (!idxs) return null;
+
+  let bestD2 = Infinity;
+  let bestSigned = 0;
+  let bestBedHw = 1.6;
+  let bestWaterHw = 0.6;
+  let bestArcLen = 0;
+  let bestSegIdx = 0;
+  let bestT = 0;
+  let bestTx = 0;
+  let bestTz = -1;
+
+  for (let k = 0; k < idxs.length; k++) {
+    const i = idxs[k];
+    const sA = upperSpatialSamples[i];
+    const sB = upperSpatialSamples[i + 1];
+    const a = sA.vals;
+    const b = sB.vals;
+    const abx = b[0] - a[0];
+    const abz = b[1] - a[1];
+    const l2 = abx * abx + abz * abz || 1.0;
+    const t = Math.max(0.0, Math.min(1.0, ((x - a[0]) * abx + (z - a[1]) * abz) / l2));
+    const px = a[0] + t * abx;
+    const pz = a[1] + t * abz;
+    const dx = x - px;
+    const dz = z - pz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestD2) {
+      const segLen = Math.sqrt(l2);
+      const tx = abx / segLen;
+      const tz = abz / segLen;
+      // Right-hand perpendicular in XZ (+X East, +Z South): (-tz, tx)
+      const signed = dx * -tz + dz * tx;
+      bestD2 = d2;
+      bestSigned = signed;
+      bestBedHw = a[2] + t * (b[2] - a[2]);
+      bestWaterHw = a[3] + t * (b[3] - a[3]);
+      bestArcLen = sA.arcLen + t * (sB.arcLen - sA.arcLen);
+      bestSegIdx = i;
+      bestT = t;
+      bestTx = tx;
+      bestTz = tz;
+    }
+  }
+
+  return {
+    dist: Math.sqrt(bestD2),
+    signedDist: bestSigned,
+    bedHw: bestBedHw,
+    waterHw: bestWaterHw,
+    arcLen: bestArcLen,
+    segIdx: bestSegIdx,
+    t: bestT,
+    tx: bestTx,
+    tz: bestTz,
+    totalLen: upperSpatialTotalLen,
+  };
+}
+
 export function isInBarranco(x, z, margin = 0) {
   const q = queryBarranco(x, z);
-  return Boolean(q && q.dist < q.bedHw + margin);
+  if (q && q.dist < q.bedHw + margin) return true;
+  const uq = queryUpperBarranco(x, z);
+  return Boolean(uq && uq.dist < uq.bedHw + margin);
 }
 
 /**
@@ -2184,12 +2343,594 @@ function buildBarrancoWaterfall(getElevation, getBarrancoBedY, materials, collis
   };
 }
 
+function mergeNonIndexedGeometries(geos, includeColor = false) {
+  const normalized = geos.map((g) => {
+    const ng = g.index ? g.toNonIndexed() : g;
+    if (!ng.attributes.normal) ng.computeVertexNormals();
+    return ng;
+  });
+  let totalVerts = 0;
+  for (const ng of normalized) totalVerts += ng.attributes.position.count;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = includeColor ? new Float32Array(totalVerts * 3) : null;
+  let offset = 0;
+  for (const ng of normalized) {
+    const pos = ng.attributes.position.array;
+    const norm = ng.attributes.normal.array;
+    positions.set(pos, offset);
+    normals.set(norm, offset);
+    if (includeColor && ng.attributes.color) {
+      colors.set(ng.attributes.color.array, offset);
+    }
+    offset += pos.length;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  if (includeColor) out.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  out.computeBoundingBox();
+  return out;
+}
+
+function buildUpperBedRibbon(samples, totalLen, getUpperBarrancoBedY, getElevation, mat) {
+  const step = 1.2;
+  const crossSegs = 8;
+  const sList = [];
+  for (let s = 0; s < totalLen; s += step) sList.push(s);
+  sList.push(totalLen);
+
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i < sList.length; i++) {
+    const s = sList[i];
+    const sp = interpolateSample(samples, s);
+    const bedY = getUpperBarrancoBedY(sp.x, sp.z);
+    // Soft fade at southern source head and clean shelf transition into waterfall feeder
+    const startDrop = s < 8.0 ? (1.0 - s / 8.0) * 0.08 : 0;
+    const mouthFade = s > totalLen - 6.0 ? Math.min(1, (s - (totalLen - 6.0)) / 6.0) : 0;
+    const hw = sp.bedHw;
+
+    for (let j = 0; j <= crossSegs; j++) {
+      const u = j / crossSegs;
+      const lat = (u - 0.5) * 2.0 * hw;
+      const px = sp.x + sp.nx * lat;
+      const pz = sp.z + sp.nz * lat;
+      const absFrac = Math.abs(u - 0.5) * 2.0; // 0 center -> 1 edge
+      const bedH = bedY + 0.045 + absFrac * absFrac * (0.135 - 0.015 * mouthFade) - startDrop;
+      let y = bedH;
+      if (absFrac > 0.34 && mouthFade < 1.0) {
+        const surfH = Math.min(getElevation(px, pz) + 0.045, bedH + 0.36);
+        const b = Math.min(1, (absFrac - 0.34) / 0.42) * (1.0 - mouthFade);
+        y = Math.max(bedH, bedH + (surfH - bedH) * b);
+      }
+      verts.push(px, y, pz);
+      uvs.push(u, s / 6.0);
+    }
+  }
+
+  const stride = crossSegs + 1;
+  for (let i = 0; i < sList.length - 1; i++) {
+    for (let j = 0; j < crossSegs; j++) {
+      const a = i * stride + j;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'barranco_upper_bed';
+  mesh.receiveShadow = true;
+  mesh.userData.isWalkableGround = true;
+  return mesh;
+}
+
+function buildUpperWaterRibbon(samples, totalLen, getUpperBarrancoBedY, mat) {
+  const step = 1.2;
+  const crossSegs = 4;
+  const sList = [];
+  for (let s = 0; s < totalLen; s += step) sList.push(s);
+  sList.push(totalLen);
+
+  const verts = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i < sList.length; i++) {
+    const s = sList[i];
+    const sp = interpolateSample(samples, s);
+    const bedY = getUpperBarrancoBedY(sp.x, sp.z);
+    const startTaper = s < 10.0 ? 0.55 + 0.45 * (s / 10.0) : 1.0;
+    const mouthT = s > totalLen - 6.0 ? Math.min(1, (s - (totalLen - 6.0)) / 6.0) : 0;
+    const ms = mouthT * mouthT * (3 - 2 * mouthT);
+    const wMod = 0.86 + 0.18 * Math.sin(s * 0.25) + 0.10 * Math.cos(s * 0.53);
+    const shiftRaw = Math.sin(s * 0.21) * 0.15;
+    const shift = shiftRaw * (1.0 - ms);
+    const waterHwRaw = sp.waterHw * 0.88 * wMod * startTaper;
+    // Match barranco_waterfall_feeder mouth (hw = 0.555, y = 16.06) seamlessly
+    const waterHw = waterHwRaw * (1.0 - ms) + 0.555 * ms;
+    const waterY = bedY + 0.095;
+
+    for (let j = 0; j <= crossSegs; j++) {
+      const u = j / crossSegs;
+      const lat = shift + (u - 0.5) * 2.0 * waterHw;
+      verts.push(sp.x + sp.nx * lat, waterY, sp.z + sp.nz * lat);
+      uvs.push(u, s / 4.2);
+    }
+  }
+
+  const stride = crossSegs + 1;
+  for (let i = 0; i < sList.length - 1; i++) {
+    for (let j = 0; j < crossSegs; j++) {
+      const a = i * stride + j;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'barranco_upper_water';
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/**
+ * Single merged BufferGeometry of rugged wet-base limestone stream rocks and natural
+ * riffle steps along the upstream South rocky barranco.
+ */
+function buildUpperStreamRocksMesh(samples, totalLen, getUpperBarrancoBedY) {
+  const rng = mulberry32(319741);
+  const topPalette = [
+    new THREE.Color(0xc2bbb0),
+    new THREE.Color(0xb4aea1),
+    new THREE.Color(0xa19e95),
+    new THREE.Color(0xc9c2b4),
+  ];
+  const wetBaseCol = new THREE.Color(0x52574f);
+  const tmpCol = new THREE.Color();
+
+  const stoneSpecs = [];
+  const pushStone = (sPos, lat, rx, ry, rz, targetTopAboveBed) => {
+    const stS = Math.max(4.5, Math.min(totalLen - 3.5, sPos));
+    const sp = interpolateSample(samples, stS);
+    const sx = sp.x + sp.nx * lat;
+    const sz = sp.z + sp.nz * lat;
+    const bedY = getUpperBarrancoBedY(sx, sz);
+    stoneSpecs.push({
+      x: sx,
+      bedY,
+      z: sz,
+      rx,
+      ry,
+      rz,
+      topOff: targetTopAboveBed,
+      rotY: rng() * Math.PI * 2,
+      topCol: topPalette[Math.floor(rng() * topPalette.length)],
+      seed: rng() * 100.0,
+    });
+  };
+
+  let s = 6.0;
+  while (s <= totalLen - 4.5) {
+    const sp0 = interpolateSample(samples, s);
+    const count = rng() > 0.45 ? 3 : 2;
+    const maxLat = Math.min(1.05, sp0.bedHw * 0.58);
+    const skew = (rng() - 0.5) * 1.2;
+    for (let k = 0; k < count; k++) {
+      const f = count === 1 ? 0 : k / (count - 1) - 0.5;
+      const lat = f * 2.0 * maxLat + (rng() - 0.5) * 0.16;
+      const sOff = f * skew + (rng() - 0.5) * 0.25;
+      const rx = 0.24 + rng() * 0.24;
+      const rz = 0.22 + rng() * 0.22;
+      const ry = 0.15 + rng() * 0.09;
+      const topOff = 0.17 + rng() * 0.10;
+      pushStone(s + sOff, lat, rx, ry, rz, topOff);
+    }
+
+    const nextStep = 3.2 + rng() * 1.6;
+    const nScatter = 2 + Math.floor(rng() * 3);
+    for (let m = 0; m < nScatter; m++) {
+      const rs = s + 0.7 + rng() * Math.max(0.5, nextStep - 1.4);
+      if (rs > totalLen - 4.5) continue;
+      const spR = interpolateSample(samples, rs);
+      const sideBias = rng() > 0.25 ? (rng() > 0.5 ? 1 : -1) * (0.28 + rng() * 0.62) : (rng() - 0.5) * 0.45;
+      const lat = sideBias * Math.min(1.32, spR.bedHw * 0.74);
+      const rx = 0.16 + rng() * 0.20;
+      const rz = 0.15 + rng() * 0.18;
+      const ry = 0.13 + rng() * 0.08;
+      const topOff = 0.14 + rng() * 0.11;
+      pushStone(rs, lat, rx, ry, rz, topOff);
+    }
+    s += nextStep;
+  }
+
+  const baseGeo = new THREE.IcosahedronGeometry(1, 1);
+  const origPos = baseGeo.attributes.position.array;
+  const vertsPerStone = origPos.length / 3;
+  const weldMap = new Int32Array(vertsPerStone);
+  const keyToWeld = new Map();
+  let uniqueCount = 0;
+  for (let v = 0; v < vertsPerStone; v++) {
+    const key = `${Math.round(origPos[v * 3] * 1000)},${Math.round(origPos[v * 3 + 1] * 1000)},${Math.round(origPos[v * 3 + 2] * 1000)}`;
+    let wid = keyToWeld.get(key);
+    if (wid === undefined) {
+      wid = uniqueCount++;
+      keyToWeld.set(key, wid);
+    }
+    weldMap[v] = wid;
+  }
+
+  const totalVerts = stoneSpecs.length * vertsPerStone;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+  const colors = new Float32Array(totalVerts * 3);
+
+  const localPos = new Float32Array(vertsPerStone * 3);
+  const weldNorm = new Float32Array(uniqueCount * 3);
+
+  let vOffset = 0;
+  for (let i = 0; i < stoneSpecs.length; i++) {
+    const st = stoneSpecs[i];
+    const cosR = Math.cos(st.rotY);
+    const sinR = Math.sin(st.rotY);
+
+    for (let v = 0; v < vertsPerStone; v++) {
+      const idx = v * 3;
+      let vx = origPos[idx];
+      let vy = origPos[idx + 1];
+      let vz = origPos[idx + 2];
+
+      const lump =
+        0.86 +
+        0.16 * Math.sin(vx * 3.1 + st.seed) * Math.cos(vz * 2.7 - st.seed * 0.7) +
+        0.09 * Math.sin((vx + vz) * 4.3 + st.seed * 1.3);
+      vx *= lump;
+      vz *= lump;
+
+      if (vy > 0.24) vy = 0.24 + (vy - 0.24) * 0.34;
+      else if (vy < -0.55) vy = -0.55 + (vy + 0.55) * 0.40;
+
+      localPos[idx] = vx * st.rx;
+      localPos[idx + 1] = (vy - 0.46) * st.ry + st.topOff;
+      localPos[idx + 2] = vz * st.rz;
+    }
+
+    weldNorm.fill(0);
+    for (let v = 0; v < vertsPerStone; v += 3) {
+      const i0 = v * 3;
+      const i1 = (v + 1) * 3;
+      const i2 = (v + 2) * 3;
+      const e1x = localPos[i1] - localPos[i0];
+      const e1y = localPos[i1 + 1] - localPos[i0 + 1];
+      const e1z = localPos[i1 + 2] - localPos[i0 + 2];
+      const e2x = localPos[i2] - localPos[i0];
+      const e2y = localPos[i2 + 1] - localPos[i0 + 1];
+      const e2z = localPos[i2 + 2] - localPos[i0 + 2];
+      const fnx = e1y * e2z - e1z * e2y;
+      const fny = e1z * e2x - e1x * e2z;
+      const fnz = e1x * e2y - e1y * e2x;
+      for (let k = 0; k < 3; k++) {
+        const wIdx = weldMap[v + k] * 3;
+        weldNorm[wIdx] += fnx;
+        weldNorm[wIdx + 1] += fny;
+        weldNorm[wIdx + 2] += fnz;
+      }
+    }
+    for (let w = 0; w < uniqueCount; w++) {
+      const wIdx = w * 3;
+      const len = Math.hypot(weldNorm[wIdx], weldNorm[wIdx + 1], weldNorm[wIdx + 2]) || 1.0;
+      weldNorm[wIdx] /= len;
+      weldNorm[wIdx + 1] /= len;
+      weldNorm[wIdx + 2] /= len;
+    }
+
+    for (let v = 0; v < vertsPerStone; v++) {
+      const idx = v * 3;
+      const lx = localPos[idx];
+      const ly = localPos[idx + 1];
+      const lz = localPos[idx + 2];
+      const wIdx = weldMap[v] * 3;
+      const lnx = weldNorm[wIdx];
+      const lny = weldNorm[wIdx + 1];
+      const lnz = weldNorm[wIdx + 2];
+
+      const outIdx = (vOffset + v) * 3;
+      positions[outIdx] = st.x + lx * cosR + lz * sinR;
+      positions[outIdx + 1] = st.bedY + ly;
+      positions[outIdx + 2] = st.z - lx * sinR + lz * cosR;
+
+      normals[outIdx] = lnx * cosR + lnz * sinR;
+      normals[outIdx + 1] = lny;
+      normals[outIdx + 2] = -lnx * sinR + lnz * cosR;
+
+      const uvIdx = (vOffset + v) * 2;
+      uvs[uvIdx] = lx * 1.4;
+      uvs[uvIdx + 1] = lz * 1.4;
+
+      const hBlend = Math.max(0, Math.min(1, (ly - 0.05) / Math.max(0.08, st.topOff - 0.05)));
+      tmpCol.copy(wetBaseCol).lerp(st.topCol, hBlend);
+      colors[outIdx] = tmpCol.r;
+      colors[outIdx + 1] = tmpCol.g;
+      colors[outIdx + 2] = tmpCol.b;
+    }
+    vOffset += vertsPerStone;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeBoundingBox();
+
+  const mat = createLimestoneRockMaterial(true);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'barranco_upper_stones';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.isWalkableGround = true;
+  return mesh;
+}
+
+/**
+ * Instanced low Pyrenean scrub ("matorrales") flanking both banks of the upstream
+ * South barranco: boxwood cushions (boj), low juniper/heath (bajo), and gorse (aliaga).
+ */
+function buildUpperBankMatorrales(samples, totalLen, getElevation) {
+  const matGroup = new THREE.Group();
+  matGroup.name = 'barranco_upper_matorrales';
+
+  const rng = mulberry32(741853);
+
+  // Archetype 1: Pyrenean boxwood (boj) — dense evergreen low cushion, root skirt to y = -0.22
+  const bojLobes = [
+    [0.0, 0.34, 0.0, 0.56, 1.18, 0.72, 1.10],
+    [0.44, 0.22, 0.16, 0.42, 1.12, 0.74, 1.06],
+    [-0.42, 0.24, -0.18, 0.44, 1.10, 0.72, 1.04],
+    [0.10, 0.18, -0.40, 0.38, 1.08, 0.70, 1.05],
+    [-0.14, 0.20, 0.38, 0.40, 1.06, 0.70, 1.06],
+    [0.05, 0.64, -0.04, 0.42, 1.08, 0.74, 1.04],
+  ].map(([lx, ly, lz, lr, sx, sy, sz]) => {
+    const d = new THREE.DodecahedronGeometry(lr, 1);
+    d.scale(sx, sy, sz);
+    d.translate(lx, ly, lz);
+    return d;
+  });
+  // Ensure skirt reaches y = -0.22 so bushes embed cleanly into steep slopes
+  const bojSkirt = new THREE.DodecahedronGeometry(0.46, 0);
+  bojSkirt.scale(1.25, 0.48, 1.18);
+  bojSkirt.translate(0, 0.0, 0);
+  bojLobes.push(bojSkirt);
+  const bojGeo = mergeNonIndexedGeometries(bojLobes, false);
+  const bojMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.93,
+    flatShading: true,
+  });
+  const bojPalette = [0x2f4a28, 0x3a572c, 0x466331, 0x3d542d, 0x4f6936, 0x344d2a];
+
+  // Archetype 2: Low spreading juniper / mountain heath (bajo) — root skirt to y = -0.20
+  const bajoLobes = [
+    [0.0, 0.18, 0.0, 0.50, 1.32, 0.56, 1.24],
+    [0.42, 0.12, -0.14, 0.38, 1.24, 0.54, 1.12],
+    [-0.40, 0.14, 0.18, 0.40, 1.20, 0.54, 1.16],
+    [0.12, 0.10, 0.38, 0.34, 1.18, 0.52, 1.10],
+    [-0.10, 0.34, -0.06, 0.36, 1.16, 0.62, 1.12],
+  ].map(([lx, ly, lz, lr, sx, sy, sz]) => {
+    const g = new THREE.IcosahedronGeometry(lr, 1);
+    g.scale(sx, sy, sz);
+    g.translate(lx, ly, lz);
+    return g;
+  });
+  const bajoGeo = mergeNonIndexedGeometries(bajoLobes, false);
+  const bajoMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.95,
+    flatShading: true,
+  });
+  const bajoPalette = [0x4a5c32, 0x5b6a3a, 0x3b4b2b, 0x626b3d, 0x445630, 0x536236];
+
+  // Archetype 3: Compact Pyrenean aliaga / gorse cushion with vertex-colored golden blossoms
+  const paintNonIndexed = (geo, hex) => {
+    const ng = geo.index ? geo.toNonIndexed() : geo;
+    const count = ng.attributes.position.count;
+    const cArr = new Float32Array(count * 3);
+    const col = new THREE.Color(hex);
+    for (let i = 0; i < count; i++) {
+      cArr[i * 3] = col.r;
+      cArr[i * 3 + 1] = col.g;
+      cArr[i * 3 + 2] = col.b;
+    }
+    ng.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+    return ng;
+  };
+  const aliagaParts = [
+    [0.0, 0.24, 0.0, 0.44, 1.16, 0.68, 1.10, 0x4b5c2f],
+    [0.32, 0.16, 0.14, 0.32, 1.08, 0.66, 1.04, 0x566834],
+    [-0.30, 0.18, -0.14, 0.34, 1.10, 0.66, 1.02, 0x415229],
+    [0.02, 0.44, -0.02, 0.30, 1.06, 0.68, 1.04, 0x506232],
+    // Subtle golden-ochre bloom dots
+    [0.24, 0.44, 0.14, 0.10, 1.0, 0.85, 1.0, 0xcfae3e],
+    [-0.22, 0.42, 0.12, 0.09, 1.0, 0.85, 1.0, 0xd8ba4d],
+    [0.08, 0.64, -0.08, 0.10, 1.0, 0.82, 1.0, 0xd8ba4d],
+    [-0.08, 0.56, -0.22, 0.08, 1.0, 0.85, 1.0, 0xcfae3e],
+    [0.16, 0.38, -0.24, 0.09, 1.0, 0.85, 1.0, 0xcfae3e],
+  ].map(([lx, ly, lz, lr, sx, sy, sz, hex]) => {
+    const g = new THREE.IcosahedronGeometry(lr, 1);
+    g.scale(sx, sy, sz);
+    g.translate(lx, ly, lz);
+    return paintNonIndexed(g, hex);
+  });
+  const aliagaGeo = mergeNonIndexedGeometries(aliagaParts, true);
+  const aliagaMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.92,
+    flatShading: true,
+  });
+
+  const bojItems = [];
+  const bajoItems = [];
+  const aliagaItems = [];
+
+  const placeCandidates = (targetList, count, archetype) => {
+    for (let i = 0; i < count; i++) {
+      const s = 4.0 + rng() * (totalLen - 7.5);
+      // Organic thicket clustering along the valley corridor
+      const clump = 0.55 + 0.45 * Math.sin(s * 0.11 + (i & 1 ? 1.7 : 0.2));
+      if (rng() > clump * 0.92 + 0.18) continue;
+
+      const sp = interpolateSample(samples, s);
+      // Balanced alternation across West (-1) and East (+1) banks
+      const side = (i & 1) === 0 ? -1 : 1;
+      const innerBand = rng() < 0.52;
+      const offset = innerBand
+        ? sp.bedHw + 0.55 + rng() * 2.85
+        : sp.bedHw + 3.2 + rng() * 6.0;
+      const lat = side * offset;
+      const x = sp.x + sp.nx * lat;
+      const z = sp.z + sp.nz * lat;
+
+      if (z < 115.5 || z > 493.0) continue;
+      if (Math.hypot(x + 16.6, z - 110.5) < 6.0) continue;
+      if (z < 126.0 && x < -42.0) continue;
+
+      let sx;
+      let sy;
+      let sz;
+      let approxR;
+      if (archetype === 'boj') {
+        sx = 0.60 + rng() * 0.60;
+        sy = 0.55 + rng() * 0.70;
+        sz = sx * (0.88 + rng() * 0.24);
+        approxR = 0.82 * Math.max(sx, sz);
+      } else if (archetype === 'bajo') {
+        sx = 0.55 + rng() * 0.60;
+        sy = 0.50 + rng() * 0.65;
+        sz = sx * (0.86 + rng() * 0.28);
+        approxR = 0.78 * Math.max(sx, sz);
+      } else {
+        sx = 0.55 + rng() * 0.50;
+        sy = 0.52 + rng() * 0.53;
+        sz = sx * (0.88 + rng() * 0.24);
+        approxR = 0.68 * Math.max(sx, sz);
+      }
+
+      // Global channel checks (guards sharp meanders)
+      const uq = queryUpperBarranco(x, z);
+      if (!uq || uq.dist < uq.bedHw + 0.45 + approxR * 0.35) continue;
+      const lq = queryBarranco(x, z);
+      if (lq && lq.dist < lq.bedHw + 1.0) continue;
+
+      // Strict footpath & dirt-track clearance
+      if (isOnSouthPaths(x, z, 2.4, 1.25)) continue;
+      const sq = querySouthFootpath(x, z);
+      if (sq && sq.dist < sq.hw + approxR * 0.65 + 0.85) continue;
+
+      // Slope-adapted grounding to avoid floating edges on steep canyon walls
+      const cy = getElevation(x, z);
+      const d = Math.max(0.55, approxR * 0.62);
+      const yPx = getElevation(x + d, z);
+      const yNx = getElevation(x - d, z);
+      const yPz = getElevation(x, z + d);
+      const yNz = getElevation(x, z - d);
+      const minPerimY = Math.min(yPx, yNx, yPz, yNz);
+      if (cy - minPerimY > 0.80) continue;
+
+      const baseY = Math.min(cy, minPerimY + 0.14) - 0.15;
+      const slopeX = (yPx - yNx) / (2 * d);
+      const slopeZ = (yPz - yNz) / (2 * d);
+      const tiltX = Math.max(-0.36, Math.min(0.36, -Math.atan(slopeZ) * 0.40));
+      const tiltZ = Math.max(-0.36, Math.min(0.36, Math.atan(slopeX) * 0.40));
+
+      let hexOrTint;
+      if (archetype === 'boj') hexOrTint = bojPalette[Math.floor(rng() * bojPalette.length)];
+      else if (archetype === 'bajo') hexOrTint = bajoPalette[Math.floor(rng() * bajoPalette.length)];
+      else hexOrTint = 0.88 + rng() * 0.22;
+
+      targetList.push({ x, y: baseY, z, sx, sy, sz, yaw: rng() * Math.PI * 2, tiltX, tiltZ, color: hexOrTint });
+    }
+  };
+
+  placeCandidates(bojItems, 1180, 'boj');
+  placeCandidates(bajoItems, 1020, 'bajo');
+  placeCandidates(aliagaItems, 320, 'aliaga');
+
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const qTilt = new THREE.Quaternion();
+  const qYaw = new THREE.Quaternion();
+  const tiltEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+  const upAxis = new THREE.Vector3(0, 1, 0);
+
+  const buildInstancedLayer = (name, geo, mat, items, castShadow, isTint) => {
+    if (items.length === 0) return;
+    const inst = new THREE.InstancedMesh(geo, mat, items.length);
+    inst.name = name;
+    inst.castShadow = castShadow;
+    inst.receiveShadow = true;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      dummy.position.set(it.x, it.y, it.z);
+      tiltEuler.set(it.tiltX, 0, it.tiltZ);
+      qTilt.setFromEuler(tiltEuler);
+      qYaw.setFromAxisAngle(upAxis, it.yaw);
+      dummy.quaternion.multiplyQuaternions(qTilt, qYaw);
+      dummy.scale.set(it.sx, it.sy, it.sz);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      if (isTint) col.setRGB(it.color, it.color, it.color);
+      else col.setHex(it.color);
+      inst.setColorAt(i, col);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    matGroup.add(inst);
+  };
+
+  buildInstancedLayer('barranco_upper_matorral_boj', bojGeo, bojMat, bojItems, true, false);
+  buildInstancedLayer('barranco_upper_matorral_bajo', bajoGeo, bajoMat, bajoItems, false, false);
+  buildInstancedLayer('barranco_upper_matorral_aliaga', aliagaGeo, aliagaMat, aliagaItems, false, true);
+
+  return matGroup;
+}
+
 /**
  * Builds the complete East rocky barranco: cobble bed ribbons, shallow animated water
  * trickle, walkable flat-topped stepping stones, instanced cobbles & boulders, streamside
- * rushes, the arched stone culvert beneath 1A-Riverbank-East, and the upstream waterfall.
+ * rushes, the arched stone culvert beneath 1A-Riverbank-East, the upstream waterfall,
+ * and (when getUpperBarrancoBedY is provided) the upstream South canyon extension with
+ * flanking low scrub vegetation (matorrales).
  */
-export function buildEastBarranco(scene, getElevation, getBarrancoBedY, materials, collisionPolys) {
+export function buildEastBarranco(
+  scene,
+  getElevation,
+  getBarrancoBedY,
+  materials,
+  collisionPolys,
+  getUpperBarrancoBedY = null
+) {
   const group = new THREE.Group();
   group.name = 'east_barranco';
   scene.add(group);
@@ -2242,10 +2983,9 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
   // 3. Walkable flat-topped stepping stones & emergent rocks (single merged mesh with isWalkableGround = true)
   group.add(buildSteppingStonesMesh(samples, totalLen, culvertArcLen, getBarrancoBedY));
 
-  // 4. Dense river cobbles & wet stones (InstancedMesh, ~920 smooth textured pebbles)
+  // Reusable instanced geometries/materials shared between lower and upper barranco
+  const cobbleGeo = new THREE.SphereGeometry(1, 8, 6);
   {
-    const rng = mulberry32(550291);
-    const cobbleGeo = new THREE.SphereGeometry(1, 8, 6);
     const cp = cobbleGeo.attributes.position;
     const cuv = new Float32Array(cp.count * 2);
     for (let i = 0; i < cp.count; i++) {
@@ -2259,7 +2999,12 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     }
     cobbleGeo.setAttribute('uv', new THREE.BufferAttribute(cuv, 2));
     cobbleGeo.computeVertexNormals();
-    const cobbleMat = createLimestoneRockMaterial(false);
+  }
+  const cobbleMat = createLimestoneRockMaterial(false);
+
+  // 4. Dense river cobbles & wet stones (InstancedMesh, ~920 smooth textured pebbles)
+  {
+    const rng = mulberry32(550291);
     const palette = [0x636760, 0x7a786f, 0x9e998d, 0xb4aea0, 0x525750];
     const cobbles = [];
     const cobbleCount = Math.round(totalLen * 2.58);
@@ -2311,10 +3056,8 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     group.add(cobbleInst);
   }
 
-  // 5. Bankside limestone boulders & culvert wingwall riprap (InstancedMesh, scaled with totalLen)
+  const bGeo = new THREE.SphereGeometry(1, 10, 7);
   {
-    const rng = mulberry32(812467);
-    const bGeo = new THREE.SphereGeometry(1, 10, 7);
     const bp = bGeo.attributes.position;
     const buv = new Float32Array(bp.count * 2);
     for (let i = 0; i < bp.count; i++) {
@@ -2328,7 +3071,12 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     }
     bGeo.setAttribute('uv', new THREE.BufferAttribute(buv, 2));
     bGeo.computeVertexNormals();
-    const bMat = createLimestoneRockMaterial(false);
+  }
+  const bMat = createLimestoneRockMaterial(false);
+
+  // 5. Bankside limestone boulders & culvert wingwall riprap (InstancedMesh, scaled with totalLen)
+  {
+    const rng = mulberry32(812467);
     const palette = [0x9e988c, 0xaba598, 0x8a877d, 0x77766e, 0xbab3a4];
     const boulders = [];
 
@@ -2408,7 +3156,7 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     group.add(bInst);
   }
 
-  // 6. Streamside grass/sedge tufts along both outer banks (InstancedMesh, scaled with totalLen)
+  let tuftGeo = null;
   if (materials && materials.sanVicenteGrassTuft) {
     const p1 = new THREE.PlaneGeometry(1, 1);
     const p2 = new THREE.PlaneGeometry(1, 1);
@@ -2425,11 +3173,14 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
     tNorm.set(n2.attributes.normal.array, n1.attributes.normal.array.length);
     tUv.set(n1.attributes.uv.array, 0);
     tUv.set(n2.attributes.uv.array, n1.attributes.uv.array.length);
-    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo = new THREE.BufferGeometry();
     tuftGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
     tuftGeo.setAttribute('normal', new THREE.BufferAttribute(tNorm, 3));
     tuftGeo.setAttribute('uv', new THREE.BufferAttribute(tUv, 2));
+  }
 
+  // 6. Streamside grass/sedge tufts along both outer banks (InstancedMesh, scaled with totalLen)
+  if (tuftGeo) {
     const rng = mulberry32(903157);
     const tufts = [];
     const rushCount = Math.round(totalLen * 0.68);
@@ -2484,6 +3235,178 @@ export function buildEastBarranco(scene, getElevation, getBarrancoBedY, material
   // 8. Near-vertical rocky waterfall & plunge pool at upstream head
   const waterfallApi = buildBarrancoWaterfall(getElevation, getBarrancoBedY, materials, collisionPolys);
   group.add(waterfallApi.group);
+
+  // 9. Upstream South barranco extension from waterfall head to South border with bankside matorrales
+  if (getUpperBarrancoBedY) {
+    const upperGroup = new THREE.Group();
+    upperGroup.name = 'upper_barranco';
+    group.add(upperGroup);
+
+    const upperSamples = getUpperBarrancoSamples(1.2);
+    const upperTotalLen = upperSamples[upperSamples.length - 1].arcLen;
+
+    upperGroup.add(buildUpperBedRibbon(upperSamples, upperTotalLen, getUpperBarrancoBedY, getElevation, bedMat));
+    upperGroup.add(buildUpperWaterRibbon(upperSamples, upperTotalLen, getUpperBarrancoBedY, waterApi.mat));
+    upperGroup.add(buildUpperStreamRocksMesh(upperSamples, upperTotalLen, getUpperBarrancoBedY));
+
+    // Upper instanced cobbles & wet pebbles
+    {
+      const rng = mulberry32(618203);
+      const palette = [0x636760, 0x7a786f, 0x9e998d, 0xb4aea0, 0x525750];
+      const cobbles = [];
+      const cobbleCount = Math.round(upperTotalLen * 1.95);
+      for (let i = 0; i < cobbleCount; i++) {
+        const s = 3.0 + rng() * (upperTotalLen - 6.0);
+        const sp = interpolateSample(upperSamples, s);
+        const lat = (rng() * 2 - 1) * (sp.bedHw * 0.88);
+        const x = sp.x + sp.nx * lat;
+        const z = sp.z + sp.nz * lat;
+        const r = 0.08 + rng() * 0.19;
+        const bedY = getUpperBarrancoBedY(x, z);
+        const peek = r < 0.16 ? 0.03 + rng() * 0.04 : 0.07 + rng() * 0.10;
+        const ry = r * (0.72 + rng() * 0.34);
+        cobbles.push({
+          x,
+          y: bedY + peek - ry * 0.25,
+          z,
+          sx: r * (0.85 + rng() * 0.45),
+          sy: ry,
+          sz: r * (0.82 + rng() * 0.42),
+          rotY: rng() * Math.PI * 2,
+          rotX: (rng() - 0.5) * 0.24,
+          rotZ: (rng() - 0.5) * 0.24,
+          hex: palette[Math.floor(rng() * palette.length)],
+        });
+      }
+      const cobbleInst = new THREE.InstancedMesh(cobbleGeo, cobbleMat, cobbles.length);
+      cobbleInst.name = 'barranco_upper_cobbles';
+      cobbleInst.castShadow = false;
+      cobbleInst.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      const col = new THREE.Color();
+      cobbles.forEach((cb, i) => {
+        dummy.position.set(cb.x, cb.y, cb.z);
+        dummy.rotation.set(cb.rotX, cb.rotY, cb.rotZ);
+        dummy.scale.set(cb.sx, cb.sy, cb.sz);
+        dummy.updateMatrix();
+        cobbleInst.setMatrixAt(i, dummy.matrix);
+        col.setHex(cb.hex);
+        cobbleInst.setColorAt(i, col);
+      });
+      cobbleInst.instanceMatrix.needsUpdate = true;
+      if (cobbleInst.instanceColor) cobbleInst.instanceColor.needsUpdate = true;
+      upperGroup.add(cobbleInst);
+    }
+
+    // Upper bankside limestone boulders (strictly clear of South paths & waterfall cliff)
+    {
+      const rng = mulberry32(947311);
+      const palette = [0x9e988c, 0xaba598, 0x8a877d, 0x77766e, 0xbab3a4];
+      const boulders = [];
+      const boulderCount = Math.round(upperTotalLen * 0.42);
+      for (let i = 0; i < boulderCount; i++) {
+        const s = 4.5 + rng() * (upperTotalLen - 8.5);
+        const sp = interpolateSample(upperSamples, s);
+        const side = (i & 1) === 0 ? -1 : 1;
+        const lat = side * (sp.bedHw * 0.72 + rng() * 0.48);
+        const x = sp.x + sp.nx * lat;
+        const z = sp.z + sp.nz * lat;
+        if (z < 114.6 || Math.hypot(x + 16.6, z - 110.5) < 4.5) continue;
+        if (isOnSouthPaths(x, z, 2.2, 1.35)) continue;
+        const r = 0.34 + rng() * 0.50;
+        const bedY = getUpperBarrancoBedY(x, z);
+        const gy = getElevation(x, z);
+        const anchorY = Math.min(gy, bedY + 0.14);
+        boulders.push({
+          x,
+          y: anchorY - r * 0.16,
+          z,
+          sx: r * (0.9 + rng() * 0.4),
+          sy: r * (0.58 + rng() * 0.30),
+          sz: r * (0.85 + rng() * 0.4),
+          rotY: rng() * Math.PI * 2,
+          rotX: (rng() - 0.5) * 0.35,
+          rotZ: (rng() - 0.5) * 0.35,
+          hex: palette[Math.floor(rng() * palette.length)],
+        });
+      }
+      if (boulders.length > 0) {
+        const bInst = new THREE.InstancedMesh(bGeo, bMat, boulders.length);
+        bInst.name = 'barranco_upper_boulders';
+        bInst.castShadow = true;
+        bInst.receiveShadow = true;
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        boulders.forEach((b, i) => {
+          dummy.position.set(b.x, b.y, b.z);
+          dummy.rotation.set(b.rotX, b.rotY, b.rotZ);
+          dummy.scale.set(b.sx, b.sy, b.sz);
+          dummy.updateMatrix();
+          bInst.setMatrixAt(i, dummy.matrix);
+          col.setHex(b.hex);
+          bInst.setColorAt(i, col);
+        });
+        bInst.instanceMatrix.needsUpdate = true;
+        if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
+        upperGroup.add(bInst);
+      }
+    }
+
+    // Upper streamside grass/sedge tufts along both wet margins
+    if (tuftGeo) {
+      const rng = mulberry32(412897);
+      const tufts = [];
+      const rushCount = Math.round(upperTotalLen * 0.55);
+      for (let i = 0; i < rushCount; i++) {
+        const s = 5.0 + rng() * (upperTotalLen - 9.0);
+        const sp = interpolateSample(upperSamples, s);
+        const side = (i & 1) === 0 ? -1 : 1;
+        const lat = side * (sp.bedHw * 0.80 + rng() * 0.48);
+        const x = sp.x + sp.nx * lat;
+        const z = sp.z + sp.nz * lat;
+        if (z < 114.6 || Math.hypot(x + 16.6, z - 110.5) < 4.5) continue;
+        if (isOnSouthPaths(x, z, 2.0, 1.25)) continue;
+        const h = 0.26 + rng() * 0.24;
+        const w = 0.50 + rng() * 0.34;
+        const bedY = getUpperBarrancoBedY(x, z);
+        const gy = getElevation(x, z);
+        const baseY = Math.min(gy, bedY + 0.14);
+        tufts.push({
+          x,
+          y: baseY + h * 0.22,
+          z,
+          sx: w,
+          sy: h,
+          ry: rng() * Math.PI * 2,
+          r: 0.52 + rng() * 0.22,
+          g: 0.80 + rng() * 0.20,
+          b: 0.34 + rng() * 0.14,
+        });
+      }
+      if (tufts.length > 0) {
+        const tuftInst = new THREE.InstancedMesh(tuftGeo, materials.sanVicenteGrassTuft, tufts.length);
+        tuftInst.name = 'barranco_upper_rushes';
+        tuftInst.receiveShadow = true;
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        tufts.forEach((tf, i) => {
+          dummy.position.set(tf.x, tf.y, tf.z);
+          dummy.rotation.set(0, tf.ry, 0);
+          dummy.scale.set(tf.sx, tf.sy, tf.sx);
+          dummy.updateMatrix();
+          tuftInst.setMatrixAt(i, dummy.matrix);
+          col.setRGB(tf.r, tf.g, tf.b);
+          tuftInst.setColorAt(i, col);
+        });
+        tuftInst.instanceMatrix.needsUpdate = true;
+        if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+        upperGroup.add(tuftInst);
+      }
+    }
+
+    // Flanking low scrub vegetation ("matorrales") along both sides of the extended barranco
+    upperGroup.add(buildUpperBankMatorrales(upperSamples, upperTotalLen, getElevation));
+  }
 
   return {
     group,

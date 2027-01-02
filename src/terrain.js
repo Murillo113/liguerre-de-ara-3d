@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { queryRioAraChannel } from './river_course.js';
 import { getEastRoadSamples, queryEastRoad } from './east_road.js';
 import { getCaminoSanVicenteSamples, queryCaminoSanVicente } from './camino_san_vicente.js';
-import { getBarrancoSamples, queryBarranco, BARRANCO_CULVERT } from './barranco.js';
+import {
+  getBarrancoSamples,
+  queryBarranco,
+  getUpperBarrancoSamples,
+  queryUpperBarranco,
+  BARRANCO_CULVERT,
+} from './barranco.js';
 import {
   getWestDirtTrackSamples,
   getSouthFootpathSamples,
@@ -259,6 +265,62 @@ export async function createTerrain(scene, materials) {
   const innerHalfZ = innerGrid.depth * 0.5;
   const blendStart = Math.min(innerHalfX, innerHalfZ) - 35;
   const blendEnd = Math.min(innerHalfX, innerHalfZ);
+
+  // Precompute strictly monotonic downhill bed profile for upstream South barranco
+  // (southern border z = 492 -> waterfall feeder mouth [-17.1, 113.8])
+  const upperBarrancoSamples = getUpperBarrancoSamples(1.5);
+  const upperBarrancoTotalLen = upperBarrancoSamples[upperBarrancoSamples.length - 1].arcLen;
+  const upperBarrancoRawY = new Float32Array(upperBarrancoSamples.length);
+  for (let i = 0; i < upperBarrancoSamples.length; i++) {
+    const ux = upperBarrancoSamples[i].vals[0];
+    const uz = upperBarrancoSamples[i].vals[1];
+    const iy = innerGrid.sample(ux, uz);
+    const dEdge = Math.max(Math.abs(ux), Math.abs(uz));
+    if (dEdge <= blendStart) {
+      upperBarrancoRawY[i] = iy;
+    } else if (dEdge >= blendEnd) {
+      upperBarrancoRawY[i] = outerGrid.sample(ux, uz);
+    } else {
+      const wb = smoothstep(blendStart, blendEnd, dEdge);
+      upperBarrancoRawY[i] = iy * (1.0 - wb) + outerGrid.sample(ux, uz) * wb;
+    }
+  }
+  const upperBarrancoBedY = new Float32Array(upperBarrancoSamples.length);
+  for (let i = 0; i < upperBarrancoSamples.length; i++) {
+    let wSum = 0;
+    let vSum = 0;
+    const hw = Math.min(4, i, upperBarrancoSamples.length - 1 - i);
+    for (let k = i - hw; k <= i + hw; k++) {
+      const dk = (k - i) / 2.2;
+      const wk = Math.exp(-dk * dk);
+      wSum += wk;
+      vSum += wk * upperBarrancoRawY[k];
+    }
+    const bs = upperBarrancoSamples[i].arcLen;
+    let y = Math.min(vSum / wSum - 0.34, upperBarrancoRawY[i] - 0.22);
+    if (bs < 8.0) {
+      const ws = 1.0 - smoothstep(0.0, 8.0, bs);
+      y = y + (upperBarrancoRawY[i] - 0.16 - y) * ws;
+    }
+    if (bs > upperBarrancoTotalLen - 12.0) {
+      const wf = smoothstep(upperBarrancoTotalLen - 12.0, upperBarrancoTotalLen, bs);
+      y = y + (15.965 - y) * wf;
+    }
+    upperBarrancoBedY[i] = y;
+  }
+  for (let i = 1; i < upperBarrancoBedY.length; i++) {
+    if (upperBarrancoBedY[i] > upperBarrancoBedY[i - 1] - 0.010) {
+      upperBarrancoBedY[i] = upperBarrancoBedY[i - 1] - 0.010;
+    }
+  }
+  function getUpperBarrancoBedY(x, z) {
+    const ubr = queryUpperBarranco(x, z);
+    if (!ubr) return getElevation(x, z);
+    return (
+      upperBarrancoBedY[ubr.segIdx] +
+      ubr.t * (upperBarrancoBedY[ubr.segIdx + 1] - upperBarrancoBedY[ubr.segIdx])
+    );
+  }
 
   // Pre-sampled Catmull-Rom spine of Road 1C (Plaza Norte -> C-26 -> crucero -> Iglesia -> C-34/C-35 -> ramp entry)
   const road1CCtrl = [
@@ -886,6 +948,33 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+    // Shallow carved rocky ravine bed along upstream South barranco (waterfall head -> South border z = 492)
+    if (x >= -196.0 && x <= -8.0 && z >= 113.5 && z <= 496.0) {
+      const ubr = queryUpperBarranco(x, z);
+      if (ubr) {
+        const innerR = ubr.bedHw + 0.55;
+        const outerR = ubr.bedHw + 3.6;
+        if (ubr.dist < outerR) {
+          const bedTarget =
+            upperBarrancoBedY[ubr.segIdx] +
+            ubr.t * (upperBarrancoBedY[ubr.segIdx + 1] - upperBarrancoBedY[ubr.segIdx]);
+          let w = 1.0 - smoothstep(innerR, outerR, ubr.dist);
+          if (z < 118.5) {
+            w *= smoothstep(114.2, 118.5, z);
+          }
+          if (ubr.arcLen < 8.0) {
+            w *= smoothstep(0.0, 8.0, ubr.arcLen);
+          }
+          const sqGuard = querySouthFootpath(x, z);
+          if (sqGuard && sqGuard.dist < sqGuard.hw + 2.2) {
+            w *= smoothstep(sqGuard.hw + 0.8, sqGuard.hw + 2.2, sqGuard.dist);
+          }
+          if (w > 0 && rawY > bedTarget) {
+            rawY = rawY + (bedTarget - rawY) * w;
+          }
+        }
+      }
+    }
     // Smooth grade for northern limestone footpath ([44.4,-167.8] -> [103.0,-268.2])
     if (x >= 38.0 && x <= 110.0 && z >= -275.0 && z <= -164.0) {
       const pax = 44.4;
@@ -1396,6 +1485,36 @@ export async function createTerrain(scene, materials) {
         }
       }
     }
+    // Keep 5m terrain triangles below the upstream South rocky barranco bed & bevel adjacent steep canyon spikes
+    if (vx >= -196.0 && vx <= -8.0 && vz >= 112.5 && vz <= 496.0) {
+      const allowWaterfallShelfRow = vz >= 114.2 || Math.abs(vx + 17.1) < 5.5;
+      if (allowWaterfallShelfRow) {
+        const ubr = queryUpperBarranco(vx, vz);
+        if (ubr && ubr.arcLen > 3.0) {
+          const bedTarget =
+            upperBarrancoBedY[ubr.segIdx] +
+            ubr.t * (upperBarrancoBedY[ubr.segIdx + 1] - upperBarrancoBedY[ubr.segIdx]);
+          const sqV = querySouthFootpath(vx, vz);
+          const fpClear = !sqV || sqV.dist > sqV.hw + 1.35;
+          if (fpClear) {
+            const coreR = ubr.bedHw + 3.45;
+            const clampR = ubr.bedHw + 5.8;
+            const extraDep = 0.28;
+            if (ubr.dist <= coreR) {
+              vy = Math.min(vy, bedTarget - extraDep);
+            } else if (ubr.dist <= clampR && vy > bedTarget) {
+              const t = (ubr.dist - coreR) / (clampR - coreR);
+              const clampMax = bedTarget - 0.14 + 0.95 * t;
+              const fpGuard =
+                sqV && sqV.dist < sqV.hw + 3.2
+                  ? smoothstep(sqV.hw + 1.35, sqV.hw + 3.2, sqV.dist)
+                  : 1.0;
+              vy = vy + (Math.min(vy, clampMax) - vy) * fpGuard;
+            }
+          }
+        }
+      }
+    }
     // Crisp plunge-pool amphitheater pocket strictly at cliff base (leaving z >= 111.5 high & untouched)
     if (vx >= -20.5 && vx <= -12.0 && vz >= 105.0 && vz <= 109.5) {
       vy = Math.min(vy, 8.20);
@@ -1469,6 +1588,7 @@ export async function createTerrain(scene, materials) {
     outerBounds: outerJson.bboxLocal,
     getElevation,
     getBarrancoBedY,
+    getUpperBarrancoBedY,
     innerMesh,
     outerMesh,
   };
