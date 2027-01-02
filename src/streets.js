@@ -1892,6 +1892,22 @@ export function buildVillageStreetsAndEntrancePlot(
     )
   );
 
+  // 1B -> C-17 West corner stone paving fill (closes the gap between 1B East edge, C-17 West wall & low retaining wall)
+  group.add(
+    buildCoonsTerrainSheet(
+      [[41.20, -45.40], [43.75, -45.22]],
+      [[41.00, -39.95], [43.12, -39.82]],
+      [[41.20, -45.40], [41.00, -39.95]],
+      [[43.75, -45.22], [43.18, -40.55], [43.12, -39.82]],
+      10,
+      10,
+      0.056,
+      getElevation,
+      plazaMat,
+      3.8
+    )
+  );
+
   // 1B-West Branch: alley between C-02 East & C-06 West up to C-12 South gallery
   group.add(
     buildStoneStreetRibbon(
