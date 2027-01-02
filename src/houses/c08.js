@@ -527,7 +527,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     const e8Placer = createFacadePlacer(e8p1, e8p2, e8nx, e8nz, getElevation);
     const e8Dec = wallsMap.get(`${part3.id}_e8`).decGroup;
 
-    // Low buff cut-stone plinth sloping along street grade + weathered rubble patch left of portal
+    // Low buff cut-stone plinth sloping along street grade (continuous stucco wall, no exposed stone patch)
     const e8GN = e8Placer.groundAtS(0.0);
     const e8GS = e8Placer.groundAtS(1.0);
     const plinthN = e8GN + 0.85;
@@ -535,10 +535,6 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
     const p8A = [e8p1[0] + e8nx * 0.025, e8p1[1] + e8nz * 0.025];
     const p8B = [e8p2[0] + e8nx * 0.025, e8p2[1] + e8nz * 0.025];
     addWallQuadRange(e8Dec, p8A, p8B, base3, base3, plinthS, plinthN, materials.c08PlinthStone, 3.0, 2.0);
-    const patchG = e8Placer.groundAtS(0.70);
-    const patchH = e8Placer.placeOnFacade(0.70, patchG + 0.56, 0.03);
-    addBox(patchH, 0.96, 1.15, 0.05, darkRubbleStoneMat, 0, 0, 0, false, true);
-    e8Dec.add(patchH);
 
     // Two full-width ornate sgraffito horizontal frieze bands
     e8Dec.add(addFriezeBand(e8Placer, e8Len, yFrieze1, materials.c08Frieze1));
@@ -626,7 +622,7 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       joint.rotation.z = ang - Math.PI / 2;
       pHolder.add(joint);
     }
-    // White ceramic plaque "23" centered on keystone
+    // White ceramic plaque "6" centered on keystone
     addBox(pHolder, 0.22, 0.17, 0.03, materials.c08Number23, 0, pSpringH + pR + 0.12, 0.165);
     e8Dec.add(pHolder);
 
@@ -1500,6 +1496,6 @@ export function buildHouseC08(group, b, getElevation, materials, clickableMeshes
       pitch: 0.14,
     },
     customStyleLabel:
-      'Arquitectura real modelada en 3D (C/ Única, nº 23: revoco tirolés, esquinales rojo/crema, frisos esgrafiados, portada "23", anexo con portón, cobertizo, escalera de piedra y fuente metálica de plaza)',
+      'Arquitectura real modelada en 3D (C/ Única, nº 23: revoco tirolés, esquinales rojo/crema, frisos esgrafiados, portada "6", anexo con portón, cobertizo, escalera de piedra y fuente metálica de plaza)',
   };
 }

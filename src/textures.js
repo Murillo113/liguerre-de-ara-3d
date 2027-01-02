@@ -7752,7 +7752,7 @@ function createC08Materials() {
   c08PortalWoodTex.colorSpace = THREE.SRGBColorSpace;
   c08PortalWoodTex.anisotropy = 4;
 
-  // 6. White ceramic house number plaque "23"
+  // 6. White ceramic house number plaque "6"
   const nc = makeCanvas(128, 96);
   const nctx = nc.getContext('2d');
   nctx.fillStyle = '#f2efe8';
@@ -7761,10 +7761,10 @@ function createC08Materials() {
   nctx.lineWidth = 6;
   nctx.strokeRect(6, 6, 116, 84);
   nctx.fillStyle = '#1f2022';
-  nctx.font = 'bold 54px Georgia, serif';
+  nctx.font = 'bold 60px Georgia, serif';
   nctx.textAlign = 'center';
   nctx.textBaseline = 'middle';
-  nctx.fillText('23', 64, 52);
+  nctx.fillText('6', 64, 52);
   const c08Num23Tex = new THREE.CanvasTexture(nc);
   c08Num23Tex.colorSpace = THREE.SRGBColorSpace;
 
