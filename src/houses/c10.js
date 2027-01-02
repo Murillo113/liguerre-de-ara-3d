@@ -1051,44 +1051,85 @@ export function buildHouseC10(group, b, getElevation, materials, clickableMeshes
     addC10Window(ventH, 0.72, 0.52, timberMat, sillStoneMat, materials.belfryDark, { lintelMat: sillStoneMat });
     (p4SouthWall ? p4SouthWall.decGroup : group).add(ventH);
 
-    // Stepped rustic stone garden retaining wall just outside pCorner (NO rubble bags/trash!)
-    const wallPts = [
-      [-31.5, 34.9, 1.2],
-      [-26.5, 36.6, 1.1],
-      [-22.3, 37.65, 1.0],
-      [-18.6, 37.7, 0.9],
-    ];
-    for (let i = 0; i < wallPts.length - 1; i++) {
-      const [ax, az, ha] = wallPts[i];
-      const [bx, bz, hb] = wallPts[i + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      const ga = getElevation(ax, az);
-      const gb = getElevation(bx, bz);
-      const gAvg = (ga + gb) * 0.5;
-      const hAvg = (ha + hb) * 0.5;
-      const wMesh = new THREE.Mesh(new THREE.BoxGeometry(len + 0.14, hAvg + 1.0, 0.42), weatheredStoneMat);
-      wMesh.position.set((ax + bx) * 0.5, gAvg + hAvg * 0.5 - 0.5, (az + bz) * 0.5);
-      wMesh.rotation.y = Math.atan2(-(bz - az), bx - ax);
-      wMesh.castShadow = true;
-      wMesh.receiveShadow = true;
-      group.add(wMesh);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.18, 0.12, 0.48), sillStoneMat);
-      cap.position.set((ax + bx) * 0.5, gAvg + hAvg, (az + bz) * 0.5);
-      cap.rotation.y = Math.atan2(-(bz - az), bx - ax);
-      group.add(cap);
-      const dx = bx - ax;
-      const dz = bz - az;
-      const nx = (dz / len) * 0.21;
-      const nz = (-dx / len) * 0.21;
-      registerCollisionPoly(collisionPolys, b.id, {
-        exterior: [
-          [ax - nx, az - nz],
-          [bx - nx, bz - nz],
-          [bx + nx, bz + nz],
-          [ax + nx, az + nz],
-        ],
-        holes: [],
-      }, { jumpable: true });
+    // Continuous sloped rustic stone garden wall starting at pCorner (ends at the house,
+    // does NOT continue along part4's West side) and running East across the South facade,
+    // leaving an open walkway behind it to access the wooden barn gate (portón de madera).
+    {
+      const wallThick = 0.42;
+      const halfT = wallThick * 0.5;
+      const wallA = [pCorner[0] - 0.12 * bex - 0.12 * snx, pCorner[1] - 0.12 * bez - 0.12 * snz];
+      const wallB = [pCorner[0] + 6.2 * bex - 0.12 * snx, pCorner[1] + 6.2 * bez - 0.12 * snz];
+      const wLen = Math.hypot(wallB[0] - wallA[0], wallB[1] - wallA[1]);
+      const gA = getElevation(wallA[0], wallA[1]);
+      const gB = getElevation(wallB[0], wallB[1]);
+      const topA = gA + 1.22;
+      const topB = gB + 0.62;
+      const botY = Math.min(gA, gB) - 1.0;
+
+      // 8 corners: A/B (West/East) x N/S (inner/outer) x Bot/Top
+      const aN = [wallA[0] - halfT * snx, wallA[1] - halfT * snz];
+      const aS = [wallA[0] + halfT * snx, wallA[1] + halfT * snz];
+      const bN = [wallB[0] - halfT * snx, wallB[1] - halfT * snz];
+      const bS = [wallB[0] + halfT * snx, wallB[1] + halfT * snz];
+
+      const positions = [];
+      const uvs = [];
+      const tile = 3.2;
+      const pushQuad = (p0, y0, p1, y1, p2, y2, p3, y3, uLen, vScale0, vScale1) => {
+        positions.push(
+          p0[0], y0, p0[1],
+          p1[0], y1, p1[1],
+          p2[0], y2, p2[1],
+          p0[0], y0, p0[1],
+          p2[0], y2, p2[1],
+          p3[0], y3, p3[1]
+        );
+        uvs.push(
+          0, 0,
+          uLen, 0,
+          uLen, vScale1,
+          0, 0,
+          uLen, vScale1,
+          0, vScale0
+        );
+      };
+
+      const uLen = wLen / tile;
+      const tLen = wallThick / tile;
+      const vA = (topA - botY) / tile;
+      const vB = (topB - botY) / tile;
+
+      // South (outer) face
+      pushQuad(aS, botY, bS, botY, bS, topB, aS, topA, uLen, vA, vB);
+      // North (inner) face
+      pushQuad(bN, botY, aN, botY, aN, topA, bN, topB, uLen, vB, vA);
+      // Top sloped continuous face
+      pushQuad(aS, topA, bS, topB, bN, topB, aN, topA, uLen, tLen, tLen);
+      // East end cap
+      pushQuad(bS, botY, bN, botY, bN, topB, bS, topB, tLen, vB, vB);
+      // West end cap (embedded in house corner)
+      pushQuad(aN, botY, aS, botY, aS, topA, aN, topA, tLen, vA, vA);
+
+      const wallGeo = new THREE.BufferGeometry();
+      wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      wallGeo.computeVertexNormals();
+
+      const wallMesh = new THREE.Mesh(wallGeo, weatheredStoneMat);
+      wallMesh.name = 'c10_south_continuous_wall';
+      wallMesh.castShadow = true;
+      wallMesh.receiveShadow = true;
+      group.add(wallMesh);
+
+      registerCollisionPoly(
+        collisionPolys,
+        b.id,
+        {
+          exterior: [aN, bN, bS, aS],
+          holes: [],
+        },
+        { jumpable: true }
+      );
     }
   }
 
