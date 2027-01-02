@@ -993,7 +993,7 @@ export async function createTerrain(scene, materials) {
       }
     }
     // Cross-level & smooth longitudinal grading along southern fork: narrow South pedestrian footpath
-    if (x >= -210.0 && x <= -26.0 && z >= 88.0 && z <= 472.0) {
+    if (x >= -256.0 && x <= -26.0 && z >= 88.0 && z <= 504.0) {
       const sq = querySouthFootpath(x, z);
       if (sq) {
         const core = sq.hw + 0.60;
@@ -1321,7 +1321,7 @@ export async function createTerrain(scene, materials) {
     }
     // Depress covered 5m terrain vertices beneath southern fork paths (West car road & South footpath)
     // and clamp adjacent uphill banks so coarse 5m hillside triangles never poke through either dirt ribbon.
-    if (vx >= -448.0 && vx <= -26.0 && vz >= -58.0 && vz <= 472.0) {
+    if (vx >= -448.0 && vx <= -26.0 && vz >= -58.0 && vz <= 504.0) {
       const c33DxV = vx + 62.27;
       const c33DzV = vz - 110.705;
       const c33DfV = c33DxV * 0.8832 + c33DzV * 0.4690;
@@ -1354,7 +1354,7 @@ export async function createTerrain(scene, materials) {
             }
           }
         }
-        if (vx >= -210.0 && vz >= 88.0) {
+        if (vx >= -256.0 && vz >= 88.0) {
           const sq = querySouthFootpath(vx, vz);
           if (sq && sq.arcLen >= 3.5 && sq.arcLen <= southFootTotalArc - 2.0) {
             const cy =
